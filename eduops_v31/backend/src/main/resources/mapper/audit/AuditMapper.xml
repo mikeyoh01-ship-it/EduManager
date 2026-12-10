@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.audit.mapper.AuditMapper">
+
+    <resultMap id="AuditEventMap" type="kr.co.eduinsoft.eduops.audit.domain.AuditEventRecord">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="actor_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="actor_login_id" javaType="java.lang.String"/>
+            <arg column="action" javaType="java.lang.String"/>
+            <arg column="target_type" javaType="java.lang.String"/>
+            <arg column="target_id" javaType="java.lang.String"/>
+            <arg column="outcome" javaType="java.lang.String"/>
+            <arg column="request_id" javaType="java.lang.String"/>
+            <arg column="safe_details" javaType="java.lang.String"/>
+            <arg column="occurred_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="insert" parameterType="kr.co.eduinsoft.eduops.audit.domain.AuditEventRecord">
+        INSERT INTO edu.audit_event (
+            actor_id, actor_login_id, action, target_type, target_id, outcome, request_id, safe_details
+        ) VALUES (
+            #{actorId}, #{actorLoginId}, #{action}, #{targetType}, #{targetId}, #{outcome}, #{requestId},
+            CAST(#{safeDetails} AS jsonb)
+        )
+    </insert>
+
+    <sql id="AuditFilterWhere">
+        <where>
+            <if test="action != null and action != ''">
+                AND action = #{action}
+            </if>
+            <if test="outcome != null and outcome != ''">
+                AND outcome = #{outcome}
+            </if>
+            <if test="actorLoginId != null and actorLoginId != ''">
+                AND actor_login_id = #{actorLoginId}
+            </if>
+            <if test="fromAt != null">
+                AND occurred_at &gt;= #{fromAt}
+            </if>
+            <if test="toAt != null">
+                AND occurred_at &lt;= #{toAt}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    COALESCE(actor_login_id, '') ILIKE CONCAT('%', #{keyword}, '%')
+                    OR action ILIKE CONCAT('%', #{keyword}, '%')
+                    OR COALESCE(target_type, '') ILIKE CONCAT('%', #{keyword}, '%')
+                    OR COALESCE(target_id, '') ILIKE CONCAT('%', #{keyword}, '%')
+                    OR request_id ILIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="findPage" resultMap="AuditEventMap">
+        SELECT id, actor_id, actor_login_id, action, target_type, target_id, outcome, request_id,
+               safe_details::text AS safe_details, occurred_at
+        FROM edu.audit_event
+        <include refid="AuditFilterWhere"/>
+        ORDER BY ${orderBy}
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countFiltered" resultType="long">
+        SELECT COUNT(*)
+        FROM edu.audit_event
+        <include refid="AuditFilterWhere"/>
+    </select>
+</mapper>

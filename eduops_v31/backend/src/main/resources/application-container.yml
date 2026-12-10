@@ -1,0 +1,60 @@
+server:
+  address: 0.0.0.0
+  port: 8080
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: 15m
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+
+spring:
+  config:
+    import: 'optional:configtree:/run/eduops-secrets/'
+  datasource:
+    url: jdbc:postgresql://db:5432/eduops?currentSchema=edu
+    username: edu_app
+  flyway:
+    enabled: false
+
+management:
+  server:
+    address: 0.0.0.0
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  health:
+    readinessstate:
+      enabled: true
+    group:
+      readiness:
+        include: readinessState,db,bao,clamav
+
+eduops:
+  payee:
+    secure:
+      enabled: ${EDUOPS_PAYEE_SECURE_ENABLED:false}
+  bao:
+    enabled: true
+    url: https://bao:8200
+    ca-file: /run/eduops-secrets/bao-ca.crt
+    timeout-millis: 3000
+    rrn-key: payee-rrn
+    account-key: payee-account
+    holder-key: payee-holder
+  clamav:
+    host: clamav
+    port: 3310
+    timeout-millis: 15000
+    max-scan-bytes: 5242880
+  storage:
+    directory: /var/lib/eduops/files

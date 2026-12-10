@@ -1,0 +1,7 @@
+[global]
+repo1-path=/backup/pgbackrest
+repo1-retention-full=4
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass=REPLACE_IN_PROTECTED_FILE
+[eduops]
+pg1-path=/var/lib/postgresql/data

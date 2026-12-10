@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.preference.mapper.UserListPreferenceMapper">
+
+    <resultMap id="PreferenceMap" type="kr.co.eduinsoft.eduops.preference.domain.UserListPreferenceRecord">
+        <constructor>
+            <idArg column="user_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <idArg column="menu_key" javaType="java.lang.String"/>
+            <idArg column="history_type" javaType="java.lang.String"/>
+            <arg column="visible_columns" javaType="java.lang.String"/>
+            <arg column="page_size" javaType="_int"/>
+            <arg column="updated_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="find" resultMap="PreferenceMap">
+        SELECT user_id, menu_key, history_type, visible_columns::text AS visible_columns, page_size, updated_at
+        FROM edu.user_list_preference
+        WHERE user_id = #{userId}
+          AND menu_key = #{menuKey}
+          AND history_type = #{historyType}
+    </select>
+
+    <insert id="upsert">
+        INSERT INTO edu.user_list_preference (user_id, menu_key, history_type, visible_columns, page_size, updated_at)
+        VALUES (#{userId}, #{menuKey}, #{historyType}, CAST(#{visibleColumnsJson} AS jsonb), #{pageSize}, now())
+        ON CONFLICT (user_id, menu_key, history_type)
+        DO UPDATE SET
+            visible_columns = EXCLUDED.visible_columns,
+            page_size = EXCLUDED.page_size,
+            updated_at = now()
+    </insert>
+</mapper>

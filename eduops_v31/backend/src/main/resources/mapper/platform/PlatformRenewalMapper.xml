@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.platform.mapper.PlatformRenewalMapper">
+    <insert id="insertDueNotices">
+        INSERT INTO edu.task (platform_contract_id, task_type, due_date, owner_id, status, dedup_key,
+            renewal_end_date, renewal_lead_days)
+        SELECT pc.id, 'PLATFORM_RENEWAL_NOTICE', pc.end_date - milestone.days, pc.owner_id, 'PLANNED',
+            CONCAT_WS(':', 'PLATFORM_RENEWAL_NOTICE', pc.id, TO_CHAR(pc.end_date, 'YYYY-MM-DD'), milestone.days),
+            pc.end_date, milestone.days
+        FROM edu.platform_contract pc CROSS JOIN (VALUES (60), (30), (7)) milestone(days)
+        WHERE pc.end_date BETWEEN #{businessDate} AND (#{businessDate}::date + 60)
+            AND pc.end_date - milestone.days &lt;= #{businessDate}
+            AND <include refid="kr.co.eduinsoft.eduops.platform.mapper.PlatformContractMapper.renewalEligible"/>
+        ORDER BY pc.id, milestone.days
+        ON CONFLICT DO NOTHING
+    </insert>
+</mapper>

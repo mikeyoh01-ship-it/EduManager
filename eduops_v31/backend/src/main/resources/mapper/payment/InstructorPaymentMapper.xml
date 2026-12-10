@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.payment.mapper.InstructorPaymentMapper">
+    <resultMap id="row" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$Row">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="business_year" javaType="_int"/>
+            <arg column="season_code" javaType="java.lang.String"/>
+            <arg column="organization_name" javaType="java.lang.String"/>
+            <arg column="payment_kind" javaType="java.lang.String"/>
+            <arg column="purpose" javaType="java.lang.String"/>
+            <arg column="payee_name" javaType="java.lang.String"/>
+            <arg column="course_name" javaType="java.lang.String"/>
+            <arg column="original_period" javaType="java.lang.String"/>
+            <arg column="lecture_start_date" javaType="java.time.LocalDate"/>
+            <arg column="lecture_end_date" javaType="java.time.LocalDate"/>
+            <arg column="tax_mode" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="paid_date" javaType="java.time.LocalDate"/>
+            <arg column="note" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+            <arg column="own_request" javaType="_boolean"/>
+            <arg column="base_fee" javaType="java.math.BigDecimal"/>
+            <arg column="material_fee" javaType="java.math.BigDecimal"/>
+            <arg column="other_amount" javaType="java.math.BigDecimal"/>
+            <arg column="reimbursed_amount" javaType="java.math.BigDecimal"/>
+            <arg column="withholding_base" javaType="java.math.BigDecimal"/>
+            <arg column="vat_amount" javaType="java.math.BigDecimal"/>
+            <arg column="withholding_tax" javaType="java.math.BigDecimal"/>
+            <arg column="net_expected" javaType="java.math.BigDecimal"/>
+            <arg column="source_net" javaType="java.math.BigDecimal"/>
+            <arg column="actual_paid" javaType="java.math.BigDecimal"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="totals" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$Totals">
+        <constructor>
+            <arg column="base_fee" javaType="java.math.BigDecimal"/>
+            <arg column="material_fee" javaType="java.math.BigDecimal"/>
+            <arg column="reimbursed_amount" javaType="java.math.BigDecimal"/>
+            <arg column="missing_base_fee" javaType="_long"/>
+            <arg column="missing_material_fee" javaType="_long"/>
+            <arg column="missing_reimbursed_amount" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="runOption" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$RunOption">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="organization_name" javaType="java.lang.String"/>
+            <arg column="course_name" javaType="java.lang.String"/>
+            <arg column="business_year" javaType="_int"/>
+            <arg column="season_code" javaType="java.lang.String"/>
+            <arg column="start_date" javaType="java.time.LocalDate"/>
+            <arg column="end_date" javaType="java.time.LocalDate"/>
+            <arg column="time_slot" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="payeeOption" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$PayeeOption">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="creation" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$Creation">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="request_fingerprint" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <sql id="editableOrganization">
+        <if test="!scope.globalAccess">
+            AND EXISTS (SELECT 1 FROM edu.employee_scope access
+                WHERE access.user_id = #{scope.userId} AND access.organization_id = org.id)
+        </if>
+    </sql>
+    <sql id="paymentFilter">
+        FROM edu.instructor_payment ip
+        JOIN edu.organization org ON org.id = ip.organization_id
+        JOIN edu.payee payee ON payee.id = ip.payee_id
+        LEFT JOIN edu.course_run run ON run.id = ip.run_id AND run.organization_id = ip.organization_id
+        WHERE TRUE
+        <if test="!filter.scope.globalAccess">
+            AND EXISTS (SELECT 1 FROM edu.employee_scope access
+                WHERE access.user_id = #{filter.scope.userId} AND access.organization_id = org.id)
+        </if>
+        <if test="filter.organizationId != null">AND ip.organization_id = #{filter.organizationId}</if>
+        <if test="filter.year != null">AND ip.business_year = #{filter.year}</if>
+        <if test="filter.season != null">AND ip.season_code = #{filter.season}</if>
+        <if test="filter.keyword != ''">
+            AND (STRPOS(LOWER(org.name), LOWER(#{filter.keyword})) > 0
+                OR STRPOS(LOWER(payee.legal_name), LOWER(#{filter.keyword})) > 0
+                OR STRPOS(LOWER(ip.purpose), LOWER(#{filter.keyword})) > 0
+                OR STRPOS(LOWER(COALESCE(ip.course_name_snapshot, run.course_name)), LOWER(#{filter.keyword})) > 0)
+        </if>
+    </sql>
+    <select id="findPage" resultMap="row">
+        SELECT ip.id, ip.business_year, ip.season_code, org.name AS organization_name,
+            ip.payment_kind, ip.purpose, payee.legal_name AS payee_name,
+            COALESCE(ip.course_name_snapshot, run.course_name) AS course_name,
+            ip.original_period, ip.lecture_start_date, ip.lecture_end_date, ip.tax_mode, ip.status, ip.note, COALESCE(ip.version, 0) AS version,
+            (ip.requested_by IS NOT DISTINCT FROM #{filter.scope.userId}) AS own_request,
+            <choose>
+                <when test="finance">
+                    (ip.paid_at AT TIME ZONE 'Asia/Seoul')::date AS paid_date,
+                    ip.base_fee, ip.material_fee, ip.other_amount, ip.reimbursed_amount, ip.withholding_base, ip.vat_amount,
+                    (ip.income_tax + ip.local_tax) AS withholding_tax, ip.net_expected, ip.source_net, ip.actual_paid
+                </when>
+                <otherwise>
+                    NULL::date AS paid_date, NULL::numeric AS base_fee, NULL::numeric AS material_fee,
+                    NULL::numeric AS other_amount, NULL::numeric AS reimbursed_amount, NULL::numeric AS withholding_base, NULL::numeric AS vat_amount,
+                    NULL::numeric AS withholding_tax, NULL::numeric AS net_expected, NULL::numeric AS source_net,
+                    NULL::numeric AS actual_paid
+                </otherwise>
+            </choose>
+        <include refid="paymentFilter"/>
+        ORDER BY ip.business_year DESC, ip.created_at DESC NULLS LAST, ip.id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="paymentFilter"/>
+    </select>
+    <select id="totals" resultMap="totals">
+        SELECT SUM(ip.base_fee) AS base_fee, SUM(ip.material_fee) AS material_fee,
+            SUM(ip.reimbursed_amount) AS reimbursed_amount,
+            COUNT(*) FILTER (WHERE ip.base_fee IS NULL) AS missing_base_fee,
+            COUNT(*) FILTER (WHERE ip.material_fee IS NULL) AS missing_material_fee,
+            COUNT(*) FILTER (WHERE ip.reimbursed_amount IS NULL) AS missing_reimbursed_amount
+        <include refid="paymentFilter"/>
+        AND ip.reverse_of IS NULL AND ip.status &lt;&gt; 'REVERSED'
+        AND NOT EXISTS (SELECT 1 FROM edu.instructor_payment reversal WHERE reversal.reverse_of = ip.id AND reversal.status = 'REVERSED')
+    </select>
+    <sql id="eligibleRun">
+        FROM edu.course_run run JOIN edu.organization org ON org.id = run.organization_id
+    </sql>
+    <sql id="eligibleAssignment">
+        assignment.run_id = run.id AND assignment.deleted_at IS NULL
+        AND UPPER(BTRIM(assignment.status)) NOT IN ('CANCELLED', 'CANCELED', '취소')
+    </sql>
+    <select id="runs" resultMap="runOption">
+        SELECT run.id, org.name AS organization_name, run.course_name, run.business_year, run.season_code,
+            run.start_date, run.end_date, run.time_slot
+        <include refid="eligibleRun"/>
+        WHERE run.deleted_at IS NULL AND run.status &lt;&gt; 'CANCELLED' AND org.active
+        <include refid="editableOrganization"/>
+        AND EXISTS (SELECT 1 FROM edu.assignment assignment JOIN edu.payee payee ON payee.instructor_id = assignment.instructor_id
+            WHERE <include refid="eligibleAssignment"/> AND payee.active)
+        ORDER BY run.business_year DESC, run.start_date DESC NULLS LAST, run.id
+    </select>
+    <select id="payees" resultMap="payeeOption">
+        SELECT DISTINCT payee.id, payee.legal_name AS name
+        <include refid="eligibleRun"/>
+        JOIN edu.assignment assignment ON <include refid="eligibleAssignment"/>
+        JOIN edu.payee payee ON payee.instructor_id = assignment.instructor_id AND payee.active
+        WHERE run.id = #{runId} AND run.deleted_at IS NULL AND run.status &lt;&gt; 'CANCELLED' AND org.active
+        <include refid="editableOrganization"/>
+        ORDER BY name, payee.id
+    </select>
+    <select id="findCreation" resultMap="creation">
+        SELECT ip.id, ip.request_fingerprint
+        FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
+        WHERE ip.requested_by = #{scope.userId} AND ip.creation_key = #{key}
+        <include refid="editableOrganization"/>
+    </select>
+    <select id="hasMatchingDraft" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
+            WHERE ip.run_id = #{draft.runId} AND ip.payee_id = #{draft.payeeId}
+            AND ip.purpose = #{draft.purpose} AND ip.reverse_of IS NULL AND ip.status NOT IN ('CANCELLED', 'REVERSED')
+            AND NOT EXISTS (SELECT 1 FROM edu.instructor_payment reversal WHERE reversal.reverse_of = ip.id AND reversal.status = 'REVERSED')
+            AND ip.payment_kind IS NOT DISTINCT FROM #{draft.paymentKind,jdbcType=VARCHAR}
+            AND ip.base_fee IS NOT DISTINCT FROM #{draft.amounts.baseFee,jdbcType=NUMERIC}
+            AND COALESCE(ip.material_fee, 0) = COALESCE(#{draft.amounts.materialFee,jdbcType=NUMERIC}, 0)
+            AND COALESCE(ip.other_amount, 0) = 0
+            AND COALESCE(ip.reimbursed_amount, 0) = COALESCE(#{draft.amounts.reimbursedAmount,jdbcType=NUMERIC}, 0)
+            <include refid="editableOrganization"/>
+        )
+    </select>
+    <insert id="insert">
+        INSERT INTO edu.instructor_payment (id, run_id, organization_id, payee_id, business_year, season_code,
+            purpose, payment_kind, tax_mode, base_fee, material_fee, other_amount, reimbursed_amount,
+            status, requested_by, note, creation_key, request_fingerprint, course_name_snapshot, lecture_start_date, lecture_end_date)
+        SELECT #{id}, run.id, org.id, payee.id, run.business_year, run.season_code, #{draft.purpose},
+            #{draft.paymentKind,jdbcType=VARCHAR}, 'REVIEW',
+            <choose>
+                <when test="draft.amounts != null">
+                    #{draft.amounts.baseFee,jdbcType=NUMERIC}, #{draft.amounts.materialFee,jdbcType=NUMERIC},
+                    #{draft.amounts.otherAmount,jdbcType=NUMERIC}, #{draft.amounts.reimbursedAmount,jdbcType=NUMERIC},
+                </when>
+                <otherwise>NULL, NULL, NULL, NULL,</otherwise>
+            </choose>
+            'DRAFT', #{scope.userId}, #{draft.note,jdbcType=VARCHAR}, #{key}, #{fingerprint},
+            run.course_name, run.start_date, run.end_date
+        <include refid="eligibleRun"/>
+        JOIN edu.payee payee ON payee.id = #{draft.payeeId} AND payee.active
+        WHERE run.id = #{draft.runId} AND run.deleted_at IS NULL AND run.status &lt;&gt; 'CANCELLED' AND org.active
+        <include refid="editableOrganization"/>
+        AND EXISTS (SELECT 1 FROM edu.assignment assignment
+            WHERE <include refid="eligibleAssignment"/> AND assignment.instructor_id = payee.instructor_id)
+        ON CONFLICT (requested_by, creation_key) DO NOTHING
+    </insert>
+    <resultMap id="workflowState" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentWorkflow$State">
+        <constructor>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+            <arg column="requested_by" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="payee_active" javaType="_boolean"/>
+            <arg column="has_account_version" javaType="_boolean"/>
+            <arg column="has_tax_review" javaType="_boolean"/>
+            <arg column="account_version_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="payee_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="tax_mode" javaType="java.lang.String"/>
+            <arg column="tax_rule_version" javaType="java.lang.String"/>
+            <arg column="gross_amount" javaType="java.math.BigDecimal"/>
+            <arg column="income_tax" javaType="java.math.BigDecimal"/>
+            <arg column="local_tax" javaType="java.math.BigDecimal"/>
+            <arg column="net_expected" javaType="java.math.BigDecimal"/>
+            <arg column="base_fee" javaType="java.math.BigDecimal"/>
+            <arg column="material_fee" javaType="java.math.BigDecimal"/>
+            <arg column="other_amount" javaType="java.math.BigDecimal"/>
+            <arg column="reimbursed_amount" javaType="java.math.BigDecimal"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="transition" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentWorkflow$SavedTransition">
+        <constructor>
+            <idArg column="payment_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="action" javaType="kr.co.eduinsoft.eduops.payment.InstructorPaymentWorkflow$Step"/>
+            <arg column="prior_version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <select id="workflowState" resultMap="workflowState" flushCache="true" useCache="false">
+        SELECT ip.status, COALESCE(ip.version, 0) AS version, ip.requested_by, COALESCE(payee.active, FALSE) AS payee_active,
+            EXISTS (SELECT 1 FROM edu.payee_secure account
+                WHERE account.id = ip.account_version_id AND account.payee_id = ip.payee_id
+                    AND account.account_cipher IS NOT NULL AND account.holder_cipher IS NOT NULL) AS has_account_version, COALESCE((
+                SELECT review.tax_mode = ip.tax_mode AND review.tax_rule_version = ip.tax_rule_version
+                    AND review.withholding_base = ip.withholding_base AND review.income_tax = ip.income_tax
+                    AND review.local_tax = ip.local_tax AND review.supply_amount IS NOT DISTINCT FROM ip.supply_amount
+                    AND review.vat_amount IS NOT DISTINCT FROM ip.vat_amount AND review.gross_amount = ip.gross_amount
+                    AND review.net_expected = ip.net_expected
+                FROM edu.instructor_payment_tax_review review WHERE review.payment_id = ip.id
+                    AND review.payment_version &lt;= COALESCE(ip.version, 0)
+                ORDER BY review.payment_version DESC LIMIT 1
+            ), FALSE) AS has_tax_review, ip.account_version_id, ip.payee_id, ip.tax_mode, ip.tax_rule_version,
+            ip.gross_amount, ip.income_tax, ip.local_tax, ip.net_expected, ip.base_fee, ip.material_fee,
+            ip.other_amount, ip.reimbursed_amount
+        FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
+        JOIN edu.payee payee ON payee.id = ip.payee_id
+        WHERE ip.id = #{id} <include refid="editableOrganization"/>
+        <if test="lock">FOR NO KEY UPDATE OF ip</if>
+    </select>
+    <update id="editDraft">
+        UPDATE edu.instructor_payment ip SET purpose = #{edit.purpose}, payment_kind = #{edit.paymentKind,jdbcType=VARCHAR},
+            note = #{edit.note,jdbcType=VARCHAR}, version = COALESCE(ip.version, 0) + 1
+            <if test="monetaryChanged">
+                , base_fee = #{edit.amounts.baseFee,jdbcType=NUMERIC}, material_fee = #{edit.amounts.materialFee,jdbcType=NUMERIC},
+                other_amount = #{edit.amounts.otherAmount,jdbcType=NUMERIC}, reimbursed_amount = #{edit.amounts.reimbursedAmount,jdbcType=NUMERIC},
+                tax_mode = 'REVIEW', tax_rule_version = NULL, withholding_base = NULL, income_tax = NULL, local_tax = NULL,
+                supply_amount = NULL, vat_amount = NULL, gross_amount = NULL, net_expected = NULL
+            </if>
+        FROM edu.organization org
+        WHERE ip.id = #{id} AND ip.organization_id = org.id AND ip.status = 'DRAFT' AND COALESCE(ip.version, 0) = #{edit.version}
+        <include refid="editableOrganization"/>
+    </update>
+    <select id="lockTransitionKey" resultType="int" flushCache="true" useCache="false">
+        SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(#{key}, 0))
+    </select>
+    <select id="findTransition" resultMap="transition">
+        SELECT payment_id, action, prior_version FROM edu.instructor_payment_transition
+        WHERE actor_id = #{actor} AND request_key = #{key}
+    </select>
+    <update id="advance">
+        UPDATE edu.instructor_payment ip
+        SET status = #{step.status}, version = COALESCE(ip.version, 0) + 1
+            <if test="step.name() == 'APPROVE'">, approved_by = #{scope.userId}, approved_at = now()</if>
+        FROM edu.organization org
+        WHERE ip.id = #{id} AND ip.organization_id = org.id
+            AND ip.status = #{step.priorStatus} AND COALESCE(ip.version, 0) = #{version}
+        <include refid="editableOrganization"/>
+        <if test="step.name() == 'SUBMIT'">AND ip.requested_by = #{scope.userId}</if>
+        <if test="step.name() == 'APPROVE'">AND ip.requested_by IS NOT NULL AND ip.requested_by &lt;&gt; #{scope.userId}</if>
+        <if test="step.name() != 'REVIEW'">
+            AND EXISTS (SELECT 1 FROM edu.payee payee WHERE payee.id = ip.payee_id AND payee.active)
+        </if>
+    </update>
+    <insert id="recordTransition">
+        INSERT INTO edu.instructor_payment_transition (payment_id, actor_id, request_key, action, prior_version)
+        VALUES (#{id}, #{actor}, #{key}, #{step}, #{version})
+    </insert>
+    <resultMap id="taxReview" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentReview$Saved">
+        <constructor>
+            <arg column="tax_mode" javaType="java.lang.String"/>
+            <arg column="tax_rule_version" javaType="java.lang.String"/>
+            <arg column="evidence_ref" javaType="java.lang.String"/>
+            <arg column="withholding_base" javaType="java.math.BigDecimal"/>
+            <arg column="income_tax" javaType="java.math.BigDecimal"/>
+            <arg column="local_tax" javaType="java.math.BigDecimal"/>
+            <arg column="supply_amount" javaType="java.math.BigDecimal"/>
+            <arg column="vat_amount" javaType="java.math.BigDecimal"/>
+            <arg column="gross_amount" javaType="java.math.BigDecimal"/>
+            <arg column="net_expected" javaType="java.math.BigDecimal"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="accountOption" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentReview$AccountOption">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="revision_no" javaType="_int"/>
+        </constructor>
+    </resultMap>
+    <select id="latestTaxReview" resultMap="taxReview">
+        SELECT tax_mode, tax_rule_version, evidence_ref, withholding_base, income_tax, local_tax, supply_amount,
+            vat_amount, gross_amount, net_expected
+        FROM edu.instructor_payment_tax_review
+        WHERE payment_id = #{id} ORDER BY payment_version DESC LIMIT 1
+    </select>
+    <sql id="reviewable">
+        WHERE ip.id = #{id} AND ip.organization_id = org.id
+            AND ip.status IN ('SUBMITTED', 'REVIEWED') AND COALESCE(ip.version, 0) = #{version}
+        <include refid="editableOrganization"/>
+    </sql>
+    <update id="updateTaxReview">
+        UPDATE edu.instructor_payment ip
+        SET tax_mode = #{fields.taxMode}, tax_rule_version = #{fields.taxRuleVersion},
+            withholding_base = #{fields.withholdingBase}, income_tax = #{fields.incomeTax}, local_tax = #{fields.localTax},
+            supply_amount = #{fields.supplyAmount,jdbcType=NUMERIC}, vat_amount = #{fields.vatAmount,jdbcType=NUMERIC},
+            gross_amount = #{fields.grossAmount}, net_expected = #{fields.netExpected}, version = COALESCE(ip.version, 0) + 1
+        FROM edu.organization org <include refid="reviewable"/>
+    </update>
+    <insert id="insertTaxReview">
+        INSERT INTO edu.instructor_payment_tax_review (payment_id, payment_version, reviewer_id, evidence_ref, tax_rule_version,
+            tax_mode, withholding_base, income_tax, local_tax, supply_amount, vat_amount, gross_amount, net_expected)
+        VALUES (#{id}, #{version}, #{actor}, #{fields.evidenceRef}, #{fields.taxRuleVersion}, #{fields.taxMode},
+            #{fields.withholdingBase}, #{fields.incomeTax}, #{fields.localTax}, #{fields.supplyAmount,jdbcType=NUMERIC},
+            #{fields.vatAmount,jdbcType=NUMERIC}, #{fields.grossAmount}, #{fields.netExpected})
+    </insert>
+    <select id="hasAccountLinkScope" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.payee_secure_access grant_row
+            WHERE grant_row.payee_id = #{payee} AND grant_row.user_id = #{actor} AND grant_row.action = 'LINK')
+    </select>
+    <select id="accountOptions" resultMap="accountOption">
+        SELECT account.id, account.revision_no FROM edu.payee_secure account
+        JOIN edu.payee payee ON payee.id = account.payee_id AND payee.active
+        JOIN edu.payee_secure_access grant_row ON grant_row.payee_id = account.payee_id AND grant_row.user_id = #{actor}
+            AND grant_row.action = 'LINK'
+        WHERE account.payee_id = #{payee} AND account.account_cipher IS NOT NULL AND account.holder_cipher IS NOT NULL
+        ORDER BY account.revision_no DESC, account.id
+    </select>
+    <update id="linkAccount">
+        UPDATE edu.instructor_payment ip SET account_version_id = #{account}, version = COALESCE(ip.version, 0) + 1
+        FROM edu.organization org <include refid="reviewable"/>
+        AND EXISTS (
+            SELECT 1 FROM edu.payee_secure account
+            JOIN edu.payee payee ON payee.id = account.payee_id AND payee.active
+            JOIN edu.payee_secure_access grant_row ON grant_row.payee_id = account.payee_id
+                AND grant_row.user_id = #{scope.userId} AND grant_row.action = 'LINK'
+            WHERE account.id = #{account} AND account.payee_id = ip.payee_id
+                AND account.account_cipher IS NOT NULL AND account.holder_cipher IS NOT NULL
+        )
+    </update>
+</mapper>

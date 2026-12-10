@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.education.mapper.InstructorAssignmentMapper">
+    <resultMap id="AssignmentRowMap" type="kr.co.eduinsoft.eduops.education.domain.InstructorAssignmentRow">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="run_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="instructor_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="instructor_name" javaType="java.lang.String"/><arg column="primary_skill" javaType="java.lang.String"/>
+            <arg column="fee_unit" javaType="java.lang.String"/><arg column="status" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="InstructorOptionMap" type="kr.co.eduinsoft.eduops.education.domain.InstructorAssignmentOptions$InstructorOption">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/><arg column="primary_skill" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="SessionOptionMap" type="kr.co.eduinsoft.eduops.education.domain.InstructorAssignmentOptions$SessionOption">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="start_at" javaType="java.time.OffsetDateTime"/><arg column="end_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="title" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <select id="lockInstructor" resultType="int">
+        SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(CAST(#{instructorId} AS text), 2))) AS instructor_lock
+    </select>
+    <select id="isActiveInstructor" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM edu.instructor WHERE id = #{instructorId} AND active = true FOR SHARE
+        )
+    </select>
+    <select id="hasActiveAssignment" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.assignment WHERE run_id = #{runId} AND instructor_id = #{instructorId} AND deleted_at IS NULL)
+    </select>
+    <select id="countSessions" resultType="int">
+        SELECT count(*) FROM edu.course_session WHERE run_id = #{runId} AND deleted_at IS NULL
+          AND id IN <foreach collection="sessionIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="hasScheduleOverlap" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM edu.course_session target
+            JOIN edu.session_assignment occupied_link ON occupied_link.session_id &lt;&gt; target.id AND occupied_link.deleted_at IS NULL
+            JOIN edu.assignment occupied_assignment ON occupied_assignment.id = occupied_link.assignment_id
+                AND occupied_assignment.instructor_id = #{instructorId} AND occupied_assignment.deleted_at IS NULL
+            JOIN edu.course_session occupied ON occupied.id = occupied_link.session_id AND occupied.deleted_at IS NULL
+            WHERE target.id IN <foreach collection="sessionIds" item="sessionId" open="(" separator="," close=")">#{sessionId}</foreach>
+              AND target.deleted_at IS NULL
+              <if test="assignmentId != null">AND occupied_assignment.id &lt;&gt; #{assignmentId}</if>
+              AND occupied.start_at &lt; target.end_at AND occupied.end_at &gt; target.start_at
+        )
+    </select>
+    <insert id="insert">
+        INSERT INTO edu.assignment (id, run_id, instructor_id, fee_unit, status, version, created_by, updated_by, creation_key)
+        VALUES (#{id}, #{runId}, #{instructorId}, 'UNKNOWN', 'DRAFT', 0, #{actorId}, #{actorId}, #{key})
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+    <insert id="insertSessionLinks">
+        INSERT INTO edu.session_assignment (session_id, assignment_id, created_by)
+        VALUES <foreach collection="sessionIds" item="sessionId" separator=",">(#{sessionId}, #{assignmentId}, #{actorId})</foreach>
+        ON CONFLICT (session_id, assignment_id) DO UPDATE SET deleted_at = NULL
+    </insert>
+    <select id="findByRun" resultMap="AssignmentRowMap">
+        SELECT a.id, a.run_id, a.instructor_id, i.name AS instructor_name, i.primary_skill,
+               a.fee_unit, a.status, a.version
+        FROM edu.assignment a JOIN edu.instructor i ON i.id = a.instructor_id
+        WHERE a.run_id = #{runId} AND a.deleted_at IS NULL ORDER BY i.name, a.id
+    </select>
+    <select id="findById" resultMap="AssignmentRowMap">
+        SELECT a.id, a.run_id, a.instructor_id, i.name AS instructor_name, i.primary_skill,
+               a.fee_unit, a.status, a.version
+        FROM edu.assignment a JOIN edu.instructor i ON i.id = a.instructor_id
+        WHERE a.run_id = #{runId} AND a.id = #{assignmentId} AND a.deleted_at IS NULL
+    </select>
+    <select id="findCreation" resultMap="AssignmentRowMap">
+        SELECT a.id, a.run_id, a.instructor_id, i.name AS instructor_name, i.primary_skill,
+               a.fee_unit, a.status, a.version
+        FROM edu.assignment a JOIN edu.instructor i ON i.id = a.instructor_id
+        WHERE a.created_by = #{actorId} AND a.creation_key = #{key} AND a.deleted_at IS NULL
+    </select>
+    <select id="findSessionIds" resultType="java.util.UUID">
+        SELECT sa.session_id FROM edu.session_assignment sa JOIN edu.course_session cs ON cs.id = sa.session_id
+        WHERE sa.assignment_id = #{assignmentId} AND sa.deleted_at IS NULL AND cs.deleted_at IS NULL ORDER BY sa.session_id
+    </select>
+    <select id="findInstructorIdsBySession" resultType="java.util.UUID">
+        SELECT DISTINCT a.instructor_id FROM edu.session_assignment sa
+        JOIN edu.assignment a ON a.id = sa.assignment_id AND a.deleted_at IS NULL
+        WHERE sa.session_id = #{sessionId} AND sa.deleted_at IS NULL ORDER BY a.instructor_id
+    </select>
+    <select id="hasSessionOverlap" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM edu.session_assignment target_link
+            JOIN edu.assignment target_assignment ON target_assignment.id = target_link.assignment_id AND target_assignment.deleted_at IS NULL
+            JOIN edu.session_assignment other_link ON other_link.deleted_at IS NULL AND other_link.session_id &lt;&gt; target_link.session_id
+            JOIN edu.assignment other_assignment ON other_assignment.id = other_link.assignment_id
+                AND other_assignment.instructor_id = target_assignment.instructor_id AND other_assignment.deleted_at IS NULL
+            JOIN edu.course_session other_session ON other_session.id = other_link.session_id AND other_session.deleted_at IS NULL
+            WHERE target_link.session_id = #{sessionId} AND target_link.deleted_at IS NULL
+              AND other_session.start_at &lt; #{endAt} AND other_session.end_at &gt; #{startAt}
+        )
+    </select>
+    <update id="updateVersion">
+        UPDATE edu.assignment SET version = version + 1, updated_at = now(), updated_by = #{actorId}
+        WHERE id = #{assignmentId} AND run_id = #{runId} AND version = #{version} AND deleted_at IS NULL
+    </update>
+    <update id="deactivate">
+        UPDATE edu.assignment SET deleted_at = now(), version = version + 1, updated_at = now(), updated_by = #{actorId}
+        WHERE id = #{assignmentId} AND run_id = #{runId} AND version = #{version} AND deleted_at IS NULL
+    </update>
+    <update id="softDeleteMissingSessionLinks">
+        UPDATE edu.session_assignment SET deleted_at = now()
+        WHERE assignment_id = #{assignmentId} AND deleted_at IS NULL
+        <choose>
+            <when test="sessionIds != null and sessionIds.size() > 0">
+                AND session_id NOT IN <foreach collection="sessionIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>AND 1 = 1</otherwise>
+        </choose>
+    </update>
+    <select id="findActiveInstructors" resultMap="InstructorOptionMap">
+        SELECT id, name, primary_skill FROM edu.instructor WHERE active = true ORDER BY name, id
+    </select>
+    <select id="findSessions" resultMap="SessionOptionMap">
+        SELECT id, start_at, end_at, title FROM edu.course_session
+        WHERE run_id = #{runId} AND deleted_at IS NULL ORDER BY start_at, id
+    </select>
+</mapper>

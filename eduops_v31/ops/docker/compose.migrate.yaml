@@ -1,0 +1,7 @@
+services:
+  app:
+    environment:
+      SPRING_DATASOURCE_USERNAME: edu_migrate
+      SPRING_FLYWAY_INIT_SQLS: SET ROLE edu_owner
+    volumes:
+      - ./secrets/migrate:/run/eduops-secrets:ro,Z

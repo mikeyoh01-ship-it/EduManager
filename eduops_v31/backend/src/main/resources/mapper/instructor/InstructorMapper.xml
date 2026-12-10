@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.instructor.mapper.InstructorMapper">
+    <resultMap id="InstructorMap" type="kr.co.eduinsoft.eduops.instructor.Instructor">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="primary_skill" javaType="java.lang.String"/>
+            <arg column="region" javaType="java.lang.String"/>
+            <arg column="education" javaType="java.lang.String"/>
+            <arg column="school" javaType="java.lang.String"/>
+            <arg column="note" javaType="java.lang.String"/>
+            <arg column="skills" javaType="[Ljava.lang.String;" typeHandler="org.apache.ibatis.type.ArrayTypeHandler"/>
+            <arg column="active" javaType="_boolean"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="ContactMap" type="kr.co.eduinsoft.eduops.instructor.Instructor$Contact">
+        <constructor>
+            <arg column="phone" javaType="java.lang.String"/>
+            <arg column="email" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findContact" resultMap="ContactMap">
+        SELECT phone, email, COALESCE(version, 0) AS version
+        FROM edu.instructor WHERE id = #{id}
+    </select>
+
+    <select id="findVersion" resultType="java.lang.Long">
+        SELECT COALESCE(version, 0) FROM edu.instructor WHERE id = #{id}
+    </select>
+
+    <resultMap id="PayeeMap" type="kr.co.eduinsoft.eduops.instructor.Instructor$Payee">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID"/>
+            <arg column="legal_name" javaType="java.lang.String"/>
+            <arg column="type" javaType="java.lang.String"/>
+            <arg column="active" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+
+    <select id="linkedPayees" resultMap="PayeeMap">
+        SELECT id, legal_name, type, COALESCE(active, false) AS active FROM edu.payee
+        WHERE instructor_id = #{id} ORDER BY legal_name, id
+    </select>
+
+    <select id="searchUnlinkedPayees" resultMap="PayeeMap">
+        SELECT id, legal_name, type, active FROM edu.payee
+        WHERE instructor_id IS NULL AND active = true
+          AND (strpos(lower(legal_name), lower(#{keyword})) &gt; 0 OR id::text = lower(#{keyword}))
+        ORDER BY legal_name, id LIMIT 25
+    </select>
+
+    <update id="advanceVersion">
+        UPDATE edu.instructor SET version = #{version} + 1, updated_by = #{actor}, updated_at = now()
+        WHERE id = #{id} AND COALESCE(version, 0) = #{version}
+    </update>
+
+    <update id="setPayeeLink">
+        <choose>
+            <when test="linked">
+                UPDATE edu.payee SET instructor_id = #{id}
+                WHERE id = #{payeeId} AND instructor_id IS NULL AND active = true
+            </when>
+            <otherwise>
+                UPDATE edu.payee SET instructor_id = NULL
+                WHERE id = #{payeeId} AND instructor_id = #{id}
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateContact">
+        UPDATE edu.instructor
+        SET phone = #{phone}, email = #{email}, version = #{version} + 1,
+            updated_by = #{actor}, updated_at = now()
+        WHERE id = #{id} AND COALESCE(version, 0) = #{version}
+    </update>
+
+    <resultMap id="ScheduleMap" type="kr.co.eduinsoft.eduops.instructor.Instructor$ScheduleRow">
+        <constructor>
+            <idArg column="assignment_id" javaType="java.util.UUID"/>
+            <arg column="session_id" javaType="java.util.UUID"/>
+            <arg column="organization_name" javaType="java.lang.String"/>
+            <arg column="course_name" javaType="java.lang.String"/>
+            <arg column="course_status" javaType="java.lang.String"/>
+            <arg column="run_start" javaType="java.time.LocalDate"/>
+            <arg column="run_end" javaType="java.time.LocalDate"/>
+            <arg column="session_title" javaType="java.lang.String"/>
+            <arg column="start_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="end_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="scheduleRows">
+        FROM edu.assignment a
+        JOIN edu.course_run cr ON cr.id = a.run_id
+        JOIN edu.organization org ON org.id = cr.organization_id
+        LEFT JOIN LATERAL (
+            SELECT cs.id, cs.title, cs.start_at, cs.end_at
+            FROM edu.session_assignment sa
+            JOIN edu.course_session cs ON cs.id = sa.session_id AND cs.run_id = a.run_id
+            WHERE sa.assignment_id = a.id AND sa.deleted_at IS NULL AND cs.deleted_at IS NULL
+        ) session ON true
+        WHERE a.instructor_id = #{instructorId} AND a.deleted_at IS NULL
+        <include refid="kr.co.eduinsoft.eduops.education.mapper.CourseRunMapper.Scope"/>
+    </sql>
+
+    <select id="countSchedule" resultType="long">
+        SELECT count(*)
+        <include refid="scheduleRows"/>
+    </select>
+
+    <select id="findSchedule" resultMap="ScheduleMap">
+        SELECT a.id AS assignment_id, session.id AS session_id, org.name AS organization_name, cr.course_name,
+               cr.status AS course_status, cr.start_date AS run_start, cr.end_date AS run_end,
+               session.title AS session_title, session.start_at, session.end_at
+        <include refid="scheduleRows"/>
+        ORDER BY COALESCE(session.start_at, cr.start_date::timestamp AT TIME ZONE 'Asia/Seoul') DESC NULLS LAST,
+                 a.id, session.id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <sql id="filters">
+        <where>
+            <if test="filter.active != null">
+                COALESCE(i.active, false) = #{filter.active}
+            </if>
+            <if test="filter.keyword != ''">
+                AND (
+                    strpos(lower(i.name), lower(#{filter.keyword})) &gt; 0
+                    OR strpos(lower(i.primary_skill), lower(#{filter.keyword})) &gt; 0
+                    OR strpos(lower(i.region), lower(#{filter.keyword})) &gt; 0
+                    OR EXISTS (
+                        SELECT 1 FROM edu.instructor_skill s
+                        WHERE s.instructor_id = i.id AND strpos(lower(s.skill), lower(#{filter.keyword})) &gt; 0
+                    )
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT count(*) FROM edu.instructor i
+        <include refid="filters"/>
+    </select>
+
+    <select id="findPage" resultMap="InstructorMap">
+        SELECT i.id, i.name, i.primary_skill, i.region, i.education, i.school, i.note,
+               COALESCE(i.active, false) AS active, COALESCE(i.version, 0) AS version,
+               ARRAY(SELECT s.skill FROM edu.instructor_skill s WHERE s.instructor_id = i.id ORDER BY s.skill) AS skills
+        FROM edu.instructor i
+        <include refid="filters"/>
+        ORDER BY i.name <choose><when test="descending">DESC</when><otherwise>ASC</otherwise></choose>, i.id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO edu.instructor (id, name, primary_skill, region, education, school, note,
+                                    active, version, created_by, creation_key, creation_hash, updated_by, updated_at)
+        VALUES (#{id}, #{profile.name}, #{profile.primarySkill}, #{profile.region}, #{profile.education},
+                #{profile.school}, #{profile.note}, true, 0, #{actor}, #{key}, #{hash}, #{actor}, now())
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+
+    <select id="findCreation" resultType="java.util.UUID">
+        SELECT id FROM edu.instructor
+        WHERE created_by = #{actor} AND creation_key = #{key} AND creation_hash = #{hash}
+    </select>
+
+    <update id="update">
+        UPDATE edu.instructor
+        SET name = #{profile.name}, primary_skill = #{profile.primarySkill}, region = #{profile.region},
+            education = #{profile.education}, school = #{profile.school}, note = #{profile.note},
+            active = #{active}, version = #{version} + 1, updated_by = #{actor}, updated_at = now()
+        WHERE id = #{id} AND COALESCE(version, 0) = #{version}
+    </update>
+
+    <delete id="deleteSkills">
+        DELETE FROM edu.instructor_skill WHERE instructor_id = #{id}
+    </delete>
+
+    <insert id="insertSkills">
+        INSERT INTO edu.instructor_skill (instructor_id, skill)
+        VALUES <foreach collection="skills" item="skill" separator=",">(#{id}, #{skill})</foreach>
+    </insert>
+</mapper>

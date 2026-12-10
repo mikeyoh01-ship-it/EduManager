@@ -1,0 +1,76 @@
+name: Publish approved release images
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+permissions: {}
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.verify_release.outputs.commit }}
+    steps:
+      - name: Validate tag format
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ inputs.release_tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify main ancestry and CI result
+        id: verify_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
+          if ! git merge-base --is-ancestor "$commit" refs/remotes/origin/main; then
+            echo "The release tag must point to a commit on main." >&2
+            exit 1
+          fi
+
+          ci_commit=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch=main -f event=push -f head_sha="$commit" -F per_page=1 \
+            --jq '.workflow_runs[0] | select(.head_branch == "main" and .event == "push" and .status == "completed" and .conclusion == "success") | .head_sha')
+          if [[ "$ci_commit" != "$commit" ]]; then
+            echo "The latest main push CI run for this commit must have completed successfully." >&2
+            exit 1
+          fi
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          persist-credentials: false
+      - name: Build verified release images
+        run: docker compose --env-file ops/docker/.env.example -f ops/docker/compose.yaml build app web
+      - name: Publish images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repo="${GITHUB_REPOSITORY,,}"
+          local_tag=$(sed -n 's/^EDUOPS_TAG=//p' ops/docker/.env.example)
+          for component in app web; do
+            docker tag "eduops-${component}:${local_tag}" "ghcr.io/${repo}/${component}:${RELEASE_TAG#v}"
+            docker push "ghcr.io/${repo}/${component}:${RELEASE_TAG#v}"
+          done
+          docker logout ghcr.io

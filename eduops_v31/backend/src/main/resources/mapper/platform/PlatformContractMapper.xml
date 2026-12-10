@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.platform.mapper.PlatformContractMapper">
+    <resultMap id="summary" type="kr.co.eduinsoft.eduops.platform.PlatformContractSummary">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="organization_name" javaType="java.lang.String"/>
+            <arg column="business_year" javaType="_int"/>
+            <arg column="service_name" javaType="java.lang.String"/>
+            <arg column="start_date" javaType="java.time.LocalDate"/>
+            <arg column="end_date" javaType="java.time.LocalDate"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="settlement_status" javaType="java.lang.String"/>
+            <arg column="revenue" javaType="java.math.BigDecimal"/>
+            <arg column="renewal_due_date" javaType="java.time.LocalDate"/>
+            <arg column="renewal_lead_days" javaType="java.lang.Integer"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="detail" type="kr.co.eduinsoft.eduops.platform.PlatformContractWrite$Detail">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="organization_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="organization_name" javaType="java.lang.String"/>
+            <arg column="business_year" javaType="_int"/>
+            <arg column="product_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="product_name" javaType="java.lang.String"/>
+            <arg column="service_name" javaType="java.lang.String"/>
+            <arg column="start_date" javaType="java.time.LocalDate"/>
+            <arg column="end_date" javaType="java.time.LocalDate"/>
+            <arg column="scope_note" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="report_status" javaType="java.lang.String"/>
+            <arg column="owner_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="owner_name" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+            <arg column="revenue" javaType="java.math.BigDecimal"/>
+            <arg column="settlement_status" javaType="java.lang.String"/>
+            <arg column="invoice_status" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="option" type="kr.co.eduinsoft.eduops.platform.PlatformContractWrite$Option">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="creation" type="kr.co.eduinsoft.eduops.platform.PlatformContractWrite$Creation">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="request_fingerprint" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <sql id="organizationScope">
+        <if test="!filter.globalAccess">
+            AND EXISTS (
+                SELECT 1 FROM edu.employee_scope scope
+                WHERE scope.user_id = #{filter.userId} AND scope.organization_id = org.id
+            )
+        </if>
+    </sql>
+    <sql id="eligibleOwner">
+        owner_candidate.active AND (
+            EXISTS (SELECT 1 FROM edu.employee_scope assigned
+                WHERE assigned.user_id = owner_candidate.id AND assigned.organization_id = org.id)
+            OR EXISTS (SELECT 1 FROM edu.user_role role
+                WHERE role.user_id = owner_candidate.id AND role.role_code IN ('ADMIN', 'SUPER_ADMIN'))
+        )
+    </sql>
+    <select id="findDetail" resultMap="detail">
+        SELECT pc.id, pc.organization_id, org.name AS organization_name, pc.business_year, pc.product_id,
+            COALESCE(pc.product_name_snapshot, product.name) AS product_name, pc.service_name, pc.start_date, pc.end_date, pc.scope_note, pc.status,
+            pc.report_status, pc.owner_id, owner_user.display_name AS owner_name, COALESCE(pc.version, 0) AS version,
+            <choose>
+                <when test="finance">pc.revenue, pc.settlement_status, pc.invoice_status</when>
+                <otherwise>NULL::numeric AS revenue, NULL::text AS settlement_status, NULL::text AS invoice_status</otherwise>
+            </choose>
+        FROM edu.platform_contract pc JOIN edu.organization org ON org.id = pc.organization_id
+        LEFT JOIN edu.platform_product product ON product.id = pc.product_id
+        LEFT JOIN edu.employee_user owner_user ON owner_user.id = pc.owner_id
+        WHERE pc.id = #{id} <include refid="organizationScope"/>
+    </select>
+    <select id="organizations" resultMap="option">
+        SELECT org.id, org.name FROM edu.organization org
+        WHERE org.active <include refid="organizationScope"/>
+        ORDER BY org.name, org.id
+    </select>
+    <select id="products" resultMap="option">
+        SELECT id, name FROM edu.platform_product WHERE active ORDER BY name, id
+    </select>
+    <select id="lockActiveProduct" resultType="boolean">
+        SELECT TRUE FROM edu.platform_product WHERE id = #{id} AND active FOR SHARE
+    </select>
+    <select id="years" resultType="int">
+        SELECT business_year FROM edu.education_year WHERE business_year BETWEEN 2000 AND 2200 ORDER BY business_year DESC
+    </select>
+    <select id="owners" resultMap="option">
+        SELECT owner_candidate.id, owner_candidate.display_name AS name
+        FROM edu.organization org CROSS JOIN edu.employee_user owner_candidate
+        WHERE org.id = #{organizationId} <include refid="organizationScope"/>
+            AND <include refid="eligibleOwner"/>
+        ORDER BY owner_candidate.display_name, owner_candidate.id
+    </select>
+    <select id="findCreation" resultMap="creation">
+        SELECT pc.id, pc.request_fingerprint
+        FROM edu.platform_contract pc JOIN edu.organization org ON org.id = pc.organization_id
+        WHERE pc.created_by = #{filter.userId} AND pc.creation_key = #{key} <include refid="organizationScope"/>
+    </select>
+    <sql id="activeProduct">
+        EXISTS (SELECT 1 FROM edu.platform_product product WHERE product.id = #{fields.productId,jdbcType=OTHER} AND product.active)
+    </sql>
+    <sql id="activeOwner">
+        EXISTS (SELECT 1 FROM edu.employee_user owner_candidate
+            WHERE owner_candidate.id = #{fields.ownerId,jdbcType=OTHER} AND <include refid="eligibleOwner"/>)
+    </sql>
+    <insert id="insert">
+        INSERT INTO edu.platform_contract (id, organization_id, product_id, product_name_snapshot, business_year, service_name,
+            start_date, end_date, scope_note, status, report_status, owner_id, created_by, creation_key,
+            request_fingerprint, updated_by, updated_at
+            <if test="fields.finance != null">, revenue, settlement_status, invoice_status</if>)
+        SELECT #{id}, org.id, #{fields.productId,jdbcType=OTHER},
+            (SELECT name FROM edu.platform_product WHERE id = #{fields.productId,jdbcType=OTHER}), year.business_year, #{fields.serviceName,jdbcType=VARCHAR},
+            #{fields.startDate,jdbcType=DATE}, #{fields.endDate,jdbcType=DATE}, #{fields.scopeNote,jdbcType=VARCHAR},
+            COALESCE(#{fields.status,jdbcType=VARCHAR}, 'UNKNOWN'), COALESCE(#{fields.reportStatus,jdbcType=VARCHAR}, 'UNKNOWN'),
+            #{fields.ownerId,jdbcType=OTHER}, #{filter.userId}, #{key}, #{fingerprint}, #{filter.userId}, now()
+            <if test="fields.finance != null">, #{fields.finance.revenue,jdbcType=NUMERIC},
+                COALESCE(#{fields.finance.settlementStatus,jdbcType=VARCHAR}, 'UNKNOWN'),
+                COALESCE(#{fields.finance.invoiceStatus,jdbcType=VARCHAR}, 'UNKNOWN')</if>
+        FROM edu.organization org JOIN edu.education_year year ON year.business_year = #{fields.businessYear}
+        WHERE org.id = #{fields.organizationId} AND org.active <include refid="organizationScope"/>
+        <if test="fields.productId != null">AND <include refid="activeProduct"/></if>
+        <if test="fields.ownerId != null">AND <include refid="activeOwner"/></if>
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+    <update id="update">
+        UPDATE edu.platform_contract pc
+        SET product_id = #{fields.productId,jdbcType=OTHER}, business_year = year.business_year,
+            product_name_snapshot = CASE
+                WHEN pc.product_id IS NOT DISTINCT FROM #{fields.productId,jdbcType=OTHER} THEN pc.product_name_snapshot
+                ELSE (SELECT name FROM edu.platform_product WHERE id = #{fields.productId,jdbcType=OTHER})
+            END,
+            service_name = #{fields.serviceName,jdbcType=VARCHAR}, start_date = #{fields.startDate,jdbcType=DATE},
+            end_date = #{fields.endDate,jdbcType=DATE}, scope_note = #{fields.scopeNote,jdbcType=VARCHAR},
+            status = COALESCE(#{fields.status,jdbcType=VARCHAR}, 'UNKNOWN'),
+            report_status = COALESCE(#{fields.reportStatus,jdbcType=VARCHAR}, 'UNKNOWN'), owner_id = #{fields.ownerId,jdbcType=OTHER},
+            version = COALESCE(pc.version, 0) + 1, updated_by = #{filter.userId}, updated_at = now()
+            <if test="fields.finance != null">
+                , revenue = #{fields.finance.revenue,jdbcType=NUMERIC},
+                settlement_status = COALESCE(#{fields.finance.settlementStatus,jdbcType=VARCHAR}, 'UNKNOWN'),
+                invoice_status = COALESCE(#{fields.finance.invoiceStatus,jdbcType=VARCHAR}, 'UNKNOWN')
+            </if>
+        FROM edu.organization org JOIN edu.education_year year ON year.business_year = #{fields.businessYear}
+        WHERE pc.id = #{id} AND COALESCE(pc.version, 0) = #{version} AND pc.organization_id = org.id
+            AND org.id = #{fields.organizationId} <include refid="organizationScope"/>
+        <if test="fields.productId != null">AND (pc.product_id = #{fields.productId} OR <include refid="activeProduct"/>)</if>
+        <if test="fields.ownerId != null">AND (pc.owner_id = #{fields.ownerId} OR <include refid="activeOwner"/>)</if>
+    </update>
+    <sql id="serviceName">COALESCE(NULLIF(BTRIM(pc.service_name), ''), pc.product_name_snapshot, product.name)</sql>
+    <sql id="renewalEligible">
+        UPPER(BTRIM(COALESCE(pc.status, ''))) NOT IN (
+            'CANCELLED', 'CANCELED', 'TERMINATED', 'EXPIRED', 'COMPLETED', 'CLOSED',
+            '취소', '해지', '만료', '종료', '완료', '계약 취소', '계약 해지', '계약 종료'
+        )
+    </sql>
+    <sql id="contractsFrom">
+        FROM edu.platform_contract pc
+        JOIN edu.organization org ON org.id = pc.organization_id
+        LEFT JOIN edu.platform_product product ON product.id = pc.product_id
+    </sql>
+    <sql id="contractFilters">
+        <where>
+            <include refid="organizationScope"/>
+            <if test="filter.organizationId != null">AND pc.organization_id = #{filter.organizationId}</if>
+            <if test="filter.year != null">AND pc.business_year = #{filter.year}</if>
+            <if test="filter.keyword != ''">
+                AND (STRPOS(LOWER(org.name), LOWER(#{filter.keyword})) > 0
+                    OR STRPOS(LOWER(<include refid="serviceName"/>), LOWER(#{filter.keyword})) > 0)
+            </if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="contractsFrom"/> <include refid="contractFilters"/>
+    </select>
+    <resultMap id="revenueSummary" type="kr.co.eduinsoft.eduops.platform.PlatformRevenueSummary">
+        <constructor>
+            <arg column="revenue" javaType="java.lang.String"/>
+            <arg column="missing_revenue_count" javaType="_long"/>
+            <arg column="unclassified_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <select id="summarizeRevenue" resultMap="revenueSummary">
+        SELECT sum(scoped.revenue)::text AS revenue,
+               count(*) FILTER (WHERE scoped.revenue IS NULL) AS missing_revenue_count,
+               count(*) FILTER (WHERE scoped.season_code IS NULL) AS unclassified_count
+        FROM (
+            SELECT pc.revenue, contract_season.season_code, pc.status
+            <include refid="contractsFrom"/>
+            LEFT JOIN LATERAL (
+                SELECT s.season_code FROM edu.education_season s
+                WHERE s.business_year = pc.business_year AND pc.start_date BETWEEN s.start_date AND s.end_date
+                ORDER BY s.sort_order, s.season_code
+                LIMIT 1
+            ) contract_season ON true
+            <include refid="contractFilters"/>
+        ) scoped
+        WHERE UPPER(BTRIM(COALESCE(scoped.status, ''))) NOT IN ('CANCELLED', 'CANCELED', '취소', '계약 취소')
+        <if test="season != null">AND COALESCE(scoped.season_code, 'UNCLASSIFIED') = #{season}</if>
+    </select>
+    <select id="findPage" resultMap="summary">
+        SELECT pc.id, org.name AS organization_name, pc.business_year, <include refid="serviceName"/> AS service_name,
+            pc.start_date, pc.end_date, pc.status,
+            <choose>
+                <when test="readFinance">pc.settlement_status</when>
+                <otherwise>NULL::text</otherwise>
+            </choose> AS settlement_status,
+            <choose>
+                <when test="readFinance">pc.revenue</when>
+                <otherwise>NULL::numeric</otherwise>
+            </choose> AS revenue,
+            <choose>
+                <when test="readRenewals">
+                    CASE WHEN renewal.status IN ('PLANNED', 'IN_PROGRESS') THEN renewal.due_date END AS renewal_due_date,
+                    CASE WHEN renewal.status IN ('PLANNED', 'IN_PROGRESS') THEN renewal.renewal_lead_days END AS renewal_lead_days
+                </when>
+                <otherwise>NULL::date AS renewal_due_date, NULL::smallint AS renewal_lead_days</otherwise>
+            </choose>
+        <include refid="contractsFrom"/>
+        <if test="readRenewals">
+            LEFT JOIN LATERAL (
+                SELECT due_date, renewal_lead_days, status FROM edu.task notice
+                WHERE notice.platform_contract_id = pc.id AND notice.task_type = 'PLATFORM_RENEWAL_NOTICE'
+                    AND notice.renewal_end_date = pc.end_date AND notice.due_date &lt;= #{businessDate}
+                    AND pc.end_date >= #{businessDate} AND <include refid="renewalEligible"/>
+                ORDER BY notice.renewal_lead_days
+                LIMIT 1
+            ) renewal ON true
+        </if>
+        <include refid="contractFilters"/>
+        ORDER BY pc.business_year DESC, pc.start_date DESC NULLS LAST, pc.id
+        <if test="limit > 0">LIMIT #{limit} OFFSET #{offset}</if>
+    </select>
+</mapper>

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.task.mapper.TaskMapper">
+    <resultMap id="TaskRow" type="kr.co.eduinsoft.eduops.task.TaskRow">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID"/>
+            <arg column="source" javaType="java.lang.String"/>
+            <arg column="organization" javaType="java.lang.String"/>
+            <arg column="subject" javaType="java.lang.String"/>
+            <arg column="task_type" javaType="java.lang.String"/>
+            <arg column="due_date" javaType="java.time.LocalDate"/>
+            <arg column="owner" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="overdue" javaType="_boolean"/>
+            <arg column="version" javaType="_long"/>
+            <arg column="renewal_lead_days" javaType="java.lang.Integer"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="sources">
+        LEFT JOIN edu.course_run cr ON cr.id = t.run_id
+        LEFT JOIN edu.platform_contract pc ON pc.id = t.platform_contract_id
+        JOIN edu.organization org ON org.id = COALESCE(cr.organization_id, pc.organization_id)
+    </sql>
+
+    <sql id="scope">
+        ((#{scope.readEducation} AND cr.id IS NOT NULL AND cr.deleted_at IS NULL)
+          OR (#{scope.readPlatform} AND pc.id IS NOT NULL))
+        <if test="!scope.globalAccess">
+            AND EXISTS (SELECT 1 FROM edu.employee_scope s WHERE s.user_id = #{scope.userId} AND s.organization_id = org.id)
+        </if>
+        AND (t.task_type &lt;&gt; 'PLATFORM_RENEWAL_NOTICE'
+          OR (t.renewal_end_date = pc.end_date
+            AND <include refid="kr.co.eduinsoft.eduops.platform.mapper.PlatformContractMapper.renewalEligible"/>))
+    </sql>
+
+    <sql id="overdue">
+        COALESCE(t.due_date &lt; #{filter.today} AND t.status NOT IN ('COMPLETED', 'NOT_APPLICABLE')
+            AND (cr.id IS NULL OR cr.status &lt;&gt; 'CANCELLED'), false)
+    </sql>
+
+    <sql id="filters">
+        WHERE <include refid="scope"/>
+        <if test="filter.runId != null">AND t.run_id = #{filter.runId}</if>
+        <if test="filter.keyword != ''">
+            AND (strpos(lower(org.name), lower(#{filter.keyword})) &gt; 0
+              OR strpos(lower(COALESCE(cr.course_name, pc.service_name)), lower(#{filter.keyword})) &gt; 0
+              OR strpos(lower(t.task_type), lower(#{filter.keyword})) &gt; 0)
+        </if>
+        <if test="filter.status != null">AND t.status = #{filter.status}</if>
+        <if test="filter.overdueOnly">AND <include refid="overdue"/></if>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT count(*) FROM edu.task t
+        <include refid="sources"/>
+        <include refid="filters"/>
+    </select>
+
+    <select id="findPage" resultMap="TaskRow">
+        SELECT t.id, CASE WHEN t.run_id IS NOT NULL THEN 'EDUCATION' ELSE 'PLATFORM' END AS source,
+               org.name AS organization, COALESCE(cr.course_name, pc.service_name) AS subject,
+               t.task_type, t.due_date, owner.display_name AS owner, t.status, <include refid="overdue"/> AS overdue,
+               COALESCE(t.version, 0) AS version, t.renewal_lead_days
+        FROM edu.task t
+        <include refid="sources"/>
+        LEFT JOIN edu.employee_user owner ON owner.id = t.owner_id
+        <include refid="filters"/>
+        ORDER BY t.due_date <choose><when test="descending">DESC</when><otherwise>ASC</otherwise></choose> NULLS LAST, t.id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE edu.task target SET status = #{status}, version = #{version} + 1,
+            updated_by = #{scope.userId}, updated_at = now()
+        WHERE target.id = #{id} AND COALESCE(target.version, 0) = #{version}
+          AND EXISTS (
+            SELECT 1 FROM edu.task t
+            <include refid="sources"/>
+            WHERE t.id = target.id AND <include refid="scope"/>
+          )
+    </update>
+
+    <resultMap id="ContractDeadline" type="kr.co.eduinsoft.eduops.task.ContractDeadline">
+        <constructor>
+            <idArg column="task_type" javaType="kr.co.eduinsoft.eduops.task.ContractDeadline$Type"/>
+            <arg column="due_date" javaType="java.time.LocalDate"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <select id="deadlineCourseStatus" resultType="string">
+        <bind name="globalAccess" value="scope.globalAccess"/>
+        <bind name="userId" value="scope.userId"/>
+        SELECT cr.status FROM edu.course_run cr
+        WHERE cr.id = #{runId} AND cr.deleted_at IS NULL
+        <include refid="kr.co.eduinsoft.eduops.education.mapper.CourseRunMapper.Scope"/>
+        <if test="lock">FOR SHARE OF cr</if>
+    </select>
+
+    <select id="findDeadlines" resultMap="ContractDeadline">
+        SELECT task_type, due_date, status, COALESCE(version, 0) AS version
+        FROM edu.task
+        WHERE run_id = #{runId} AND task_type IN ('PAYMENT_RECEIPT', 'INSTRUCTOR_PAYMENT_DUE', 'PERFORMANCE_CERTIFICATE')
+          AND dedup_key = concat('CONTRACT_DEADLINE:', run_id, ':', task_type)
+        ORDER BY task_type
+    </select>
+
+    <insert id="insertDeadline">
+        INSERT INTO edu.task (run_id, task_type, due_date, owner_id, status, dedup_key)
+        SELECT cr.id, #{type}, #{dueDate}, cr.owner_id, 'PLANNED',
+               concat('CONTRACT_DEADLINE:', cr.id, ':', #{type,jdbcType=VARCHAR})
+        FROM edu.course_run cr WHERE cr.id = #{runId}
+        ON CONFLICT (dedup_key) DO NOTHING
+    </insert>
+
+    <update id="updateDeadline">
+        UPDATE edu.task SET due_date = #{dueDate,jdbcType=DATE}, version = #{version} + 1,
+            updated_by = #{scope.userId}, updated_at = now()
+        WHERE run_id = #{runId} AND task_type = #{type} AND COALESCE(version, 0) = #{version}
+          AND dedup_key = concat('CONTRACT_DEADLINE:', run_id, ':', task_type)
+          AND status IN ('UNKNOWN', 'PLANNED', 'IN_PROGRESS')
+    </update>
+</mapper>

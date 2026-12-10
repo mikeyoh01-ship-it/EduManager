@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.security.mapper.SecurityUserMapper">
+
+    <resultMap id="EmployeeUserMap" type="kr.co.eduinsoft.eduops.security.domain.EmployeeUser">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="login_id" javaType="java.lang.String"/>
+            <arg column="display_name" javaType="java.lang.String"/>
+            <arg column="password_hash" javaType="java.lang.String"/>
+            <arg column="active" javaType="_boolean"/>
+            <arg column="must_change_password" javaType="_boolean"/>
+            <arg column="auth_version" javaType="_long"/>
+            <arg column="failed_login_attempts" javaType="_int"/>
+            <arg column="locked_until" javaType="java.time.OffsetDateTime"/>
+            <arg column="last_login_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="updated_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="RoleMap" type="kr.co.eduinsoft.eduops.security.domain.RoleDto">
+        <constructor>
+            <idArg column="code" javaType="java.lang.String"/>
+            <arg column="name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="RolePermissionMap" type="kr.co.eduinsoft.eduops.security.domain.RolePermissionEntry">
+        <constructor>
+            <arg column="role_code" javaType="java.lang.String"/>
+            <arg column="resource" javaType="java.lang.String"/>
+            <arg column="action" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="UserColumns">
+        id, login_id, display_name, password_hash, active, must_change_password,
+        auth_version, failed_login_attempts, locked_until, last_login_at, created_at, updated_at
+    </sql>
+
+    <select id="findByLoginId" resultMap="EmployeeUserMap">
+        SELECT <include refid="UserColumns"/>
+        FROM edu.employee_user
+        WHERE login_id = #{loginId}
+    </select>
+
+    <select id="findById" resultMap="EmployeeUserMap">
+        SELECT <include refid="UserColumns"/>
+        FROM edu.employee_user
+        WHERE id = #{id}
+    </select>
+
+    <select id="findRoleCodesByUserId" resultType="string">
+        SELECT role_code
+        FROM edu.user_role
+        WHERE user_id = #{userId}
+        ORDER BY role_code
+    </select>
+
+    <select id="findPermissionsByUserId" resultType="string">
+        SELECT DISTINCT CONCAT(rp.resource, ':', rp.action)
+        FROM edu.user_role ur
+        JOIN edu.role_permission rp ON rp.role_code = ur.role_code
+        WHERE ur.user_id = #{userId}
+        ORDER BY 1
+    </select>
+
+    <update id="recordFailedLogin">
+        UPDATE edu.employee_user
+        SET failed_login_attempts = failed_login_attempts + 1,
+            locked_until = CASE
+                WHEN failed_login_attempts + 1 &gt;= #{maxAttempts} THEN #{lockedUntil}
+                ELSE locked_until
+            END,
+            updated_at = now()
+        WHERE id = #{id}
+    </update>
+
+    <update id="recordLoginSuccess">
+        UPDATE edu.employee_user
+        SET failed_login_attempts = 0,
+            locked_until = NULL,
+            last_login_at = now(),
+            updated_at = now()
+        WHERE id = #{id}
+    </update>
+
+    <update id="updatePassword">
+        UPDATE edu.employee_user
+        SET password_hash = #{passwordHash},
+            must_change_password = #{mustChangePassword},
+            failed_login_attempts = 0,
+            locked_until = NULL,
+            auth_version = auth_version + 1,
+            updated_at = now()
+        WHERE id = #{id}
+    </update>
+
+    <insert id="insertUser">
+        INSERT INTO edu.employee_user (
+            id, login_id, display_name, password_hash, active, must_change_password
+        ) VALUES (
+            #{id}, #{loginId}, #{displayName}, #{passwordHash}, #{active}, #{mustChangePassword}
+        )
+    </insert>
+
+    <update id="updateUser">
+        UPDATE edu.employee_user
+        SET display_name = #{displayName},
+            active = #{active},
+            <if test="incrementAuthVersion">
+                auth_version = auth_version + 1,
+            </if>
+            updated_at = now()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteUserRoles">
+        DELETE FROM edu.user_role
+        WHERE user_id = #{userId}
+    </delete>
+
+    <insert id="insertUserRole">
+        INSERT INTO edu.user_role (user_id, role_code)
+        VALUES (#{userId}, #{roleCode})
+        ON CONFLICT (user_id, role_code) DO NOTHING
+    </insert>
+
+    <select id="countActiveUsersWithRole" resultType="long">
+        SELECT COUNT(DISTINCT u.id)
+        FROM edu.employee_user u
+        JOIN edu.user_role ur ON ur.user_id = u.id
+        WHERE u.active = true
+          AND ur.role_code = #{roleCode}
+    </select>
+
+    <sql id="UserFilterWhere">
+        <where>
+            <if test="active != null">
+                AND u.active = #{active}
+            </if>
+            <if test="roleCode != null and roleCode != ''">
+                AND EXISTS (
+                    SELECT 1 FROM edu.user_role ur2
+                    WHERE ur2.user_id = u.id AND ur2.role_code = #{roleCode}
+                )
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    u.login_id ILIKE CONCAT('%', #{keyword}, '%')
+                    OR u.display_name ILIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="findUsersPage" resultMap="EmployeeUserMap">
+        SELECT u.id, u.login_id, u.display_name, u.password_hash, u.active, u.must_change_password,
+               u.auth_version, u.failed_login_attempts, u.locked_until, u.last_login_at, u.created_at, u.updated_at
+        FROM edu.employee_user u
+        <include refid="UserFilterWhere"/>
+        ORDER BY ${orderBy}
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(*)
+        FROM edu.employee_user u
+        <include refid="UserFilterWhere"/>
+    </select>
+
+    <select id="findAllRoles" resultMap="RoleMap">
+        SELECT code, name
+        FROM edu.role
+        ORDER BY CASE code
+            WHEN 'SUPER_ADMIN' THEN 1
+            WHEN 'ADMIN' THEN 2
+            WHEN 'STAFF' THEN 3
+            WHEN 'FINANCE' THEN 4
+            WHEN 'APPROVER' THEN 5
+            WHEN 'AUDITOR' THEN 6
+            WHEN 'VIEWER' THEN 7
+            ELSE 99
+        END, code
+    </select>
+
+    <select id="findRoleByCode" resultMap="RoleMap">
+        SELECT code, name
+        FROM edu.role
+        WHERE code = #{code}
+    </select>
+
+    <select id="findAllRolePermissions" resultMap="RolePermissionMap">
+        SELECT role_code, resource, action
+        FROM edu.role_permission
+        ORDER BY role_code, resource, action
+    </select>
+
+    <delete id="deleteRolePermissions">
+        DELETE FROM edu.role_permission
+        WHERE role_code = #{roleCode}
+    </delete>
+
+    <insert id="insertRolePermission">
+        INSERT INTO edu.role_permission (role_code, resource, action)
+        VALUES (#{roleCode}, #{resource}, #{action})
+        ON CONFLICT (role_code, resource, action) DO NOTHING
+    </insert>
+
+    <update id="incrementAuthVersionForRole">
+        UPDATE edu.employee_user u
+        SET auth_version = auth_version + 1,
+            updated_at = now()
+        WHERE EXISTS (
+            SELECT 1 FROM edu.user_role ur
+            WHERE ur.user_id = u.id AND ur.role_code = #{roleCode}
+        )
+    </update>
+</mapper>

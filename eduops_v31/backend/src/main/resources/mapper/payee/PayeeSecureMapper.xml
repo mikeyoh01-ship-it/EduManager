@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.payee.mapper.PayeeSecureMapper">
+    <resultMap id="PayeeSecureRecordMap" type="kr.co.eduinsoft.eduops.payee.domain.PayeeSecureRecord">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="payee_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="revision_no" javaType="int"/>
+            <arg column="account_cipher" javaType="java.lang.String"/>
+            <arg column="holder_cipher" javaType="java.lang.String"/>
+            <arg column="bank_name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="PayeeSecureRevisionMap" type="kr.co.eduinsoft.eduops.payee.domain.PayeeSecureRevision">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="payee_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="revision_no" javaType="int"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="PayeeSecureAccessMap" type="kr.co.eduinsoft.eduops.payee.domain.PayeeSecureAccess">
+        <constructor>
+            <arg column="user_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="action" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findPayee" resultType="java.util.UUID">
+        SELECT id FROM edu.payee WHERE id = #{payeeId}
+    </select>
+
+    <select id="lockPayeeSecureAccess" resultType="int">
+        SELECT 1 FROM edu.payee_secure_access scope
+        JOIN edu.payee p ON p.id = scope.payee_id AND p.active = true
+        JOIN edu.employee_user u ON u.id = scope.user_id AND u.active = true
+        WHERE scope.payee_id = #{payeeId} AND scope.user_id = #{userId} AND scope.action = #{action}
+        FOR SHARE OF scope
+    </select>
+
+    <select id="findPayeeSecureAccess" resultMap="PayeeSecureAccessMap">
+        SELECT user_id, action FROM edu.payee_secure_access
+        WHERE payee_id = #{payeeId} ORDER BY user_id, action
+    </select>
+
+    <delete id="deletePayeeSecureAccess">
+        DELETE FROM edu.payee_secure_access WHERE payee_id = #{payeeId} AND user_id = #{userId}
+    </delete>
+
+    <insert id="insertPayeeSecureAccess">
+        INSERT INTO edu.payee_secure_access (payee_id, user_id, action, granted_by)
+        VALUES (#{payeeId}, #{userId}, #{action}, #{grantedBy})
+    </insert>
+
+    <select id="lockPayeeWrites" resultType="int">
+        SELECT 1
+        FROM (SELECT pg_advisory_xact_lock(hashtextextended(CAST(#{payeeId} AS text), 0))) AS payee_lock
+    </select>
+
+    <select id="findActivePayee" resultType="java.util.UUID">
+        SELECT id
+        FROM edu.payee
+        WHERE id = #{payeeId} AND active = true
+    </select>
+
+    <select id="nextRevisionNo" resultType="int">
+        SELECT COALESCE(MAX(revision_no), 0) + 1
+        FROM edu.payee_secure
+        WHERE payee_id = #{payeeId}
+    </select>
+
+    <insert id="insertRevision">
+        INSERT INTO edu.payee_secure (
+            id, payee_id, revision_no, account_cipher, holder_cipher,
+            bank_name, created_by
+        ) VALUES (
+            #{id}, #{payeeId}, #{revisionNo}, #{accountCipher}, #{holderCipher},
+            #{bankName}, #{actorId}
+        )
+    </insert>
+
+    <select id="findRevision" resultMap="PayeeSecureRecordMap">
+        SELECT id, payee_id, revision_no, account_cipher, holder_cipher, bank_name
+        FROM edu.payee_secure
+        WHERE payee_id = #{payeeId} AND id = #{secureRecordId}
+    </select>
+
+    <select id="findRevisionSummary" resultMap="PayeeSecureRevisionMap">
+        SELECT id, payee_id, revision_no
+        FROM edu.payee_secure
+        WHERE payee_id = #{payeeId} AND id = #{secureRecordId}
+    </select>
+</mapper>

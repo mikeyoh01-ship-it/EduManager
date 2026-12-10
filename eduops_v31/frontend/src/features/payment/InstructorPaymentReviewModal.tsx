@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { ApiClientError, apiRequest } from '../../api/client';
+
+interface ReviewValues {
+  taxMode: string;
+  taxRuleVersion: string;
+  evidenceRef: string;
+  withholdingBase: string;
+  incomeTax: string;
+  localTax: string;
+  supplyAmount?: string;
+  vatAmount?: string;
+  grossAmount: string;
+  netExpected: string;
+}
+interface ReviewEditor { version: number; approvedRuleVersions: string[]; result?: ReviewValues }
+interface AccountEditor { version: number; selectedId?: string; versions: { id: string; revisionNo: number }[] }
+type Fields = ReviewValues & { accountVersionId: string };
+
+const taxOptions = [
+  ['PERSON_33', '개인 3.3%'], ['PERSON_88', '개인 8.8%'], ['VAT_EXTRA', 'VAT 별도'],
+  ['VAT_INCLUDED', 'VAT 포함'], ['EXEMPT', '면세'],
+].map(([value, label]) => ({ value, label }));
+const monetaryFields = [
+  ['withholdingBase', '과세대상 (원)', true, '0'],
+  ['incomeTax', '소득세 (원)', true, '0'],
+  ['localTax', '지방소득세 (원)', true, '0'],
+  ['supplyAmount', '공급가액 (원)', false, '0'],
+  ['vatAmount', 'VAT (원)', false, '0'],
+  ['grossAmount', '총지급액 (원)', true, '1'],
+  ['netExpected', '실지급 예정액 (원)', true, '1'],
+] as const;
+
+export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved, onStale }: {
+  paymentId: string;
+  mode: 'tax' | 'account';
+  onClose: () => void;
+  onSaved: () => void;
+  onStale: () => void;
+}) {
+  const [form] = Form.useForm<Fields>();
+  const [editor, setEditor] = useState<ReviewEditor | AccountEditor>();
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [stale, setStale] = useState(false);
+  const inFlight = useRef(false);
+  const endpoint = `/api/instructor-payments/${paymentId}`;
+  const tax = editor && 'approvedRuleVersions' in editor ? editor : undefined;
+  const account = editor && 'versions' in editor ? editor : undefined;
+  const canSave = Boolean(tax?.approvedRuleVersions.length || account?.versions.length);
+
+  useEffect(() => {
+    const request = new AbortController();
+    apiRequest<ReviewEditor | AccountEditor>(`${endpoint}/${mode === 'tax' ? 'review-result' : 'account-versions'}`,
+      { signal: request.signal })
+      .then((data) => {
+        if (request.signal.aborted) return;
+        if ('versions' in data) form.setFieldsValue({ accountVersionId: data.selectedId });
+        else if (data.result) form.setFieldsValue(data.result);
+        setEditor(data);
+      })
+      .catch((cause: unknown) => {
+        if (!request.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '지급 검토 정보를 불러오지 못했습니다.');
+      });
+    return () => request.abort();
+  }, [endpoint, mode, form]);
+
+  async function save(values: Fields) {
+    if (inFlight.current || stale || !editor || !canSave) return;
+    inFlight.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const path = mode === 'tax' ? 'review-result' : 'account-version';
+      const payload = mode === 'tax' ? values : { accountVersionId: values.accountVersionId };
+      await apiRequest(`${endpoint}/${path}`, {
+        method: 'PATCH', body: JSON.stringify({ ...payload, version: editor.version }),
+      });
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof ApiClientError ? cause.message : '지급 검토 정보를 저장하지 못했습니다.');
+      if (cause instanceof ApiClientError && (cause.code === 'INSTRUCTOR_PAYMENT_STALE' || cause.status === 404)) {
+        setStale(true);
+        onStale();
+      }
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open title={mode === 'tax' ? '세무 검토 결과 등록' : '지급계좌 버전 연결'}
+      width={mode === 'tax' ? 710 : 470} okText="저장" cancelText="닫기" confirmLoading={saving}
+      okButtonProps={{ disabled: !canSave || stale }} onOk={form.submit} onCancel={() => { if (!inFlight.current) onClose(); }}>
+      {error && <Alert type="error" showIcon message={error} />}
+      {tax && !tax.approvedRuleVersions.length && <Alert type="info" showIcon message="설정된 승인 세무 규칙이 없습니다." />}
+      {account && !account.versions.length && <Alert type="info" showIcon message="연결 가능한 계좌 버전이 없습니다." />}
+      <Form form={form} layout="vertical" onFinish={save} disabled={!canSave || saving || stale}>
+        {mode === 'tax' ? <>
+          <Space wrap align="start">
+            <Form.Item name="taxMode" label="세무구분" rules={[{ required: true }]}>
+              <Select style={{ width: 145 }} options={taxOptions} />
+            </Form.Item>
+            <Form.Item name="taxRuleVersion" label="승인 세무 규칙" rules={[{ required: true }]}>
+              <Select style={{ width: 175 }} options={tax?.approvedRuleVersions.map((value) => ({ value, label: value }))} />
+            </Form.Item>
+            <Form.Item name="evidenceRef" label="검토 근거 식별자" rules={[{ required: true, whitespace: true }]}>
+              <Input maxLength={120} />
+            </Form.Item>
+          </Space>
+          <Space wrap align="start">
+            {monetaryFields.map(([key, label, required, min]) => (
+              <Form.Item key={key} name={key} label={label}
+                rules={[{ required }, { pattern: /^\d{1,18}$/, message: '원 단위 금액을 입력하세요.' }]}>
+                <InputNumber stringMode min={min} max="999999999999999999" precision={0} />
+              </Form.Item>
+            ))}
+          </Space>
+        </> : <Form.Item name="accountVersionId" label="계좌 버전" rules={[{ required: true }]}>
+          <Select options={account?.versions.map(({ id, revisionNo }) => ({ value: id, label: `버전 ${revisionNo}` }))} />
+        </Form.Item>}
+      </Form>
+    </Modal>
+  );
+}

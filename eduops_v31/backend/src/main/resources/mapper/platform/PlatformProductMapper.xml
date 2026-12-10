@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.platform.mapper.PlatformProductMapper">
+    <resultMap id="product" type="kr.co.eduinsoft.eduops.platform.PlatformProduct">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="active" javaType="_boolean"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="creation" type="kr.co.eduinsoft.eduops.platform.PlatformProduct$Creation">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="creation_name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <sql id="filteredProducts">
+        FROM edu.platform_product
+        <if test="keyword != ''">WHERE STRPOS(LOWER(name), LOWER(#{keyword})) > 0</if>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="filteredProducts"/>
+    </select>
+    <select id="list" resultMap="product">
+        SELECT id, name, COALESCE(active, FALSE) AS active, version <include refid="filteredProducts"/>
+        ORDER BY name, id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findCreation" resultMap="creation">
+        SELECT id, creation_name FROM edu.platform_product WHERE created_by = #{actor} AND creation_key = #{key}
+    </select>
+    <insert id="insert">
+        INSERT INTO edu.platform_product (id, name, active, created_by, creation_key, creation_name, updated_by, updated_at)
+        VALUES (#{id}, #{name}, TRUE, #{actor}, #{key}, #{name}, #{actor}, now())
+        ON CONFLICT DO NOTHING
+    </insert>
+    <update id="update">
+        UPDATE edu.platform_product SET name = #{name}, active = #{active},
+            version = version + 1, updated_by = #{actor}, updated_at = now()
+        WHERE id = #{id} AND version = #{version}
+    </update>
+    <select id="exists" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.platform_product WHERE id = #{id})
+    </select>
+</mapper>

@@ -1,0 +1,160 @@
+name: eduops
+x-log: &log
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+services:
+  db:
+    build:
+      context: ../..
+      dockerfile: ops/docker/Dockerfile.db
+      args:
+        POSTGRES_BASE: ${POSTGRES_BASE:?required}
+    environment:
+      POSTGRES_DB: eduops
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+      TZ: Asia/Seoul
+    secrets: [db_admin]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d eduops']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    logging: *log
+  bao:
+    image: ${BAO_IMAGE:?required}
+    command: [server, -config=/openbao/config/openbao.hcl]
+    environment:
+      BAO_ADDR: https://bao:8200
+      BAO_CACERT: /openbao/tls/ca.crt
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - baodata:/openbao/data
+      - ./openbao.hcl:/openbao/config/openbao.hcl:ro,Z
+      - ./secrets/bao-tls:/openbao/tls:ro,Z
+    networks: [data]
+    restart: unless-stopped
+    logging: *log
+    healthcheck:
+      # bao status exits non-zero while sealed, keeping dependent services stopped.
+      test: [CMD, bao, status, -format=json]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+  clamav:
+    image: ${CLAM_IMAGE:?required}
+    volumes:
+      - clamdata:/var/lib/clamav
+    networks: [data, updates]
+    restart: unless-stopped
+    logging: *log
+    # The approved official clamav/clamav image supplies its clamd ping healthcheck.
+  app:
+    image: eduops-app:${EDUOPS_TAG:?required}
+    build:
+      context: ../..
+      dockerfile: ops/docker/Dockerfile.backend
+      args:
+        JAVA_BUILD: ${JAVA_BUILD:?required}
+        JAVA_BASE: ${JAVA_BASE:?required}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,container
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/eduops/
+      EDUOPS_PAYEE_SECURE_ENABLED: ${EDUOPS_PAYEE_SECURE_ENABLED:-false}
+      EDUOPS_PLATFORM_RENEWAL_ENABLED: "${EDUOPS_PLATFORM_RENEWAL_ENABLED:-true}"
+      EDUOPS_PAYMENT_TAX_APPROVED_VERSIONS: "${EDUOPS_PAYMENT_TAX_APPROVED_VERSIONS:-}"
+      EDUOPS_PLATFORM_RENEWAL_CRON: "${EDUOPS_PLATFORM_RENEWAL_CRON:-0 0 8 * * *}"
+      TZ: Asia/Seoul
+    volumes:
+      - ./application-container.yml:/etc/eduops/application-container.yml:ro,Z
+      - ./secrets/app:/run/eduops-secrets:ro,Z
+      - appfiles:/var/lib/eduops/files
+    tmpfs: ["/tmp:mode=1777,size=256m"]
+    depends_on:
+      db:
+        condition: service_healthy
+      bao:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    networks: [edge, data, metrics]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    logging: *log
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://127.0.0.1:8081/actuator/health/readiness]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 4
+  web:
+    image: eduops-web:${EDUOPS_TAG:?required}
+    build:
+      context: ../..
+      dockerfile: ops/docker/Dockerfile.web
+      args:
+        NODE_BASE: ${NODE_BASE:?required}
+        HTTPD_BASE: ${HTTPD_BASE:?required}
+    ports: ['127.0.0.1:18080:8080']
+    networks: [edge]
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *log
+  prometheus:
+    image: ${PROM_IMAGE:?required}
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - promdata:/prometheus
+    networks: [metrics]
+    restart: unless-stopped
+    logging: *log
+  grafana:
+    image: ${GRAFANA_IMAGE:?required}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    secrets: [grafana_admin]
+    volumes: [grafdata:/var/lib/grafana]
+    ports: ['127.0.0.1:13000:3000']
+    networks: [metrics]
+    restart: unless-stopped
+    logging: *log
+  postgres-exporter:
+    image: ${POSTGRES_EXPORTER_IMAGE:?required}
+    environment:
+      DATA_SOURCE_URI: db:5432/eduops?sslmode=disable
+      DATA_SOURCE_USER: edu_monitor
+      DATA_SOURCE_PASS_FILE: /run/secrets/monitor_password
+    secrets: [monitor_password]
+    networks: [data, metrics]
+    restart: unless-stopped
+    logging: *log
+networks:
+  edge: {internal: true}
+  data: {internal: true}
+  metrics: {internal: true}
+  updates: {}
+volumes:
+  pgdata: {}
+  baodata: {}
+  clamdata: {}
+  appfiles: {}
+  promdata: {}
+  grafdata: {}
+secrets:
+  db_admin: {file: ./secrets/db_admin}
+  grafana_admin: {file: ./secrets/grafana_admin}
+  monitor_password: {file: ./secrets/monitor_password}

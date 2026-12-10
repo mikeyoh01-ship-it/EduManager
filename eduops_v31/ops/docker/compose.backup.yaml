@@ -1,0 +1,7 @@
+# 독립 백업 장치가 실제 마운트된 후에만 사용. 권한/암호화 설정 별도 준비.
+services:
+  db:
+    command: [postgres, -c, wal_level=replica, -c, archive_mode=on, -c, 'archive_command=pgbackrest --stanza=eduops archive-push %p', -c, archive_timeout=300s]
+    volumes:
+      - ${BACKUP_DIR:?required}/pgbackrest:/backup/pgbackrest:Z
+      - ./secrets/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro,Z

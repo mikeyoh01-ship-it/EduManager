@@ -1,0 +1,61 @@
+server:
+  address: 127.0.0.1
+  port: 8080
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: 15m
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+
+spring:
+  config:
+    import: 'optional:configtree:${EDUOPS_SECRETS_DIR:/etc/eduops/secrets}/'
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/eduops?currentSchema=edu
+    username: edu_app
+    hikari:
+      maximum-pool-size: 12
+      minimum-idle: 2
+  flyway:
+    enabled: false
+
+management:
+  server:
+    address: 127.0.0.1
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  health:
+    readinessstate:
+      enabled: true
+    group:
+      readiness:
+        include: readinessState,db,bao,clamav
+
+eduops:
+  payee:
+    secure:
+      enabled: ${EDUOPS_PAYEE_SECURE_ENABLED:false}
+  bao:
+    enabled: true
+    url: ${EDUOPS_BAO_URL:https://127.0.0.1:8200}
+    ca-file: ${EDUOPS_BAO_CA_FILE:/etc/eduops/secrets/bao-ca.crt}
+    timeout-millis: 3000
+    rrn-key: payee-rrn
+    account-key: payee-account
+    holder-key: payee-holder
+  clamav:
+    host: ${EDUOPS_CLAMAV_HOST:127.0.0.1}
+    port: ${EDUOPS_CLAMAV_PORT:3310}
+    timeout-millis: 15000
+    max-scan-bytes: 5242880

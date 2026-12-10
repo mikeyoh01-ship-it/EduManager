@@ -1,0 +1,16 @@
+.git
+.github
+local-reference
+private-data
+**/secrets
+**/runtime
+**/backups
+**/.env*
+**/target
+**/node_modules
+**/dist
+**/*.xlsx
+**/*.zip
+**/*.pem
+**/*.key
+**/*.log

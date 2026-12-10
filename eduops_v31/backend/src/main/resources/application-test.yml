@@ -1,0 +1,23 @@
+server:
+  address: 127.0.0.1
+  port: 0
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+spring:
+  datasource:
+    url: ${EDUOPS_TEST_DB_URL:jdbc:postgresql://127.0.0.1:5432/eduops_test?currentSchema=edu}
+    username: ${EDUOPS_TEST_DB_USER:postgres}
+    password: ${EDUOPS_TEST_DB_PASSWORD:postgres}
+  flyway:
+    enabled: true
+
+eduops:
+  security:
+    max-failed-attempts: 5
+    lock-minutes: 15
+    password-min-length: 12
+  storage:
+    directory: ./target/test-files

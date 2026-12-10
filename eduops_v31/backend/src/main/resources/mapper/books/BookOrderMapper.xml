@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.books.mapper.BookOrderMapper">
+    <resultMap id="option" type="kr.co.eduinsoft.eduops.books.BookOrderCreationService$Option">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="runOption" type="kr.co.eduinsoft.eduops.books.BookOrderCreationService$RunOption">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="organization_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="business_year" javaType="_int"/>
+            <arg column="name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="creation" type="kr.co.eduinsoft.eduops.books.BookOrderCreationService$StoredCreation">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="request_fingerprint" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="draftState" type="kr.co.eduinsoft.eduops.books.BookOrderUpdateService$DraftState">
+        <constructor>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+            <arg column="has_supplier" javaType="_boolean"/>
+            <arg column="has_items" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="row" type="kr.co.eduinsoft.eduops.books.BookOrderRow">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="order_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="business_year" javaType="_int"/>
+            <arg column="season_code" javaType="java.lang.String"/>
+            <arg column="organization_name" javaType="java.lang.String"/>
+            <arg column="course_name" javaType="java.lang.String"/>
+            <arg column="title_snapshot" javaType="java.lang.String"/>
+            <arg column="quantity" javaType="java.lang.Integer"/>
+            <arg column="unit_price" javaType="java.math.BigDecimal"/>
+            <arg column="amount" javaType="java.math.BigDecimal"/>
+            <arg column="order_date" javaType="java.time.LocalDate"/>
+            <arg column="supplier_name" javaType="java.lang.String"/>
+            <arg column="shipped_date" javaType="java.time.LocalDate"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="note" javaType="java.lang.String"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <sql id="businessYear">COALESCE(run.business_year, orders.business_year)</sql>
+    <sql id="creationScope">
+        <if test="!globalAccess">
+            AND EXISTS (
+                SELECT 1 FROM edu.employee_scope scope
+                WHERE scope.user_id = #{actorId} AND scope.organization_id = org.id
+            )
+        </if>
+    </sql>
+    <select id="organizations" resultMap="option">
+        SELECT org.id, org.name FROM edu.organization org
+        WHERE org.active = true <include refid="creationScope"/>
+        ORDER BY org.name, org.id
+    </select>
+    <select id="suppliers" resultMap="option">
+        SELECT id, name FROM edu.supplier WHERE active = true ORDER BY name, id
+    </select>
+    <select id="books" resultMap="option">
+        SELECT id, CONCAT_WS(' · ', title, NULLIF(edition, ''), NULLIF(isbn, '')) AS name
+        FROM edu.book WHERE active = true ORDER BY title, edition, id
+    </select>
+    <select id="years" resultType="java.lang.Integer">
+        SELECT business_year FROM edu.education_year WHERE business_year BETWEEN 2000 AND 2200 ORDER BY business_year DESC
+    </select>
+    <select id="runs" resultMap="runOption">
+        SELECT run.id, run.organization_id, run.business_year,
+            CONCAT_WS(' · ', run.course_name, run.start_date::text, run.season_code) AS name
+        FROM edu.course_run run JOIN edu.organization org ON org.id = run.organization_id
+        WHERE run.deleted_at IS NULL AND org.active = true <include refid="creationScope"/>
+        ORDER BY run.business_year DESC, run.start_date DESC NULLS LAST, run.id
+    </select>
+    <select id="findCreation" resultMap="creation">
+        SELECT orders.id, orders.request_fingerprint
+        FROM edu.book_order orders JOIN edu.organization org ON org.id = orders.organization_id
+        WHERE orders.created_by = #{actorId} AND orders.creation_key = #{key} <include refid="creationScope"/>
+    </select>
+    <select id="findDraftState" resultMap="draftState">
+        SELECT orders.status, orders.version, orders.supplier_id IS NOT NULL AS has_supplier,
+            EXISTS (SELECT 1 FROM edu.book_order_item item WHERE item.order_id = orders.id AND item.removed_at IS NULL) AS has_items
+        FROM edu.book_order orders JOIN edu.organization org ON org.id = orders.organization_id
+        WHERE orders.id = #{id} <include refid="creationScope"/>
+    </select>
+    <update id="updateDraft">
+        UPDATE edu.book_order AS orders
+        SET order_date = #{request.orderDate,jdbcType=DATE}, note = #{request.note,jdbcType=VARCHAR},
+            status = #{request.status}, version = orders.version + 1
+        FROM edu.organization org
+        WHERE orders.id = #{id} AND orders.organization_id = org.id
+            AND orders.status = 'DRAFT' AND orders.version = #{request.version}
+        <include refid="creationScope"/>
+        <if test="request.status.name() == 'CONFIRMED'">
+            AND #{request.orderDate,jdbcType=DATE}::date IS NOT NULL AND orders.supplier_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM edu.book_order_item item WHERE item.order_id = orders.id AND item.removed_at IS NULL)
+        </if>
+    </update>
+    <insert id="insertOrder">
+        INSERT INTO edu.book_order (id, run_id, organization_id, supplier_id, business_year, order_date,
+            note, created_by, creation_key, request_fingerprint)
+        SELECT #{id}, #{request.runId,jdbcType=OTHER}, org.id, supplier.id, year.business_year, #{request.orderDate},
+            #{request.note}, #{actorId}, #{key}, #{fingerprint}
+        FROM edu.organization org
+        JOIN edu.supplier supplier ON supplier.id = #{request.supplierId} AND supplier.active = true
+        JOIN edu.education_year year ON year.business_year = #{request.businessYear}
+        WHERE org.id = #{request.organizationId} AND org.active = true <include refid="creationScope"/>
+        <if test="request.runId != null">
+            AND EXISTS (
+                SELECT 1 FROM edu.course_run run WHERE run.id = #{request.runId} AND run.organization_id = org.id
+                    AND run.business_year = year.business_year AND run.deleted_at IS NULL
+            )
+        </if>
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+    <insert id="insertItems">
+        INSERT INTO edu.book_order_item (order_id, book_id, title_snapshot, quantity, unit_price, list_price)
+        <foreach collection="items" item="item" separator=" UNION ALL ">
+            SELECT #{orderId}::uuid, book.id, book.title, #{item.quantity}::integer, #{item.unitPrice}::numeric, book.list_price
+            FROM edu.book book WHERE book.id = #{item.bookId} AND book.active = true
+        </foreach>
+    </insert>
+    <sql id="filteredOrders">
+        FROM edu.book_order orders
+        JOIN edu.organization org ON org.id = orders.organization_id
+        LEFT JOIN edu.course_run run ON run.id = orders.run_id AND run.organization_id = orders.organization_id
+        LEFT JOIN edu.supplier supplier ON supplier.id = orders.supplier_id
+        LEFT JOIN edu.book_order_item item ON item.order_id = orders.id AND item.removed_at IS NULL
+        <where>
+            <if test="!filter.globalAccess">
+                AND EXISTS (
+                    SELECT 1 FROM edu.employee_scope scope
+                    WHERE scope.user_id = #{filter.userId} AND scope.organization_id = orders.organization_id
+                )
+            </if>
+            <if test="filter.orderId != null">
+                AND orders.id = #{filter.orderId}
+            </if>
+            <if test="filter.organizationId != null">
+                AND orders.organization_id = #{filter.organizationId}
+            </if>
+            <if test="filter.year != null">
+                AND <include refid="businessYear"/> = #{filter.year}
+            </if>
+            <if test="filter.season != null">
+                AND COALESCE(run.season_code, 'UNCLASSIFIED') = #{filter.season}
+            </if>
+            <if test="filter.orderedFrom != null">
+                AND orders.order_date >= #{filter.orderedFrom} AND orders.order_date &lt; #{filter.orderedBefore}
+            </if>
+            <if test="filter.keyword != ''">
+                AND (STRPOS(LOWER(org.name), LOWER(#{filter.keyword})) > 0
+                    OR STRPOS(LOWER(run.course_name), LOWER(#{filter.keyword})) > 0
+                    OR STRPOS(LOWER(item.title_snapshot), LOWER(#{filter.keyword})) > 0
+                    OR STRPOS(LOWER(supplier.name), LOWER(#{filter.keyword})) > 0)
+            </if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="filteredOrders"/>
+    </select>
+    <select id="findPage" resultMap="row">
+        SELECT COALESCE(item.id, orders.id) AS id, orders.id AS order_id,
+            <include refid="businessYear"/> AS business_year, COALESCE(run.season_code, 'UNCLASSIFIED') AS season_code,
+            org.name AS organization_name, run.course_name, item.title_snapshot, item.quantity,
+            <choose>
+                <when test="readFinance">item.unit_price, item.amount,</when>
+                <otherwise>NULL::numeric AS unit_price, NULL::numeric AS amount,</otherwise>
+            </choose>
+            orders.order_date, supplier.name AS supplier_name,
+            (SELECT (MAX(shipment.shipped_at) AT TIME ZONE 'Asia/Seoul')::date
+                FROM edu.shipment shipment WHERE shipment.order_id = orders.id) AS shipped_date,
+            orders.status, orders.note, orders.version
+        <include refid="filteredOrders"/>
+        ORDER BY business_year DESC, orders.order_date DESC NULLS LAST, orders.id, item.id
+        <if test="limit > 0">LIMIT #{limit} OFFSET #{offset}</if>
+    </select>
+    <sql id="orderCosts">
+        WITH matching_items AS (
+            SELECT orders.id AS order_id, orders.shipping_fee, orders.status, item.id AS item_id, item.amount,
+                   COALESCE(run.season_code, 'UNCLASSIFIED') AS season_code
+            <include refid="filteredOrders"/>
+        ), order_cost AS (
+            SELECT MAX(matching.shipping_fee)
+                + SUM(COALESCE(matching.amount, 0) - COALESCE(returns.refunds, 0)
+                    + COALESCE(returns.fees, 0)) AS net_cost,
+                count(matching.item_id) AS item_count, matching.season_code
+            FROM matching_items matching
+            LEFT JOIN LATERAL (
+                SELECT SUM(refund_amount) AS refunds, SUM(return_fee) AS fees
+                FROM edu.return_item
+                WHERE item_id = matching.item_id AND status = 'CONFIRMED'
+            ) returns ON true
+            WHERE matching.status = 'CONFIRMED'
+            GROUP BY matching.order_id, matching.season_code
+        )
+    </sql>
+    <select id="sumNetBookCost" resultType="java.math.BigDecimal">
+        <include refid="orderCosts"/>
+        SELECT COALESCE(SUM(net_cost), 0) FROM order_cost
+    </select>
+    <resultMap id="bookCostSummary" type="kr.co.eduinsoft.eduops.books.BookCostSummary">
+        <constructor>
+            <arg column="net_book_cost" javaType="java.lang.String"/>
+            <arg column="unclassified_order_count" javaType="_long"/>
+            <arg column="missing_items_order_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <select id="summarizeBookCost" resultMap="bookCostSummary">
+        <include refid="orderCosts"/>
+        SELECT sum(net_cost)::text AS net_book_cost,
+               count(*) FILTER (WHERE season_code = 'UNCLASSIFIED') AS unclassified_order_count,
+               count(*) FILTER (WHERE item_count = 0) AS missing_items_order_count
+        FROM order_cost
+    </select>
+    <resultMap id="draftItem" type="kr.co.eduinsoft.eduops.books.BookOrderItemsService$Item">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="book_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="title_snapshot" javaType="java.lang.String"/>
+            <arg column="quantity" javaType="_int"/>
+            <arg column="unit_price" javaType="java.math.BigDecimal"/>
+        </constructor>
+    </resultMap>
+    <select id="activeDraftItems" resultMap="draftItem">
+        SELECT id, book_id, title_snapshot, quantity, unit_price FROM edu.book_order_item
+        WHERE order_id = #{orderId} AND removed_at IS NULL ORDER BY title_snapshot, id
+    </select>
+    <update id="bumpDraftVersion">
+        UPDATE edu.book_order orders SET version = orders.version + 1
+        FROM edu.organization org
+        WHERE orders.id = #{id} AND orders.organization_id = org.id
+            AND orders.status = 'DRAFT' AND orders.version = #{version} <include refid="creationScope"/>
+    </update>
+    <sql id="editableDraftItem">
+        WHERE item.order_id = #{orderId} AND item.id = #{itemId} AND item.removed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM edu.return_item returned WHERE returned.item_id = item.id)
+    </sql>
+    <update id="updateDraftItem">
+        UPDATE edu.book_order_item item SET quantity = #{change.quantity}, unit_price = #{change.unitPrice},
+            updated_at = now(), updated_by = #{actorId}
+        <include refid="editableDraftItem"/>
+    </update>
+    <update id="removeDraftItem">
+        UPDATE edu.book_order_item item SET removed_at = now(), removed_by = #{actorId},
+            updated_at = now(), updated_by = #{actorId}
+        <include refid="editableDraftItem"/>
+    </update>
+</mapper>

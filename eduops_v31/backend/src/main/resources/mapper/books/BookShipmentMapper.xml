@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.books.mapper.BookShipmentMapper">
+    <resultMap id="shipment" type="kr.co.eduinsoft.eduops.books.BookShipmentService$Shipment">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="shipped_at_local" javaType="java.time.LocalDateTime"/>
+            <arg column="method" javaType="java.lang.String"/>
+            <arg column="tracking_no" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <sql id="orderScope">
+        WHERE orders.id = #{scope.orderId}
+        <if test="!scope.globalAccess">
+            AND EXISTS (
+                SELECT 1 FROM edu.employee_scope scope_row
+                WHERE scope_row.user_id = #{scope.actorId} AND scope_row.organization_id = orders.organization_id
+            )
+        </if>
+    </sql>
+    <sql id="shipmentColumns">
+        shipment.id, shipment.shipped_at AT TIME ZONE 'Asia/Seoul' AS shipped_at_local,
+        shipment.method, shipment.tracking_no, shipment.status
+    </sql>
+    <select id="findOrderStatus" resultType="string">
+        SELECT orders.status FROM edu.book_order orders <include refid="orderScope"/>
+    </select>
+    <select id="findShipments" resultMap="shipment">
+        SELECT <include refid="shipmentColumns"/>
+        FROM edu.book_order orders JOIN edu.shipment shipment ON shipment.order_id = orders.id
+        <include refid="orderScope"/>
+        ORDER BY shipment.shipped_at DESC NULLS LAST, shipment.id
+    </select>
+    <select id="findCreation" resultMap="shipment">
+        SELECT <include refid="shipmentColumns"/>
+        FROM edu.book_order orders JOIN edu.shipment shipment ON shipment.order_id = orders.id
+        <include refid="orderScope"/>
+        AND shipment.created_by = #{scope.actorId} AND shipment.creation_key = #{key}
+    </select>
+    <insert id="insertShipment">
+        INSERT INTO edu.shipment (id, order_id, shipped_at, method, tracking_no, status, created_by, creation_key)
+        SELECT #{shipment.id}, orders.id, #{shipment.shippedAt}::timestamp AT TIME ZONE 'Asia/Seoul',
+            #{shipment.method,jdbcType=VARCHAR}, #{shipment.trackingNumber,jdbcType=VARCHAR},
+            #{shipment.status}, #{scope.actorId}, #{key}
+        FROM edu.book_order orders <include refid="orderScope"/>
+        AND orders.status = 'CONFIRMED'
+        ON CONFLICT (order_id, created_by, creation_key) DO NOTHING
+    </insert>
+</mapper>

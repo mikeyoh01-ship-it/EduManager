@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper">
+    <resultMap id="InstructorIdentity" type="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper$InstructorIdentity">
+        <constructor>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="primary_skill" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="OrganizationMatch" type="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper$OrganizationMatch">
+        <constructor>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="PlatformIdentity" type="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper$PlatformIdentity">
+        <constructor>
+            <arg column="organization_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="business_year" javaType="java.lang.Integer"/>
+            <arg column="service_name" javaType="java.lang.String"/>
+            <arg column="start_date" javaType="java.time.LocalDate"/>
+            <arg column="end_date" javaType="java.time.LocalDate"/>
+        </constructor>
+    </resultMap>
+    <select id="findUnambiguousActiveOrganizations" resultMap="OrganizationMatch">
+        SELECT matches.name, (array_agg(matches.id))[1] AS id
+        FROM (
+            SELECT o.name, o.id
+            FROM edu.organization o
+            WHERE o.active AND o.name IN
+            <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+            UNION
+            SELECT a.alias, o.id
+            FROM edu.organization_alias a
+            JOIN edu.organization o ON o.id = a.organization_id
+            WHERE o.active AND a.alias IN
+            <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+        ) matches
+        GROUP BY matches.name
+        HAVING count(*) = 1
+    </select>
+
+    <resultMap id="CourseRevisionMatch" type="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper$CourseRevisionMatch">
+        <constructor>
+            <arg column="code" javaType="java.lang.String"/>
+            <arg column="course_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="revision_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <select id="findActiveCourseRevisions" resultMap="CourseRevisionMatch">
+        SELECT c.code, c.id AS course_id, r.id AS revision_id, r.name
+        FROM edu.course_master c
+        JOIN LATERAL (
+            SELECT id, name FROM edu.course_revision
+            WHERE course_id = c.id ORDER BY revision_no DESC LIMIT 1
+        ) r ON true
+        WHERE c.active AND c.code IN
+        <foreach collection="codes" item="code" open="(" separator="," close=")">#{code}</foreach>
+    </select>
+
+    <resultMap id="SeasonKey" type="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper$SeasonKey">
+        <constructor>
+            <arg column="business_year" javaType="java.lang.Integer"/>
+            <arg column="season_code" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <select id="findExistingSeasons" resultMap="SeasonKey">
+        SELECT business_year, season_code FROM edu.education_season
+        WHERE (business_year, season_code) IN
+        <foreach collection="seasons" item="key" open="(" separator="," close=")">
+            (#{key.year}, #{key.season})
+        </foreach>
+    </select>
+
+    <resultMap id="EducationIdentity" type="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper$EducationIdentity">
+        <constructor>
+            <arg column="organization_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="course_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="business_year" javaType="java.lang.Integer"/>
+            <arg column="season_code" javaType="java.lang.String"/>
+            <arg column="start_date" javaType="java.time.LocalDate"/>
+            <arg column="end_date" javaType="java.time.LocalDate"/>
+            <arg column="time_slot" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <select id="findExistingEducation" resultMap="EducationIdentity">
+        SELECT DISTINCT organization_id, course_id, business_year, season_code, start_date, end_date,
+            COALESCE(btrim(time_slot), '') AS time_slot
+        FROM edu.course_run
+        WHERE deleted_at IS NULL
+          AND (organization_id, course_id, business_year, season_code, start_date, end_date,
+               COALESCE(btrim(time_slot), '')) IN
+        <foreach collection="identities" item="key" open="(" separator="," close=")">
+            (#{key.organizationId}, #{key.courseId}, #{key.businessYear}, #{key.seasonCode},
+             #{key.startDate}, #{key.endDate}, #{key.timeSlot})
+        </foreach>
+    </select>
+
+    <select id="findExistingCourseNames" resultType="string">
+        SELECT name FROM edu.course_revision
+        WHERE name IN
+        <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+        UNION
+        SELECT alias FROM edu.course_alias
+        WHERE alias IN
+        <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+    </select>
+
+    <select id="findExistingInstructors" resultMap="InstructorIdentity">
+        SELECT DISTINCT name, primary_skill FROM edu.instructor
+        WHERE (name, primary_skill) IN
+        <foreach collection="identities" item="identity" open="(" separator="," close=")">
+            (#{identity.name}, #{identity.primarySkill})
+        </foreach>
+    </select>
+
+    <select id="findExistingYears" resultType="java.lang.Integer">
+        SELECT business_year FROM edu.education_year WHERE business_year IN
+        <foreach collection="years" item="year" open="(" separator="," close=")">#{year}</foreach>
+    </select>
+
+    <select id="findExistingPlatforms" resultMap="PlatformIdentity">
+        SELECT DISTINCT organization_id, business_year,
+            COALESCE(NULLIF(btrim(service_name), ''), product_name_snapshot) AS service_name, start_date, end_date
+        FROM edu.platform_contract
+        WHERE (organization_id, business_year, COALESCE(NULLIF(btrim(service_name), ''), product_name_snapshot),
+                start_date, end_date) IN
+        <foreach collection="identities" item="key" open="(" separator="," close=")">
+            (#{key.organizationId}, #{key.businessYear}, #{key.serviceName}, #{key.startDate}, #{key.endDate})
+        </foreach>
+    </select>
+    <select id="findBookTitles" resultMap="OrganizationMatch">
+        WITH active_books AS (
+            SELECT id, title, CONCAT_WS(' · ', title, NULLIF(edition, ''), NULLIF(isbn, '')) AS display_name
+            FROM edu.book WHERE active
+        ), matches AS (
+            SELECT id, title AS name FROM active_books WHERE title IN
+            <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+            UNION
+            SELECT id, display_name FROM active_books WHERE display_name IN
+            <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+        )
+        SELECT name, (array_agg(id))[1] AS id FROM matches GROUP BY name HAVING count(*) = 1
+    </select>
+
+    <select id="findBookSuppliers" resultMap="OrganizationMatch">
+        SELECT name, (array_agg(id))[1] AS id FROM edu.supplier
+        WHERE active AND name IN
+        <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+        GROUP BY name HAVING count(*) = 1
+    </select>
+
+    <resultMap id="BookRunMatch" type="kr.co.eduinsoft.eduops.excel.mapper.ExcelImportReferenceMapper$BookRunMatch">
+        <constructor>
+            <arg column="organization_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="business_year" javaType="java.lang.Integer"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+        </constructor>
+    </resultMap>
+    <select id="findBookRuns" resultMap="BookRunMatch">
+        SELECT organization_id, business_year, course_name AS name, (array_agg(id))[1] AS id
+        FROM edu.course_run
+        WHERE deleted_at IS NULL AND (organization_id, business_year, course_name) IN
+        <foreach collection="keys" item="key" open="(" separator="," close=")"> (#{key.organizationId}, #{key.businessYear}, #{key.name}) </foreach>
+        GROUP BY organization_id, business_year, course_name HAVING count(*) = 1
+    </select>
+
+    <select id="findExistingBookRows" resultType="java.lang.Integer">
+        SELECT DISTINCT candidate.row_number
+        FROM (VALUES
+        <foreach collection="candidates" item="entry" separator=",">
+            (#{entry.row}::integer, #{entry.key.organizationId}::uuid, #{entry.key.supplierId}::uuid,
+             #{entry.key.runId,jdbcType=OTHER}::uuid, #{entry.key.businessYear}::integer, #{entry.key.orderDate}::date,
+             #{entry.key.bookId}::uuid, #{entry.key.quantity}::integer, #{entry.key.unitPrice}::numeric)
+        </foreach>
+        ) candidate(row_number, organization_id, supplier_id, run_id, business_year, order_date, book_id, quantity, unit_price)
+        JOIN edu.book_order orders ON orders.organization_id = candidate.organization_id
+            AND orders.supplier_id = candidate.supplier_id AND orders.run_id IS NOT DISTINCT FROM candidate.run_id
+            AND orders.business_year = candidate.business_year AND orders.order_date = candidate.order_date
+            AND orders.status &lt;&gt; 'CANCELLED'
+        JOIN edu.book_order_item item ON item.order_id = orders.id AND item.removed_at IS NULL
+            AND item.book_id = candidate.book_id AND item.quantity = candidate.quantity AND item.unit_price = candidate.unit_price
+    </select>
+</mapper>

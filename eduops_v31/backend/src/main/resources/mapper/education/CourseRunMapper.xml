@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.education.mapper.CourseRunMapper">
+    <resultMap id="CourseRunSummaryMap" type="kr.co.eduinsoft.eduops.education.domain.CourseRunSummary">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="organization_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="organization_name" javaType="java.lang.String"/>
+            <arg column="course_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="revision_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="course_name" javaType="java.lang.String"/><arg column="business_year" javaType="_int"/>
+            <arg column="season_code" javaType="java.lang.String"/><arg column="start_date" javaType="java.time.LocalDate"/>
+            <arg column="end_date" javaType="java.time.LocalDate"/><arg column="schedule_status" javaType="java.lang.String"/>
+            <arg column="time_slot" javaType="java.lang.String"/>
+            <arg column="lecture_hours" javaType="java.math.BigDecimal"/><arg column="headcount" javaType="java.lang.Integer"/>
+            <arg column="delivery_mode" javaType="java.lang.String"/><arg column="textbook_note" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/><arg column="version" javaType="_long"/>
+            <arg column="revenue" javaType="java.math.BigDecimal"/><arg column="contracted_instructor_fee" javaType="java.math.BigDecimal"/>
+            <arg column="planned_book_cost" javaType="java.math.BigDecimal"/>
+            <arg column="settlement_delayed" javaType="java.lang.Boolean"/>
+        </constructor>
+    </resultMap>
+    <sql id="Scope">
+        <if test="!globalAccess">
+            AND EXISTS (SELECT 1 FROM edu.employee_scope s WHERE s.user_id = #{userId} AND s.organization_id = cr.organization_id)
+        </if>
+    </sql>
+    <sql id="SettlementDelayed">
+        (cr.schedule_status = 'CONFIRMED' AND cr.end_date IS NOT NULL AND cr.status &lt;&gt; 'CANCELLED'
+            AND cr.settlement_status &lt;&gt; 'COMPLETE'
+            AND (cr.end_date + interval '3 months')::date &lt;= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date)
+    </sql>
+    <sql id="Filters">
+        <where>
+            cr.deleted_at IS NULL
+            <include refid="Scope"/>
+            <if test="organizationId != null">AND cr.organization_id = #{organizationId}</if>
+            <if test="businessYear != null">AND cr.business_year = #{businessYear}</if>
+            <if test="seasonCode != null and seasonCode != ''">AND cr.season_code = #{seasonCode}</if>
+            <if test="settlementDelayedOnly">AND <include refid="SettlementDelayed"/></if>
+            <if test="keyword != null and keyword != ''">
+                AND (cr.course_name ILIKE CONCAT('%', #{keyword}, '%') OR org.name ILIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+    <sql id="RunColumns">
+        cr.id, cr.organization_id, org.name AS organization_name, cr.course_id, cr.revision_id, cr.course_name,
+        cr.business_year, cr.season_code, cr.start_date, cr.end_date, cr.schedule_status, cr.time_slot, cr.lecture_hours,
+        cr.headcount, cr.delivery_mode, cr.textbook_note, cr.status, cr.version,
+        <choose>
+            <when test="readFinance">cr.revenue</when><otherwise>NULL::numeric</otherwise>
+        </choose> AS revenue,
+        <choose>
+            <when test="readFinance">cr.contracted_instructor_fee</when><otherwise>NULL::numeric</otherwise>
+        </choose> AS contracted_instructor_fee,
+        <choose>
+            <when test="readFinance">cr.planned_book_cost</when><otherwise>NULL::numeric</otherwise>
+        </choose> AS planned_book_cost,
+        <choose>
+            <when test="readFinance"><include refid="SettlementDelayed"/></when><otherwise>NULL::boolean</otherwise>
+        </choose> AS settlement_delayed
+    </sql>
+    <insert id="insert">
+        INSERT INTO edu.course_run (id, organization_id, course_id, revision_id, course_name, business_year,
+            season_code, start_date, end_date, schedule_status, time_slot, lecture_hours, headcount,
+            delivery_mode, textbook_note, objective_snapshot, curriculum_snapshot, owner_id, created_by,
+            updated_by, creation_key, revenue, contracted_instructor_fee, planned_book_cost)
+        SELECT #{id}, org.id, cm.id, rev.id, rev.name, #{businessYear}, #{seasonCode}, #{startDate}, #{endDate},
+            #{scheduleStatus}, #{timeSlot}, COALESCE(#{lectureHours}, rev.default_hours), #{headcount},
+            COALESCE(#{details.deliveryMode,jdbcType=VARCHAR}, rev.delivery_mode),
+            COALESCE(#{details.textbookNote,jdbcType=VARCHAR}, rev.textbook_note), rev.objective, rev.curriculum,
+            #{ownerId}, #{actorId}, #{actorId}, #{key}, #{details.revenue,jdbcType=NUMERIC},
+            #{details.contractedInstructorFee,jdbcType=NUMERIC}, #{details.plannedBookCost,jdbcType=NUMERIC}
+        FROM edu.organization org
+        JOIN edu.education_season season ON season.business_year = #{businessYear} AND season.season_code = #{seasonCode}
+        JOIN edu.course_master cm ON cm.id = #{courseId} AND cm.active = true
+        JOIN LATERAL (
+            SELECT id, name, default_hours, delivery_mode, textbook_note, objective, curriculum
+            FROM edu.course_revision r WHERE r.course_id = cm.id ORDER BY revision_no DESC LIMIT 1
+        ) rev ON rev.id = #{revisionId}
+        WHERE org.id = #{organizationId} AND org.active = true
+          AND (#{globalAccess} OR EXISTS (SELECT 1 FROM edu.employee_scope s WHERE s.user_id = #{actorId} AND s.organization_id = org.id))
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+    <select id="findCreation" resultMap="CourseRunSummaryMap">
+        SELECT <include refid="RunColumns"/> FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
+        WHERE cr.created_by = #{actorId} AND cr.creation_key = #{key} AND cr.deleted_at IS NULL
+        <include refid="Scope"/>
+    </select>
+    <select id="findById" resultMap="CourseRunSummaryMap">
+        SELECT <include refid="RunColumns"/> FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
+        WHERE cr.id = #{id} AND cr.deleted_at IS NULL
+        <include refid="Scope"/>
+    </select>
+    <select id="count" resultType="long">
+        SELECT count(*) FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
+        <include refid="Filters"/>
+    </select>
+    <resultMap id="EducationFinanceSummary" type="kr.co.eduinsoft.eduops.education.domain.EducationFinanceSummary">
+        <constructor>
+            <arg column="revenue" javaType="java.lang.String"/>
+            <arg column="contracted_instructor_fee" javaType="java.lang.String"/>
+            <arg column="missing_revenue_count" javaType="_long"/>
+            <arg column="missing_contracted_instructor_fee_count" javaType="_long"/>
+            <arg column="settlement_delayed_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <sql id="EducationFinanceAmounts">
+        (sum(cr.revenue) FILTER (WHERE cr.status &lt;&gt; 'CANCELLED'))::text AS revenue,
+               (sum(cr.contracted_instructor_fee) FILTER (WHERE cr.status &lt;&gt; 'CANCELLED'))::text AS contracted_instructor_fee,
+               count(*) FILTER (WHERE cr.status &lt;&gt; 'CANCELLED' AND cr.revenue IS NULL) AS missing_revenue_count,
+               count(*) FILTER (WHERE cr.status &lt;&gt; 'CANCELLED' AND cr.contracted_instructor_fee IS NULL)
+                   AS missing_contracted_instructor_fee_count
+    </sql>
+    <select id="summarizeFinance" resultMap="EducationFinanceSummary">
+        SELECT <include refid="EducationFinanceAmounts"/>,
+               count(*) FILTER (WHERE <include refid="SettlementDelayed"/>) AS settlement_delayed_count
+        FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
+        <include refid="Filters"/>
+    </select>
+    <resultMap id="EducationFinancePeriod" type="kr.co.eduinsoft.eduops.education.domain.EducationFinanceSummary$Period">
+        <constructor>
+            <arg column="season_code" javaType="java.lang.String"/>
+            <arg column="revenue" javaType="java.lang.String"/>
+            <arg column="contracted_instructor_fee" javaType="java.lang.String"/>
+            <arg column="missing_revenue_count" javaType="_long"/>
+            <arg column="missing_contracted_instructor_fee_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <select id="compareFinanceSeasons" resultMap="EducationFinancePeriod">
+        SELECT cr.season_code, <include refid="EducationFinanceAmounts"/>
+        FROM edu.course_run cr
+        WHERE cr.deleted_at IS NULL AND cr.business_year = #{businessYear}
+        <include refid="Scope"/>
+        GROUP BY GROUPING SETS ((cr.season_code), ())
+        ORDER BY cr.season_code NULLS LAST
+    </select>
+    <resultMap id="EducationFinanceYear" type="kr.co.eduinsoft.eduops.education.domain.EducationFinanceSummary$Year">
+        <constructor>
+            <arg column="business_year" javaType="_int"/>
+            <arg column="revenue" javaType="java.lang.String"/>
+            <arg column="contracted_instructor_fee" javaType="java.lang.String"/>
+            <arg column="missing_revenue_count" javaType="_long"/>
+            <arg column="missing_contracted_instructor_fee_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <select id="compareFinanceYears" resultMap="EducationFinanceYear">
+        SELECT cr.business_year, <include refid="EducationFinanceAmounts"/>
+        FROM edu.course_run cr
+        WHERE cr.deleted_at IS NULL AND cr.business_year BETWEEN #{firstYear} AND #{lastYear}
+        <include refid="Scope"/>
+        GROUP BY cr.business_year
+        ORDER BY cr.business_year
+    </select>
+    <select id="findPage" resultMap="CourseRunSummaryMap">
+        SELECT <include refid="RunColumns"/> FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
+        JOIN edu.education_season season ON season.business_year = cr.business_year AND season.season_code = cr.season_code
+        <include refid="Filters"/>
+        ORDER BY cr.business_year DESC, season.sort_order, cr.start_date NULLS LAST, cr.id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="hasOrganizationAccess" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.organization org WHERE org.id = #{organizationId} AND org.active = true
+            AND (#{globalAccess} OR EXISTS (SELECT 1 FROM edu.employee_scope s WHERE s.user_id = #{userId} AND s.organization_id = org.id)))
+    </select>
+    <select id="isCurrentCourseRevision" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.course_master cm
+            JOIN LATERAL (SELECT id FROM edu.course_revision r WHERE r.course_id = cm.id ORDER BY revision_no DESC LIMIT 1) latest ON true
+            WHERE cm.id = #{courseId} AND cm.active = true AND latest.id = #{revisionId})
+    </select>
+    <select id="hasSeason" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.education_season WHERE business_year = #{businessYear} AND season_code = #{seasonCode})
+    </select>
+    <resultMap id="OrganizationOptionMap" type="kr.co.eduinsoft.eduops.education.domain.CourseRunOptions$OrganizationOption">
+        <constructor><arg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/><arg column="name" javaType="java.lang.String"/></constructor>
+    </resultMap>
+    <resultMap id="CourseOptionMap" type="kr.co.eduinsoft.eduops.education.domain.CourseRunOptions$CourseOption">
+        <constructor>
+            <arg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="revision_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="code" javaType="java.lang.String"/><arg column="name" javaType="java.lang.String"/>
+            <arg column="default_hours" javaType="java.math.BigDecimal"/><arg column="delivery_mode" javaType="java.lang.String"/>
+            <arg column="textbook_note" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="SeasonOptionMap" type="kr.co.eduinsoft.eduops.education.domain.CourseRunOptions$SeasonOption">
+        <constructor><arg column="business_year" javaType="int"/><arg column="season_code" javaType="java.lang.String"/>
+            <arg column="name" javaType="java.lang.String"/><arg column="sort_order" javaType="int"/></constructor>
+    </resultMap>
+    <select id="findOrganizations" resultMap="OrganizationOptionMap">
+        SELECT org.id, org.name FROM edu.organization org WHERE org.active = true
+        <if test="!globalAccess">AND EXISTS (SELECT 1 FROM edu.employee_scope s WHERE s.user_id = #{userId} AND s.organization_id = org.id)</if>
+        ORDER BY org.name, org.id
+    </select>
+    <select id="findCourses" resultMap="CourseOptionMap">
+        SELECT cm.id, rev.id AS revision_id, cm.code, rev.name, rev.default_hours, rev.delivery_mode, rev.textbook_note
+        FROM edu.course_master cm JOIN LATERAL (SELECT * FROM edu.course_revision r WHERE r.course_id = cm.id ORDER BY revision_no DESC LIMIT 1) rev ON true
+        WHERE cm.active = true ORDER BY rev.name, cm.id
+    </select>
+    <select id="findSeasons" resultMap="SeasonOptionMap">
+        SELECT es.business_year, es.season_code, cc.name, es.sort_order
+        FROM edu.education_season es JOIN edu.common_code cc ON cc.group_code = 'SEASON' AND cc.code = es.season_code AND cc.active = true
+        ORDER BY es.business_year DESC, es.sort_order
+    </select>
+    <update id="updateDetails">
+        UPDATE edu.course_run cr SET organization_id = #{organizationId}, business_year = #{businessYear},
+            season_code = #{seasonCode}, start_date = #{startDate}, end_date = #{endDate},
+            schedule_status = #{scheduleStatus}, time_slot = #{timeSlot}, lecture_hours = #{lectureHours},
+            headcount = #{headcount}, version = version + 1, updated_at = now(), updated_by = #{actorId}
+        WHERE cr.id = #{id} AND cr.version = #{version} AND cr.deleted_at IS NULL
+          AND (#{globalAccess} OR EXISTS (SELECT 1 FROM edu.employee_scope old_scope
+              WHERE old_scope.user_id = #{userId} AND old_scope.organization_id = cr.organization_id))
+          AND EXISTS (SELECT 1 FROM edu.organization new_org WHERE new_org.id = #{organizationId} AND new_org.active = true
+              AND (#{globalAccess} OR EXISTS (SELECT 1 FROM edu.employee_scope new_scope
+                  WHERE new_scope.user_id = #{userId} AND new_scope.organization_id = new_org.id)))
+          AND EXISTS (SELECT 1 FROM edu.education_season s WHERE s.business_year = #{businessYear} AND s.season_code = #{seasonCode})
+    </update>
+    <update id="updateStatus">
+        UPDATE edu.course_run cr SET status = #{status}, version = version + 1,
+            updated_at = now(), updated_by = #{actorId}
+        WHERE cr.id = #{id} AND cr.version = #{version} AND cr.deleted_at IS NULL
+          AND (#{globalAccess} OR EXISTS (SELECT 1 FROM edu.employee_scope s
+              WHERE s.user_id = #{userId} AND s.organization_id = cr.organization_id))
+    </update>
+    <resultMap id="CourseSessionMap" type="kr.co.eduinsoft.eduops.education.domain.CourseSession">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="run_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="start_at" javaType="java.time.OffsetDateTime"/><arg column="end_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="title" javaType="java.lang.String"/><arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <select id="lockSessions" resultType="int">
+        SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(CAST(#{runId} AS text), 1))) AS session_lock
+    </select>
+    <select id="findSessions" resultMap="CourseSessionMap">
+        SELECT id, run_id, start_at, end_at, title, version FROM edu.course_session
+        WHERE run_id = #{runId} AND deleted_at IS NULL ORDER BY start_at, id
+    </select>
+    <select id="hasSessionOverlap" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.course_session
+            WHERE run_id = #{runId} AND deleted_at IS NULL
+              <if test="sessionId != null">AND id &lt;&gt; #{sessionId}</if>
+              AND start_at &lt; #{endAt} AND end_at &gt; #{startAt})
+    </select>
+    <select id="belongsToRun" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM edu.course_session WHERE run_id = #{runId} AND id = #{sessionId} AND deleted_at IS NULL)
+    </select>
+    <insert id="insertSession">
+        INSERT INTO edu.course_session (id, run_id, start_at, end_at, title, created_by, updated_by)
+        VALUES (#{id}, #{runId}, #{startAt}, #{endAt}, #{title}, #{actorId}, #{actorId})
+    </insert>
+    <update id="updateSession">
+        UPDATE edu.course_session SET start_at = #{startAt}, end_at = #{endAt}, title = #{title},
+            version = version + 1, updated_at = now(), updated_by = #{actorId}
+        WHERE id = #{id} AND run_id = #{runId} AND version = #{version} AND deleted_at IS NULL
+    </update>
+    <update id="deleteSession">
+        UPDATE edu.course_session SET deleted_at = now(), version = version + 1,
+            updated_at = now(), updated_by = #{actorId}
+        WHERE id = #{id} AND run_id = #{runId} AND version = #{version} AND deleted_at IS NULL
+    </update>
+</mapper>

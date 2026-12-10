@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react';
+import { Alert, Card, InputNumber, Segmented, Select, Space, Statistic } from 'antd';
+import { Link } from 'react-router-dom';
+import { ApiClientError, apiRequest } from '../../api/client';
+import { useAuth } from '../../app/AuthContext';
+import { currentEducationPeriod, educationSeasons } from '../education/educationPeriod';
+import { formatEducationWon } from '../education/educationAmounts';
+import { EducationFinanceComparison, type EducationFinancePeriod, type EducationFinanceYear } from './EducationFinanceComparison';
+
+interface EducationFinance {
+  revenue: string | null;
+  contractedInstructorFee: string | null;
+  missingRevenueCount: number;
+  missingContractedInstructorFeeCount: number;
+  settlementDelayedCount: number;
+}
+
+interface PlatformRevenue {
+  revenue: string | null;
+  missingRevenueCount: number;
+  unclassifiedCount: number;
+}
+
+interface BookCost {
+  netBookCost: string | null;
+  unclassifiedOrderCount: number;
+  missingItemsOrderCount: number;
+}
+
+function usePeriodMetric<T>(endpoint: string, query: string, enabled: boolean, failureMessage: string) {
+  const [result, setResult] = useState<{ query: string; value: T }>();
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    setError('');
+    setResult(undefined);
+    apiRequest<T>(`${endpoint}?${query}`, { signal: controller.signal })
+      .then((value) => { if (!controller.signal.aborted) setResult({ query, value }); })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : failureMessage);
+      });
+    return () => controller.abort();
+  }, [endpoint, query, enabled, failureMessage]);
+
+  const value = enabled && result?.query === query ? result.value : undefined;
+  return { value, error, loading: enabled && value === undefined && !error };
+}
+
+export function DashboardPage() {
+  const { hasPermission } = useAuth();
+  const canReadFinance = hasPermission('DASHBOARD', 'READ_FINANCE');
+  const canReadEducation = canReadFinance && hasPermission('COURSE_RUN', 'READ') && hasPermission('COURSE_RUN', 'READ_FINANCE');
+  const canReadPlatform = canReadFinance && hasPermission('PLATFORM_CONTRACT', 'READ')
+    && hasPermission('PLATFORM_CONTRACT', 'READ_FINANCE');
+  const canReadBooks = canReadFinance && hasPermission('BOOK_ORDER', 'READ') && hasPermission('BOOK_ORDER', 'READ_FINANCE');
+  const [period, setPeriod] = useState<{ year: number | null; season: string }>(currentEducationPeriod);
+  const [comparisonMode, setComparisonMode] = useState<'season' | 'year'>('season');
+  const yearValid = period.year === null || (Number.isInteger(period.year) && period.year >= 2000 && period.year <= 2200);
+  const params = new URLSearchParams();
+  if (period.year !== null) params.set('year', String(period.year));
+  if (period.season !== 'all') params.set('season', period.season);
+  const query = params.toString();
+
+  const { value: finance, error, loading } = usePeriodMetric<EducationFinance>(
+    '/api/dashboard/education-finance', query, canReadEducation && yearValid, '교육 재무 현황을 불러오지 못했습니다.');
+  const platformMetric = usePeriodMetric<PlatformRevenue>(
+    '/api/dashboard/platform-revenue', query, canReadPlatform && yearValid, '플랫폼 계약 매출을 불러오지 못했습니다.');
+  const bookMetric = usePeriodMetric<BookCost>(
+    '/api/dashboard/book-cost', query, canReadBooks && yearValid, '교재 순비용을 불러오지 못했습니다.');
+  const comparison = usePeriodMetric<EducationFinancePeriod[]>(
+    '/api/dashboard/education-finance/seasons', `year=${period.year ?? ''}`,
+    canReadEducation && yearValid && period.year !== null && comparisonMode === 'season',
+    '분기별 교육 재무 현황을 불러오지 못했습니다.');
+  const annualComparison = usePeriodMetric<EducationFinanceYear[]>(
+    '/api/dashboard/education-finance/years', `year=${period.year ?? ''}`,
+    canReadEducation && yearValid && period.year !== null && comparisonMode === 'year',
+    '연도별 교육 재무 현황을 불러오지 못했습니다.');
+
+  if (!canReadEducation && !canReadPlatform && !canReadBooks) {
+    return <Alert type="info" showIcon message="대시보드의 재무 현황을 보려면 재무 조회 권한이 필요합니다." />;
+  }
+
+  const count = finance?.settlementDelayedCount;
+  const platform = platformMetric.value;
+  const books = bookMetric.value;
+  const listParams = new URLSearchParams({ year: period.year === null ? 'all' : String(period.year),
+    season: period.season, settlementDelayedOnly: 'true' });
+  const card = <Card size="small" hoverable={yearValid && count !== undefined}
+    loading={loading}>
+    <Statistic title="정산 지연" value={count ?? '—'} suffix={count === undefined ? undefined : '건'} />
+    {yearValid && count !== undefined && <span>정산 지연 교육 보기</span>}
+  </Card>;
+
+  return <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space wrap>
+      <InputNumber aria-label="사업연도" placeholder="전체 연도" min={2000} max={2200} precision={0}
+        value={period.year} onChange={(year) => setPeriod((value) => ({ ...value, year }))} style={{ width: 130 }} />
+      <Select aria-label="분기" value={period.season} style={{ width: 135 }}
+        options={[{ value: 'all', label: '전체 분기' }, ...educationSeasons]}
+        onChange={(season) => setPeriod((value) => ({ ...value, season }))} />
+    </Space>
+    {!yearValid && <Alert type="warning" message="사업연도는 2000년부터 2200년까지 선택할 수 있습니다." />}
+    {canReadEducation && error && <Alert type="error" showIcon message={error} />}
+    {canReadPlatform && platformMetric.error && <Alert type="error" showIcon message={platformMetric.error} />}
+    {canReadBooks && bookMetric.error && <Alert type="error" showIcon message={bookMetric.error} />}
+    <Space wrap align="start">
+      {canReadEducation && <>
+      <Card size="small" loading={loading}>
+        <Statistic title="교육 매출" value={formatEducationWon(finance?.revenue)}
+          formatter={() => formatEducationWon(finance?.revenue)} suffix={finance?.revenue != null ? '원' : undefined} />
+        {finance && <span>미입력 {finance.missingRevenueCount}건</span>}
+      </Card>
+      <Card size="small" loading={loading}>
+        <Statistic title="세전 계약 강사료" value={formatEducationWon(finance?.contractedInstructorFee)}
+          formatter={() => formatEducationWon(finance?.contractedInstructorFee)}
+          suffix={finance?.contractedInstructorFee != null ? '원' : undefined} />
+        {finance && <span>미입력 {finance.missingContractedInstructorFeeCount}건</span>}
+      </Card>
+      {yearValid && count !== undefined
+        ? <Link to={`/course-runs?${listParams}`} aria-label="정산 지연 교육 보기" style={{ display: 'block' }}>{card}</Link>
+        : card}
+      </>}
+      {canReadPlatform && <Card size="small" loading={platformMetric.loading}>
+        <Statistic title="플랫폼 계약 매출" value={platform?.revenue ?? '—'}
+          formatter={() => formatEducationWon(platform?.revenue)} suffix={platform?.revenue != null ? '원' : undefined} />
+        {platform && <div>미입력 {platform.missingRevenueCount}건</div>}
+        {platform && (period.season === 'all' || period.season === 'UNCLASSIFIED') && <div>분기 미분류 {platform.unclassifiedCount}건</div>}
+      </Card>}
+      {canReadBooks && <Card size="small" loading={bookMetric.loading}>
+        <Statistic title="교재 순비용" value={books?.netBookCost ?? '—'}
+          formatter={() => formatEducationWon(books?.netBookCost)} suffix={books?.netBookCost != null ? '원' : undefined} />
+        {books && books.missingItemsOrderCount > 0 && <div>품목 정보 없음 {books.missingItemsOrderCount}건</div>}
+        {books && (period.season === 'all' || period.season === 'UNCLASSIFIED') &&
+          <div>분기 미분류 {books.unclassifiedOrderCount}건</div>}
+      </Card>}
+    </Space>
+    {canReadEducation && yearValid && <>
+      <Segmented aria-label="교육 재무 비교 단위" value={comparisonMode} onChange={setComparisonMode}
+        options={[{ value: 'season', label: '분기별' }, { value: 'year', label: '연도별' }]} />
+      <EducationFinanceComparison year={period.year} mode={comparisonMode}
+        periods={comparisonMode === 'season' ? comparison.value : undefined}
+        years={comparisonMode === 'year' ? annualComparison.value : undefined}
+        loading={comparisonMode === 'season' ? comparison.loading : annualComparison.loading}
+        error={comparisonMode === 'season' ? comparison.error : annualComparison.error} />
+    </>}
+  </Space>;
+}

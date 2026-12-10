@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.platform.mapper.PlatformBillingMapper">
+    <resultMap id="invoice" type="kr.co.eduinsoft.eduops.platform.PlatformBilling$Invoice">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="invoice_no" javaType="java.lang.String"/>
+            <arg column="issued_on" javaType="java.time.LocalDate"/>
+            <arg column="due_date" javaType="java.time.LocalDate"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="amount" javaType="java.math.BigDecimal"/>
+            <arg column="allocated" javaType="java.math.BigDecimal"/>
+            <arg column="adjustment_reason" javaType="java.lang.String"/>
+            <arg column="replacement_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="receipt" type="kr.co.eduinsoft.eduops.platform.PlatformBilling$Receipt">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="invoice_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="received_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="effective" javaType="_boolean"/>
+            <arg column="allocated" javaType="java.math.BigDecimal"/>
+            <arg column="adjustable" javaType="_boolean"/>
+            <arg column="adjustment_reason" javaType="java.lang.String"/>
+            <arg column="replacement_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="creation" type="kr.co.eduinsoft.eduops.platform.PlatformBilling$Creation">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="request_fingerprint" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <sql id="activeReceipt">
+        receipt.status = 'CONFIRMED' AND receipt.reversed_receipt_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM edu.receipt reversal
+            WHERE reversal.reversed_receipt_id = receipt.id AND reversal.status = 'CONFIRMED')
+    </sql>
+    <sql id="contractInvoices">
+        SELECT invoice.id, invoice.invoice_no, invoice.issued_on, invoice.due_date, invoice.status, invoice.amount,
+            COALESCE(received.amount, 0) AS allocated, adjustment.reason AS adjustment_reason, adjustment.replacement_id
+        FROM edu.invoice invoice
+        LEFT JOIN LATERAL (
+            SELECT SUM(allocation.amount) AS amount
+            FROM edu.receipt_allocation allocation JOIN edu.receipt receipt ON receipt.id = allocation.receipt_id
+            WHERE allocation.invoice_id = invoice.id AND <include refid="activeReceipt"/>
+        ) received ON true
+        LEFT JOIN edu.platform_invoice_adjustment adjustment ON adjustment.original_id = invoice.id
+        WHERE invoice.platform_contract_id = #{contract}
+    </sql>
+    <select id="invoices" resultMap="invoice">
+        <include refid="contractInvoices"/> ORDER BY invoice.issued_on DESC NULLS LAST, invoice.id
+    </select>
+    <select id="findInvoice" resultMap="invoice">
+        <include refid="contractInvoices"/> AND invoice.id = #{invoice}
+    </select>
+    <select id="receipts" resultMap="receipt">
+        SELECT receipt.id, invoice.id AS invoice_id, receipt.received_at, receipt.status,
+            (invoice.status = 'CONFIRMED' AND <include refid="activeReceipt"/>) AS effective,
+            allocation.amount AS allocated,
+            (<include refid="activeReceipt"/> AND <include refid="entireReceiptInContract"/>) AS adjustable,
+            adjustment.reason AS adjustment_reason, adjustment.replacement_id
+        FROM edu.invoice invoice JOIN edu.receipt_allocation allocation ON allocation.invoice_id = invoice.id
+        JOIN edu.receipt receipt ON receipt.id = allocation.receipt_id
+        LEFT JOIN edu.platform_receipt_adjustment adjustment ON adjustment.original_id = receipt.id
+        WHERE invoice.platform_contract_id = #{contract}
+        ORDER BY receipt.received_at DESC, receipt.id, invoice.id
+    </select>
+    <select id="lockInvoice" resultType="int" flushCache="true" useCache="false">
+        SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('platform-invoice:' || CAST(#{invoice} AS text), 0))
+    </select>
+    <select id="findInvoiceCreation" resultMap="creation">
+        SELECT id, request_fingerprint FROM edu.invoice
+        WHERE platform_contract_id = #{contract} AND created_by = #{actor} AND creation_key = #{key}
+    </select>
+    <select id="findReceiptCreation" resultMap="creation">
+        SELECT receipt.id, receipt.request_fingerprint
+        FROM edu.receipt receipt JOIN edu.receipt_allocation allocation ON allocation.receipt_id = receipt.id
+        WHERE allocation.invoice_id = #{invoice} AND receipt.created_by = #{actor} AND receipt.creation_key = #{key}
+    </select>
+    <insert id="insertInvoice">
+        INSERT INTO edu.invoice (id, platform_contract_id, invoice_no, issued_on, due_date, amount,
+            status, created_by, creation_key, request_fingerprint)
+        VALUES (#{id}, #{contract}, #{fields.invoiceNo,jdbcType=VARCHAR}, #{fields.issuedOn}, #{fields.dueDate,jdbcType=DATE},
+            #{fields.amount}, 'CONFIRMED', #{actor}, #{key}, #{fingerprint})
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+    <insert id="insertReceipt">
+        INSERT INTO edu.receipt (id, amount, received_at, reference_no, status, created_by, creation_key, request_fingerprint)
+        VALUES (#{id}, #{fields.amount}, #{fields.receivedAt}, #{fields.referenceNo,jdbcType=VARCHAR},
+            'CONFIRMED', #{actor}, #{key}, #{fingerprint})
+        ON CONFLICT DO NOTHING
+    </insert>
+    <insert id="insertAllocation">
+        INSERT INTO edu.receipt_allocation (receipt_id, invoice_id, amount) VALUES (#{receipt}, #{invoice}, #{amount})
+    </insert>
+    <sql id="entireReceiptInContract">
+        NOT EXISTS (
+            SELECT 1 FROM edu.receipt_allocation other
+            JOIN edu.invoice other_invoice ON other_invoice.id = other.invoice_id
+            WHERE other.receipt_id = receipt.id AND other_invoice.platform_contract_id IS DISTINCT FROM #{contract}
+        )
+    </sql>
+    <select id="lockAdjustment" resultType="int" flushCache="true" useCache="false">
+        SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(#{lockKey}, 0))
+    </select>
+    <resultMap id="receiptState" type="kr.co.eduinsoft.eduops.platform.PlatformBilling$ReceiptState">
+        <constructor>
+            <arg column="amount" javaType="java.math.BigDecimal"/>
+            <arg column="active" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+    <select id="findContractReceipt" resultMap="receiptState">
+        SELECT receipt.amount, (<include refid="activeReceipt"/>) AS active
+        FROM edu.receipt receipt
+        WHERE receipt.id = #{receipt} AND EXISTS (
+            SELECT 1 FROM edu.receipt_allocation allocation JOIN edu.invoice invoice ON invoice.id = allocation.invoice_id
+            WHERE allocation.receipt_id = receipt.id AND invoice.platform_contract_id = #{contract}
+        ) AND <include refid="entireReceiptInContract"/>
+    </select>
+    <select id="receiptInvoices" resultType="java.util.UUID">
+        SELECT invoice_id FROM edu.receipt_allocation WHERE receipt_id = #{receipt}
+    </select>
+    <select id="findBatchReceiptCreation" resultMap="creation">
+        SELECT receipt.id, receipt.request_fingerprint FROM edu.receipt receipt
+        WHERE receipt.created_by = #{actor} AND receipt.creation_key = #{key} AND EXISTS (
+            SELECT 1 FROM edu.receipt_allocation allocation JOIN edu.invoice invoice ON invoice.id = allocation.invoice_id
+            WHERE allocation.receipt_id = receipt.id AND invoice.platform_contract_id = #{contract}
+        ) AND <include refid="entireReceiptInContract"/>
+    </select>
+    <select id="findInvoiceAdjustment" resultMap="creation">
+        SELECT original_id AS id, fingerprint AS request_fingerprint FROM edu.platform_invoice_adjustment
+        WHERE actor_id = #{actor} AND request_key = #{key}
+    </select>
+    <select id="findReceiptAdjustment" resultMap="creation">
+        SELECT original_id AS id, fingerprint AS request_fingerprint FROM edu.platform_receipt_adjustment
+        WHERE actor_id = #{actor} AND request_key = #{key}
+    </select>
+    <update id="cancelInvoice">
+        UPDATE edu.invoice SET status = 'CANCELLED' WHERE id = #{id} AND status = 'CONFIRMED'
+    </update>
+    <insert id="reverseReceipt">
+        INSERT INTO edu.receipt (id, amount, received_at, status, reversed_receipt_id)
+        VALUES (#{id}, #{amount}, statement_timestamp(), 'CONFIRMED', #{original})
+    </insert>
+    <insert id="insertInvoiceAdjustment">
+        INSERT INTO edu.platform_invoice_adjustment (original_id, replacement_id, reason, actor_id, request_key, fingerprint)
+        VALUES (#{original}, #{replacement,jdbcType=OTHER}, #{reason}, #{actor}, #{key}, #{fingerprint})
+    </insert>
+    <insert id="insertReceiptAdjustment">
+        INSERT INTO edu.platform_receipt_adjustment (original_id, reversal_id, replacement_id, reason, actor_id, request_key, fingerprint)
+        VALUES (#{original}, #{reversal}, #{replacement,jdbcType=OTHER}, #{reason}, #{actor}, #{key}, #{fingerprint})
+    </insert>
+</mapper>

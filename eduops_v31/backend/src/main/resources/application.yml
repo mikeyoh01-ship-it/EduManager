@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: eduops
+  flyway:
+    enabled: false
+    schemas: edu
+    default-schema: edu
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 8MB
+  jackson:
+    time-zone: Asia/Seoul
+
+server:
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: 15m
+      cookie:
+        name: EDUOPS_SESSION
+        http-only: true
+        same-site: lax
+        secure: true
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: kr.co.eduinsoft.eduops
+  type-handlers-package: kr.co.eduinsoft.eduops.common.mybatis
+  configuration:
+    map-underscore-to-camel-case: true
+    default-fetch-size: 100
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+
+eduops:
+  security:
+    max-failed-attempts: 5
+    lock-minutes: 15
+    password-min-length: 12
+  grid:
+    max-full-rows: 1000
+  bao:
+    url: https://127.0.0.1:8200
+    ca-file: ""
+  clamav:
+    host: 127.0.0.1
+    port: 3310
+  storage:
+    directory: /var/lib/eduops/files
+  cli:
+    migrate-only: false
+    bootstrap-superadmin: false

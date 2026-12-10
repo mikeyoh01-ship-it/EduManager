@@ -1,0 +1,102 @@
+package kr.co.eduinsoft.eduops.payment;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+import kr.co.eduinsoft.eduops.common.api.ApiPageResponse;
+import kr.co.eduinsoft.eduops.security.auth.EduUserPrincipal;
+import kr.co.eduinsoft.eduops.security.rbac.RequirePermission;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/instructor-payments")
+public class InstructorPaymentController {
+    private final InstructorPaymentService service;
+
+    private final InstructorPaymentWorkflowService workflow;
+
+    public InstructorPaymentController(InstructorPaymentService service, InstructorPaymentWorkflowService workflow) {
+        this.service = service;
+        this.workflow = workflow;
+    }
+
+    @GetMapping
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "READ")
+    public ApiPageResponse<InstructorPayment.Row> list(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam(required = false) @Min(2000) @Max(2200) Integer year,
+            @RequestParam(required = false) Season season,
+            @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(0) @Max(100) int size,
+            @RequestParam(required = false) UUID organizationId) {
+        return service.list(actor, year, season == null ? null : season.name(), keyword, page, size, organizationId);
+    }
+
+    @GetMapping("/options/runs")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "CREATE")
+    public List<InstructorPayment.RunOption> runs(@AuthenticationPrincipal EduUserPrincipal actor) {
+        return service.runs(actor);
+    }
+
+    @GetMapping("/options/payees")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "CREATE")
+    public List<InstructorPayment.PayeeOption> payees(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam UUID runId) {
+        return service.payees(actor, runId);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "CREATE")
+    public Map<String, UUID> create(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody InstructorPayment.Draft draft) {
+        return Map.of("id", service.create(actor, key, draft));
+    }
+
+    @PatchMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "UPDATE")
+    public void edit(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
+            @Valid @RequestBody InstructorPaymentWorkflow.Edit request) {
+        workflow.edit(actor, id, request);
+    }
+
+    @PostMapping("/{id}/submit")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "SUBMIT")
+    public InstructorPaymentWorkflow.Result submit(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody InstructorPaymentWorkflow.Advance request) {
+        return workflow.advance(actor, id, key, InstructorPaymentWorkflow.Step.SUBMIT, request);
+    }
+
+    @PostMapping("/{id}/review")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "REVIEW")
+    public InstructorPaymentWorkflow.Result review(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody InstructorPaymentWorkflow.Advance request) {
+        return workflow.advance(actor, id, key, InstructorPaymentWorkflow.Step.REVIEW, request);
+    }
+
+    @PostMapping("/{id}/approve")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "APPROVE")
+    public InstructorPaymentWorkflow.Result approve(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody InstructorPaymentWorkflow.Advance request) {
+        return workflow.advance(actor, id, key, InstructorPaymentWorkflow.Step.APPROVE, request);
+    }
+
+    public enum Season { WINTER, FIRST_HALF, SUMMER, SECOND_HALF, UNCLASSIFIED }
+}

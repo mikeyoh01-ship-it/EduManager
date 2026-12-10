@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.books.mapper.BookReturnMapper">
+    <resultMap id="entry" type="kr.co.eduinsoft.eduops.books.BookReturnService$Entry">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="item_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="title_snapshot" javaType="java.lang.String"/>
+            <arg column="quantity" javaType="_int"/>
+            <arg column="refund_amount" javaType="java.math.BigDecimal"/>
+            <arg column="return_fee" javaType="java.math.BigDecimal"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="created_at_local" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <sql id="fromOrderReturns">
+        FROM edu.book_order orders
+        JOIN edu.book_order_item item ON item.order_id = orders.id
+        JOIN edu.return_item ret ON ret.item_id = item.id
+        <include refid="kr.co.eduinsoft.eduops.books.mapper.BookShipmentMapper.orderScope"/>
+    </sql>
+    <select id="lockOrder" resultType="string">
+        SELECT orders.status FROM edu.book_order orders
+        <include refid="kr.co.eduinsoft.eduops.books.mapper.BookShipmentMapper.orderScope"/>
+        FOR NO KEY UPDATE OF orders
+    </select>
+    <select id="findReturns" resultMap="entry">
+        SELECT ret.id, ret.item_id, item.title_snapshot, ret.quantity, ret.status,
+            ret.created_at AT TIME ZONE 'Asia/Seoul' AS created_at_local,
+            <choose>
+                <when test="finance">ret.refund_amount, ret.return_fee</when>
+                <otherwise>NULL::numeric AS refund_amount, NULL::numeric AS return_fee</otherwise>
+            </choose>
+        <include refid="fromOrderReturns"/>
+        ORDER BY ret.created_at DESC NULLS LAST, ret.id
+    </select>
+    <select id="findCreation" resultMap="entry">
+        SELECT ret.id, ret.item_id, item.title_snapshot, ret.quantity, ret.status,
+            ret.created_at AT TIME ZONE 'Asia/Seoul' AS created_at_local, ret.refund_amount, ret.return_fee
+        <include refid="fromOrderReturns"/>
+        AND ret.created_by = #{scope.actorId} AND ret.creation_key = #{key}
+    </select>
+    <select id="containsItem" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM edu.book_order_item WHERE order_id = #{orderId} AND id = #{itemId} AND removed_at IS NULL
+        )
+    </select>
+    <insert id="insertReturn">
+        INSERT INTO edu.return_item (id, item_id, quantity, refund_amount, return_fee, status, created_at, created_by, creation_key)
+        SELECT #{id}, item.id, #{request.quantity}, #{request.refundAmount}, #{request.returnFee},
+            'CONFIRMED', statement_timestamp(), #{scope.actorId}, #{key}
+        FROM edu.book_order_item item
+        WHERE item.id = #{request.itemId} AND item.order_id = #{scope.orderId} AND item.removed_at IS NULL
+        AND #{request.quantity} + COALESCE((
+            SELECT SUM(ret.quantity) FROM edu.return_item ret
+            WHERE ret.item_id = item.id AND ret.status &lt;&gt; 'CANCELLED'
+        ), 0) &lt;= item.quantity
+    </insert>
+</mapper>

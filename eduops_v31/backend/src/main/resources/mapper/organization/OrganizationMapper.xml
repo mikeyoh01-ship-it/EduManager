@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.organization.mapper.OrganizationMapper">
+
+    <resultMap id="OrganizationSummaryMap" type="kr.co.eduinsoft.eduops.organization.domain.OrganizationSummary">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="active" javaType="_boolean"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="insert">
+        INSERT INTO edu.organization (id, name, created_by, creation_key, creation_name)
+        VALUES (#{id}, #{name}, #{actorId}, #{key}, #{name})
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+
+    <select id="findCreation" resultMap="OrganizationSummaryMap">
+        SELECT id, creation_name AS name, true AS active, 0::bigint AS version
+        FROM edu.organization
+        WHERE created_by = #{actorId} AND creation_key = #{key}
+    </select>
+
+    <insert id="assignScope">
+        INSERT INTO edu.employee_scope (user_id, organization_id)
+        VALUES (#{actorId}, #{id})
+    </insert>
+
+    <update id="update">
+        UPDATE edu.organization org
+        SET name = #{name}, active = #{active}, version = version + 1
+        WHERE org.id = #{id} AND org.version = #{version}
+        <if test="!globalAccess">
+            AND EXISTS (
+                SELECT 1 FROM edu.employee_scope scope
+                WHERE scope.user_id = #{actorId} AND scope.organization_id = org.id
+            )
+        </if>
+    </update>
+
+    <sql id="organizationScope">
+        <if test="!globalAccess">
+            AND EXISTS (
+                SELECT 1 FROM edu.employee_scope scope
+                WHERE scope.user_id = #{userId} AND scope.organization_id = org.id
+            )
+        </if>
+    </sql>
+
+    <select id="findVersion" resultType="java.lang.Long">
+        SELECT org.version FROM edu.organization org
+        WHERE org.id = #{id}
+        <include refid="organizationScope"/>
+    </select>
+
+    <update id="advanceVersion">
+        UPDATE edu.organization org SET version = version + 1
+        WHERE org.id = #{id} AND org.version = #{version}
+        <include refid="organizationScope"/>
+    </update>
+
+    <select id="findAliases" resultType="string">
+        SELECT alias FROM edu.organization_alias
+        WHERE organization_id = #{id}
+        ORDER BY alias
+    </select>
+
+    <delete id="deleteAliases">
+        DELETE FROM edu.organization_alias WHERE organization_id = #{id}
+        AND alias IN
+        <foreach collection="aliases" item="alias" open="(" separator="," close=")">
+            #{alias}
+        </foreach>
+    </delete>
+
+    <insert id="insertAliases">
+        INSERT INTO edu.organization_alias (organization_id, alias) VALUES
+        <foreach collection="aliases" item="alias" separator=",">
+            (#{id}, #{alias})
+        </foreach>
+        ON CONFLICT (alias) DO NOTHING
+    </insert>
+
+    <sql id="filters">
+        <where>
+            <include refid="organizationScope"/>
+            <if test="active != null">
+                AND org.active = #{active}
+            </if>
+            <if test="keyword != ''">
+                AND (
+                    strpos(lower(org.name), lower(#{keyword})) > 0
+                    OR EXISTS (
+                        SELECT 1 FROM edu.organization_alias org_alias
+                        WHERE org_alias.organization_id = org.id
+                          AND strpos(lower(org_alias.alias), lower(#{keyword})) > 0
+                    )
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT count(*)
+        FROM edu.organization org
+        <include refid="filters"/>
+    </select>
+
+    <select id="findPage" resultMap="OrganizationSummaryMap">
+        SELECT org.id, org.name, org.active, org.version
+        FROM edu.organization org
+        <include refid="filters"/>
+        ORDER BY org.name
+        <choose>
+            <when test="descending">DESC</when>
+            <otherwise>ASC</otherwise>
+        </choose>
+        , org.id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

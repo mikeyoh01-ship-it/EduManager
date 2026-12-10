@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.task.mapper.EducationTaskMapper">
+    <insert id="synchronize">
+        INSERT INTO edu.task AS task (run_id, task_type, due_date, owner_id, status, dedup_key)
+        SELECT cr.id, work.task_type, work.due_date, cr.owner_id, 'PLANNED',
+               concat('EDUCATION_CHECKLIST:', cr.id, ':', work.task_type)
+        FROM edu.course_run cr
+        CROSS JOIN LATERAL (VALUES
+            ('INSTRUCTOR_CONTRACT', cr.start_date - #{contractDays}),
+            ('BOOK_ORDER', cr.start_date - #{orderDays}),
+            ('LMS_SETUP', cr.start_date - #{preparationDays}),
+            ('TRAINING_NOTICE', cr.start_date - #{preparationDays}),
+            ('ATTENDANCE_REVIEW', cr.end_date + #{followUpDays}),
+            ('COURSE_COMPLETION', cr.end_date + #{followUpDays}),
+            ('SATISFACTION_SURVEY', cr.end_date + #{followUpDays}),
+            ('RESULT_REPORT', cr.end_date + #{followUpDays}),
+            ('TAX_INVOICE', cr.end_date + #{followUpDays})
+        ) AS work(task_type, due_date)
+        WHERE cr.deleted_at IS NULL
+            AND cr.schedule_status = 'CONFIRMED'
+            AND cr.start_date IS NOT NULL AND cr.end_date IS NOT NULL
+            AND cr.status IN ('CONFIRMED', 'PREPARING', 'RUNNING', 'ENDED')
+        ORDER BY cr.id, work.task_type
+        ON CONFLICT (dedup_key) DO UPDATE
+        SET due_date = EXCLUDED.due_date, owner_id = EXCLUDED.owner_id,
+            version = COALESCE(task.version, 0) + 1, updated_by = NULL, updated_at = now()
+        WHERE task.run_id = EXCLUDED.run_id AND task.task_type = EXCLUDED.task_type
+            AND task.status IN ('UNKNOWN', 'PLANNED', 'IN_PROGRESS')
+            AND (task.due_date, task.owner_id) IS DISTINCT FROM (EXCLUDED.due_date, EXCLUDED.owner_id)
+    </insert>
+</mapper>

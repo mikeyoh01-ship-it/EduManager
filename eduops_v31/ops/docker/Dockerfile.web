@@ -1,0 +1,13 @@
+ARG NODE_BASE=node:24-bookworm-slim
+ARG HTTPD_BASE=httpd:2.4
+FROM ${NODE_BASE} AS build
+WORKDIR /src
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+FROM ${HTTPD_BASE}
+RUN sed -i 's/^Listen 80$/Listen 8080/; s/^#LoadModule proxy_module/LoadModule proxy_module/; s/^#LoadModule proxy_http_module/LoadModule proxy_http_module/; s/^#LoadModule rewrite_module/LoadModule rewrite_module/' /usr/local/apache2/conf/httpd.conf && printf '\nInclude conf/extra/eduops.conf\n' >> /usr/local/apache2/conf/httpd.conf
+COPY ops/docker/httpd-app.conf /usr/local/apache2/conf/extra/eduops.conf
+COPY --from=build /src/dist/ /usr/local/apache2/htdocs/
+EXPOSE 8080

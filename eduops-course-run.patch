@@ -1,0 +1,138 @@
+--- a/frontend/src/features/education/CourseRunPage.tsx
++++ b/frontend/src/features/education/CourseRunPage.tsx
+@@ -1,5 +1,7 @@
+ import { useEffect, useState } from 'react';
+ import dayjs, { type Dayjs } from 'dayjs';
++import utc from 'dayjs/plugin/utc';
++import timezone from 'dayjs/plugin/timezone';
+ import { Alert, Button, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Tag } from 'antd';
+ import { ApiClientError, apiRequest } from '../../api/client';
+ import { useAuth } from '../../app/AuthContext';
+@@ -35,8 +37,17 @@
+ interface SessionValues { startAt: Dayjs; endAt: Dayjs; title?: string }
+ interface AssignmentValues { instructorId?: string; sessionIds: string[] }
+ 
++dayjs.extend(utc);
++dayjs.extend(timezone);
++
++const businessTimeZone = 'Asia/Seoul';
++
++function seoulTime(value: string) {
++  return dayjs(value).tz(businessTimeZone);
++}
++
+ const endpoint = '/api/course-runs';
+-const currentYear = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(new Date()));
++const currentYear = Number(new Intl.DateTimeFormat('en', { timeZone: businessTimeZone, year: 'numeric' }).format(new Date()));
+ const statusLabels: Record<string, string> = {
+   PROPOSED: '제안', NEGOTIATING: '협의', CONFIRMED: '확정', PREPARING: '준비',
+   RUNNING: '진행', ENDED: '종료', CANCELLED: '취소', CLOSED: '마감',
+@@ -44,6 +55,7 @@
+ 
+ export function CourseRunPage() {
+   const { hasPermission } = useAuth();
++  const canUpdate = hasPermission('COURSE_RUN', 'UPDATE');
+   const canCreate = hasPermission('COURSE_RUN', 'CREATE');
+   const canFinance = hasPermission('COURSE_RUN', 'READ_FINANCE');
+   const [result, setResult] = useState<ApiPageResponse<CourseRun>>();
+@@ -175,6 +187,7 @@
+   }
+ 
+   async function openSessions(row: CourseRun) {
++    setSessions([]);
+     setSessionRun(row); setSessionError(''); setEditingSession(undefined); sessionForm.resetFields();
+     await loadSessions(row.id);
+   }
+@@ -186,7 +199,7 @@
+   }
+   function editSession(row: SessionRow) {
+     setEditingSession(row);
+-    sessionForm.setFieldsValue({ startAt: dayjs(row.startAt), endAt: dayjs(row.endAt), title: row.title ?? '' });
++    sessionForm.setFieldsValue({ startAt: seoulTime(row.startAt), endAt: seoulTime(row.endAt), title: row.title ?? '' });
+   }
+   async function saveSession(values: SessionValues) {
+     if (!sessionRun || sessionSaving) return;
+@@ -211,6 +224,8 @@
+   }
+ 
+   async function openAssignments(row: CourseRun) {
++    setAssignments([]);
++    setAssignmentOptions(undefined);
+     setAssignmentRun(row); setAssignmentError(''); setEditingAssignment(undefined); setAssignmentKey('');
+     assignmentForm.resetFields(); await loadAssignments(row.id);
+   }
+@@ -265,10 +280,10 @@
+     { key: 'startDate', title: '교육기간', align: 'center', width: 210, renderCell: (row) => row.startDate && row.endDate ? `${row.startDate} ~ ${row.endDate}` : '미정' },
+     { key: 'status', title: '진행상태', align: 'center', width: 110, renderCell: (row) => <Tag>{statusLabels[row.status] ?? row.status}</Tag> },
+   ];
+-  if (hasPermission('COURSE_RUN', 'UPDATE')) columns.push({ key: 'actions', title: '관리', align: 'center', width: 370,
++  columns.push({ key: 'actions', title: '관리', align: 'center', width: 370,
+     renderCell: (row) => <>
+-      <Button size="small" onClick={() => openEdit(row)}>수정</Button>
+-      <Button size="small" onClick={() => { setStatusEditor(row); setNextStatus(''); }}>상태변경</Button>
++      {canUpdate && <Button size="small" onClick={() => openEdit(row)}>수정</Button>}
++      {canUpdate && <Button size="small" onClick={() => { setStatusEditor(row); setNextStatus(''); }}>상태변경</Button>}
+       <Button size="small" onClick={() => void openSessions(row)}>회차</Button>
+       <Button size="small" onClick={() => void openAssignments(row)}>강사</Button>
+     </> });
+@@ -328,12 +343,12 @@
+         ...(statusEditor?.status === 'ENDED' || statusEditor?.status === 'CANCELLED' ? [{ value: 'CLOSED', label: '마감' }] : []),
+       ]} />
+     </Modal>
+-    <Modal title={`회차 관리 · ${sessionRun?.courseName ?? ''}`} open={sessionRun !== undefined} width={760}
+-      footer={null} onCancel={() => { if (!sessionSaving) setSessionRun(undefined); }}>
++    <Modal title={`회차 관리 · ${sessionRun?.courseName ?? ''}`} open={sessionRun !== undefined} width={760} forceRender
++      footer={null} onCancel={() => { if (!sessionSaving && !sessionLoading) setSessionRun(undefined); }}>
+       {sessionError && <Alert type="error" showIcon message={sessionError} />}
+       {sessionLoading ? <Tag>불러오는 중</Tag> : sessions.map((row) => <div key={row.id} className="edu-panel" style={{ marginBottom: 8 }}>
+         <Space wrap>
+-          <span>{dayjs(row.startAt).format('YYYY.MM.DD HH:mm')} ~ {dayjs(row.endAt).format('YYYY.MM.DD HH:mm')}</span>
++          <span>{seoulTime(row.startAt).format('YYYY.MM.DD HH:mm')} ~ {seoulTime(row.endAt).format('YYYY.MM.DD HH:mm')}</span>
+           {row.title && <span>{row.title}</span>}
+           {hasPermission('COURSE_RUN', 'UPDATE') && <Button size="small" onClick={() => editSession(row)}>수정</Button>}
+           {hasPermission('COURSE_RUN', 'UPDATE') && <Popconfirm title="이 회차를 삭제할까요?" onConfirm={() => void deleteSession(row)}>
+@@ -353,21 +368,21 @@
+         </Space>
+       </>}
+     </Modal>
+-    <Modal title={`강사 배정 · ${assignmentRun?.courseName ?? ''}`} open={assignmentRun !== undefined} width={760}
+-      footer={null} onCancel={() => { if (!assignmentSaving) setAssignmentRun(undefined); }}>
++    <Modal title={`강사 배정 · ${assignmentRun?.courseName ?? ''}`} open={assignmentRun !== undefined} width={760} forceRender
++      footer={null} onCancel={() => { if (!assignmentSaving && !assignmentLoading) setAssignmentRun(undefined); }}>
+       {assignmentError && <Alert type="error" showIcon message={assignmentError} />}
+       {assignmentLoading ? <Tag>불러오는 중</Tag> : assignments.map((row) => <div key={row.id} className="edu-panel" style={{ marginBottom: 8 }}>
+         <Space wrap>
+           <strong>{row.instructorName}</strong><span>{row.primarySkill ?? ''}</span>
+           <span>{row.sessionIds.length ? `${row.sessionIds.length}개 회차` : '교육 전체 배정'}</span>
+           {row.feeUnit === 'UNKNOWN' && <Tag>강사료 미정</Tag>}
+-          <Button size="small" onClick={() => editAssignment(row)}>회차 수정</Button>
+-          <Popconfirm title="이 강사 배정을 삭제할까요?" onConfirm={() => void deleteAssignment(row)}>
++          {canUpdate && <Button size="small" onClick={() => editAssignment(row)}>회차 수정</Button>}
++          {canUpdate && <Popconfirm title="이 강사 배정을 삭제할까요?" onConfirm={() => void deleteAssignment(row)}>
+             <Button size="small" danger>삭제</Button>
+-          </Popconfirm>
++          </Popconfirm>}
+         </Space>
+       </div>)}
+-      <Form form={assignmentForm} layout="vertical" disabled={assignmentSaving || assignmentLoading} onFinish={saveAssignment}
++      {canUpdate && <Form form={assignmentForm} layout="vertical" disabled={assignmentSaving || assignmentLoading} onFinish={saveAssignment}
+         onValuesChange={() => { if (assignmentKey) setAssignmentKey(''); }}>
+         {!editingAssignment && <Form.Item label="강사" name="instructorId" rules={[{ required: true }]}>
+           <Select showSearch optionFilterProp="label" options={(assignmentOptions?.instructors ?? []).map((item) => ({
+@@ -376,14 +391,14 @@
+         </Form.Item>}
+         <Form.Item label="담당 회차" name="sessionIds" extra="회차를 선택하지 않으면 교육 전체 담당으로 배정됩니다.">
+           <Select mode="multiple" allowClear options={(assignmentOptions?.sessions ?? []).map((item) => ({
+-            value: item.id, label: `${dayjs(item.startAt).format('MM.DD HH:mm')}–${dayjs(item.endAt).format('HH:mm')}${item.title ? ` · ${item.title}` : ''}`,
++            value: item.id, label: `${seoulTime(item.startAt).format('MM.DD HH:mm')}–${seoulTime(item.endAt).format('HH:mm')}${item.title ? ` · ${item.title}` : ''}`,
+           }))} />
+         </Form.Item>
+         <Space>
+           <Button type="primary" loading={assignmentSaving} onClick={() => assignmentForm.submit()}>{editingAssignment ? '회차 저장' : '강사 배정'}</Button>
+           {editingAssignment && <Button onClick={() => { setEditingAssignment(undefined); setAssignmentKey(''); assignmentForm.resetFields(); }}>새 강사</Button>}
+         </Space>
+-      </Form>
++      </Form>}
+     </Modal>
+   </>;
+ }

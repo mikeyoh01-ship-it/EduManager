@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.course.mapper.CourseMapper">
+    <resultMap id="CourseSummaryMap" type="kr.co.eduinsoft.eduops.course.domain.CourseSummary">
+        <constructor>
+            <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="code" javaType="java.lang.String"/>
+            <arg column="revision_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="active" javaType="_boolean"/>
+            <arg column="review_status" javaType="java.lang.String"/><arg column="version" javaType="_long"/>
+            <arg column="revision_no" javaType="_int"/><arg column="name" javaType="java.lang.String"/>
+            <arg column="category" javaType="java.lang.String"/><arg column="default_hours" javaType="java.math.BigDecimal"/>
+            <arg column="delivery_mode" javaType="java.lang.String"/><arg column="textbook_note" javaType="java.lang.String"/>
+            <arg column="objective" javaType="java.lang.String"/><arg column="curriculum" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <sql id="LatestCourse">
+        SELECT cm.id, cm.code, cr.id AS revision_id, cm.active, cm.review_status, cm.version,
+               cr.revision_no, cr.name, cr.category, cr.default_hours, cr.delivery_mode,
+               cr.textbook_note, cr.objective, cr.curriculum
+        FROM edu.course_master cm
+        JOIN LATERAL (
+            SELECT id, revision_no, name, category, default_hours, delivery_mode, textbook_note, objective, curriculum
+            FROM edu.course_revision WHERE course_id = cm.id ORDER BY revision_no DESC LIMIT 1
+        ) cr ON true
+    </sql>
+    <insert id="insert">
+        INSERT INTO edu.course_master (id, code, created_by, creation_key)
+        VALUES (#{id}, nextval('edu.course_code_seq')::text, #{actorId}, #{key})
+        ON CONFLICT (created_by, creation_key) DO NOTHING
+    </insert>
+    <select id="findCreation" resultMap="CourseSummaryMap">
+        <include refid="LatestCourse"/> WHERE cm.created_by = #{actorId} AND cm.creation_key = #{key}
+    </select>
+    <insert id="insertRevision">
+        INSERT INTO edu.course_revision (id, course_id, revision_no, name, category, default_hours,
+            delivery_mode, textbook_note, objective, curriculum, created_by)
+        VALUES (#{id}, #{courseId}, #{revisionNo}, #{name}, #{category}, #{defaultHours},
+            #{deliveryMode}, #{textbookNote}, #{objective}, #{curriculum}, #{actorId})
+    </insert>
+    <update id="advanceVersion">
+        UPDATE edu.course_master SET version = version + 1 WHERE id = #{id} AND version = #{version}
+    </update>
+    <update id="setActive">
+        UPDATE edu.course_master SET active = #{active}, version = version + 1
+        WHERE id = #{id} AND version = #{version} AND active IS DISTINCT FROM #{active}
+    </update>
+    <select id="nextRevision" resultType="java.lang.Integer">
+        SELECT COALESCE(MAX(revision_no), 0) + 1 FROM edu.course_revision WHERE course_id = #{courseId}
+    </select>
+    <select id="findById" resultMap="CourseSummaryMap">
+        <include refid="LatestCourse"/> WHERE cm.id = #{id}
+    </select>
+    <sql id="filters">
+        <where>
+            <if test="active != null">AND cm.active = #{active}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (cm.code ILIKE CONCAT('%', #{keyword}, '%') OR EXISTS (
+                    SELECT 1 FROM edu.course_revision search_revision
+                    WHERE search_revision.course_id = cm.id
+                      AND (search_revision.name ILIKE CONCAT('%', #{keyword}, '%')
+                           OR COALESCE(search_revision.category, '') ILIKE CONCAT('%', #{keyword}, '%'))
+                ))
+            </if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) FROM edu.course_master cm <include refid="filters"/>
+    </select>
+    <select id="findPage" resultMap="CourseSummaryMap">
+        <include refid="LatestCourse"/> <include refid="filters"/>
+        ORDER BY cr.name <choose><when test="descending">DESC</when><otherwise>ASC</otherwise></choose>, cm.id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findAliases" resultType="string">
+        SELECT alias FROM edu.course_alias WHERE course_id = #{courseId} ORDER BY alias
+    </select>
+    <delete id="deleteAliases">
+        DELETE FROM edu.course_alias WHERE course_id = #{courseId}
+    </delete>
+    <insert id="insertAliases">
+        INSERT INTO edu.course_alias (alias, course_id) VALUES
+        <foreach collection="aliases" item="alias" separator=",">(#{alias}, #{courseId})</foreach>
+        ON CONFLICT (alias) DO NOTHING
+    </insert>
+</mapper>
