@@ -106,7 +106,7 @@ services:
         NODE_BASE: ${NODE_BASE:?required}
         HTTPD_BASE: ${HTTPD_BASE:?required}
     ports: ['127.0.0.1:18080:8080']
-    networks: [edge]
+    networks: [edge, web_host]
     depends_on:
       app:
         condition: service_healthy
@@ -129,7 +129,7 @@ services:
     secrets: [grafana_admin]
     volumes: [grafdata:/var/lib/grafana]
     ports: ['127.0.0.1:13000:3000']
-    networks: [metrics]
+    networks: [metrics, grafana_host]
     restart: unless-stopped
     logging: *log
   postgres-exporter:
@@ -147,6 +147,8 @@ networks:
   data: {internal: true}
   metrics: {internal: true}
   updates: {}
+  web_host: {}
+  grafana_host: {}
 volumes:
   pgdata: {}
   baodata: {}

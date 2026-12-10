@@ -65,6 +65,22 @@ done
 별도로 `secrets/app/spring.datasource.password`, OpenBao AppRole credential 파일, `bao-ca.crt`, `secrets/bao-tls/server.crt`, `server.key`, `ca.crt`를 보안 담당자가 공급한다. TLS 인증서 SAN에 bao를 포함한다. 실제 컨테이너 UID/GID에 최소 읽기 권한 부여, 상위 폴더 접근 및 SELinux :Z 확인. 앱 UID 10001에 appfiles 쓰기 권한 초기화, 임시 파일 암호화 디스크 및 swap 정책 적용. Compose secrets는 로컬 파일 마운트이며 자체 암호화 저장소가 아니다. 파일과 백업 접근 통제를 별도로 한다. 비밀값을 .env, Git, 명령행 인수, 이미지 레이어에 기록하지 않는다.
 
 ## 4. 초기 DB/OpenBao 및 배포 절차
+
+신규 설치에서는 OpenBao 컨테이너를 시작하기 전에 빈 Raft 볼륨의 소유권을 승인된 이미지의 실행 UID/GID에 맞춘다. 아래 명령은 프로젝트의 `.env`에 지정한 이미지와 Compose가 생성한 볼륨을 사용한다. 기존 데이터가 있는 볼륨은 복구 절차에 따라 확인한다.
+
+```bash
+# ops/docker 디렉터리에서
+sudo docker compose create bao
+bao_container=$(sudo docker compose ps --all --quiet bao)
+bao_image=$(sudo docker inspect --format '{{.Config.Image}}' "$bao_container")
+bao_volume=$(sudo docker inspect --format '{{range .Mounts}}{{if eq .Destination "/openbao/data"}}{{.Name}}{{end}}{{end}}' "$bao_container")
+bao_uid=$(sudo docker run --rm --entrypoint id "$bao_image" -u)
+bao_gid=$(sudo docker run --rm --entrypoint id "$bao_image" -g)
+sudo docker run --rm --user 0 --network none --cap-drop ALL --cap-add CHOWN \
+  --mount "type=volume,source=$bao_volume,target=/qa" --entrypoint chown \
+  "$bao_image" "$bao_uid:$bao_gid" /qa
+```
+
 ```bash
 # ops/docker 디렉터리에서
 sudo docker compose config --quiet
@@ -85,6 +101,8 @@ sudo docker compose logs --tail=100 app web
 curl -I http://127.0.0.1:18080/
 ```
 Compose gates app startup on healthy DB, unsealed OpenBao, and healthy ClamAV. The app readiness endpoint checks readiness state, DB, OpenBao TLS health, and ClamAV PING. Sensitive account writes/reveals call Transit and return 503 on crypto failure. Runtime unhealthy dependencies turn readiness down, but Compose does not stop an already-running app. Excel upload validation and registration stream the file to ClamAV before parsing and require a clean result. Do not publish app or management ports. Validate profile precedence, secure cookies, and proxy headers on the deployment host.
+
+웹과 Grafana는 각각 별도의 호스트 접속용 브리지 네트워크에 연결하고 포트는 `127.0.0.1`에 게시한다. 백엔드 연결과 지표 수집에는 내부 네트워크를 사용한다.
 
 ## 5. 호스트 Apache HTTPS
 기존 직접 설치 가이드의 Certbot, 방화벽 및 SELinux 설정을 유지하되 HTTPS VirtualHost의 백엔드를 아래로 변경한다. 기존 설정과 중복 ProxyPass 금지. 호스트에서 전달 헤더를 재설정하고 신뢰 프록시만 허용한다.
