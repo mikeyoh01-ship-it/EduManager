@@ -262,6 +262,8 @@ class AuthAndRbacIntegrationTest {
     void commitsCourseWorkbookOnceAndRollsBackAFailedBatch() throws Exception {
         String path = "/api/admin/excel-import/COURSES";
         var session = loginAs("super.tester", "TestPass!2026#");
+        createSeedUser("second-super.tester", "다른 슈퍼테스터", "TestPass!2026#", false, "SUPER_ADMIN");
+        var otherSession = loginAs("second-super.tester", "TestPass!2026#");
         when(clamAv.scan(any())).thenReturn(ClamAvScanner.ScanResult.CLEAN);
         String prefix = "가상일괄과정 " + UUID.randomUUID();
         byte[] template = mockMvc.perform(get(path + "/template").session(session))
@@ -270,13 +272,17 @@ class AuthAndRbacIntegrationTest {
         String job = previewCourseBatch(path, session, file);
         String secondJob = previewCourseBatch(path, session, file);
         String expiredJob = previewCourseBatch(path, session, file);
+        mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(otherSession).with(csrf()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_VALIDATION_REQUIRED"));
         jdbcTemplate.update("UPDATE edu.course_excel_import SET expires_at = clock_timestamp() WHERE id = ?",
                 UUID.fromString(expiredJob));
         mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", expiredJob).session(session).with(csrf()))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_VALIDATION_REQUIRED"));
         var changed = courseWorkbook(template, prefix + " 수정");
         mockMvc.perform(multipart(path + "/commit").file(changed).param("validationId", job).session(session).with(csrf()))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_VALIDATION_REQUIRED"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.course_revision WHERE name LIKE ?", Integer.class,
+                prefix + "%")).isZero();
         jdbcTemplate.execute("""
                 CREATE FUNCTION edu.test_fail_excel_course() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
@@ -293,7 +299,7 @@ class AuthAndRbacIntegrationTest {
                     FOR EACH ROW EXECUTE FUNCTION edu.test_fail_excel_course()
                     """);
             mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
-                    .andExpect(status().isConflict());
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_COURSE_COMMIT_FAILED"));
             assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.course_revision WHERE name LIKE ?", Integer.class,
                     prefix + "%")).isZero();
         } finally {
@@ -313,7 +319,41 @@ class AuthAndRbacIntegrationTest {
             retry.get(30, TimeUnit.SECONDS);
         }
         mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", secondJob).session(session).with(csrf()))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_FILE_ALREADY_REGISTERED"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.course_revision WHERE name LIKE ?", Integer.class,
+                prefix + "%")).isEqualTo(2);
+    }
+
+    @Test
+    void registersCourseWorkbookOnlyOnceWhenTwoValidationsCommitConcurrently() throws Exception {
+        String path = "/api/admin/excel-import/COURSES";
+        var session = loginAs("super.tester", "TestPass!2026#");
+        when(clamAv.scan(any())).thenReturn(ClamAvScanner.ScanResult.CLEAN);
+        String prefix = "동시검증 가상과정 " + UUID.randomUUID();
+        byte[] template = mockMvc.perform(get(path + "/template").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var file = courseWorkbook(template, prefix);
+        String firstJob = previewCourseBatch(path, session, file);
+        String secondJob = previewCourseBatch(path, session, file);
+        assertThat(firstJob).isNotEqualTo(secondJob);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var barrier = new CyclicBarrier(2);
+            var requests = List.of(firstJob, secondJob).stream().map(job -> executor.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job)
+                        .session(session).with(csrf())).andReturn().getResponse();
+            })).toList();
+            var first = requests.get(0).get(30, TimeUnit.SECONDS);
+            var second = requests.get(1).get(30, TimeUnit.SECONDS);
+            assertThat(List.of(first.getStatus(), second.getStatus())).containsExactlyInAnyOrder(200, 409);
+            var accepted = first.getStatus() == 200 ? first : second;
+            var rejected = first.getStatus() == 409 ? first : second;
+            assertThat(objectMapper.readTree(accepted.getContentAsByteArray()).get("registeredCount").asInt()).isEqualTo(2);
+            assertThat(objectMapper.readTree(rejected.getContentAsByteArray()).get("code").asText())
+                    .isEqualTo("EXCEL_FILE_ALREADY_REGISTERED");
+        }
+
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.course_revision WHERE name LIKE ?", Integer.class,
                 prefix + "%")).isEqualTo(2);
     }
@@ -422,7 +462,7 @@ class AuthAndRbacIntegrationTest {
     }
 
     @Test
-    void registersEducationWorkbookWithCurrentRevisionAndFinance() throws Exception {
+    void revalidatesEducationWorkbookReferencesAndRegistersCurrentRevisionWithFinance() throws Exception {
         String path = "/api/admin/excel-import/EDUCATION";
         var session = loginAs("super.tester", "TestPass!2026#");
         when(clamAv.scan(any())).thenReturn(ClamAvScanner.ScanResult.CLEAN);
@@ -457,6 +497,16 @@ class AuthAndRbacIntegrationTest {
             var bytes = new ByteArrayOutputStream();
             workbook.write(bytes);
             var file = new MockMultipartFile("file", "fixture.xlsx", "application/octet-stream", bytes.toByteArray());
+            String originalJob = previewCourseBatch(path, session, file);
+            jdbcTemplate.update("UPDATE edu.course_master SET active = false WHERE id = ?", course);
+            mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", originalJob).session(session).with(csrf()))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_REVALIDATION_FAILED"));
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.course_run WHERE organization_id = ?",
+                    Integer.class, org)).isZero();
+            mockMvc.perform(multipart(path + "/validate").file(file).session(session).with(csrf()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.errorCount").value(1))
+                    .andExpect(jsonPath("$.issues[0].field").value("과정코드"));
+            jdbcTemplate.update("UPDATE edu.course_master SET active = true WHERE id = ?", course);
             String job = previewCourseBatch(path, session, file);
             for (int attempt = 0; attempt < 2; attempt++) {
                 mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
