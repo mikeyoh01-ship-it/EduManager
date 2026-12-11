@@ -222,3 +222,33 @@ it('retries the education list with the same year and season filters', async () 
   expect(error).not.toBeInTheDocument();
   expect(listRequests).toEqual(Array(2).fill('/api/course-runs?page=1&size=20&year=2025&season=WINTER'));
 });
+
+it('retries contract deadline loading within the open dialog', async () => {
+  const deadlineUrl = '/api/course-runs/run-1/contract-deadlines';
+  let attempts = 0;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => (resource === 'COURSE_RUN' || resource === 'TASK') && action === 'READ',
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url === deadlineUrl) {
+      attempts += 1;
+      if (attempts === 1) throw new Error('Contract deadlines unavailable');
+      return { editable: false, deadlines: [{ type: 'PAYMENT_RECEIPT', dueDate: '2026-12-20', status: 'PENDING', version: 1 }] };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: '계약 기한' }));
+  const error = await screen.findByText('계약 기한을 불러오지 못했습니다.');
+  const dialog = within(error.closest<HTMLElement>('[role="dialog"]')!);
+  fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
+
+  expect(await dialog.findByText('2026-12-20')).toBeVisible();
+  expect(error).not.toBeInTheDocument();
+  expect(attempts).toBe(2);
+});

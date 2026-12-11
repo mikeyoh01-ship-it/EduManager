@@ -39,6 +39,7 @@ export function ContractDeadlineModal({ runId, courseName, canUpdate, onClose }:
   const [editor, setEditor] = useState<DeadlineType>();
   const [date, setDate] = useState<Dayjs | null>(null);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -46,11 +47,15 @@ export function ContractDeadlineModal({ runId, courseName, canUpdate, onClose }:
   useEffect(() => {
     const request = new AbortController();
     apiRequest<DeadlineDetails>(endpoint, { signal: request.signal })
-      .then((result) => { if (!request.signal.aborted) setDetails(result); })
+      .then((result) => {
+        if (request.signal.aborted) return;
+        setDetails(result);
+        setLoadError('');
+      })
       .catch((cause: unknown) => {
         if (request.signal.aborted) return;
         setDetails(undefined);
-        setError(cause instanceof ApiClientError ? cause.message : '계약 기한을 불러오지 못했습니다.');
+        setLoadError(cause instanceof ApiClientError ? cause.message : '계약 기한을 불러오지 못했습니다.');
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
@@ -84,6 +89,8 @@ export function ContractDeadlineModal({ runId, courseName, canUpdate, onClose }:
     <Modal open title={`${courseName} · 계약 기한`} width={660} footer={null}
       closable={!saving} onCancel={() => { if (!saving) onClose(); }}>
       {error && <Alert showIcon type="error" message={error} />}
+      {loadError && <Alert showIcon type="error" message={loadError}
+        action={<Button size="small" loading={loading} disabled={saving} onClick={reload}>다시 시도</Button>} />}
       <Table<Row> rowKey="type" size="small" loading={loading} pagination={false}
         dataSource={details ? deadlineTypes.map((type) => ({
           type, deadline: details.deadlines.find((item) => item.type === type),
