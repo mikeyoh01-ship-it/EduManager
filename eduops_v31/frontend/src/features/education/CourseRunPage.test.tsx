@@ -198,3 +198,27 @@ it('reloads the session list after a failed request without closing the dialog',
   expect(error).not.toBeInTheDocument();
   expect(sessionRequests).toBe(2);
 });
+
+it('retries the education list with the same year and season filters', async () => {
+  const listRequests: string[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && action === 'READ',
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) {
+      listRequests.push(url);
+      if (listRequests.length === 1) throw new Error('List unavailable');
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter initialEntries={['/course-runs?year=2025&season=WINTER']}><CourseRunPage /></MemoryRouter>);
+  const error = await screen.findByText('교육 목록을 불러오지 못했습니다.');
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+
+  expect(await screen.findByText('교육 A')).toBeVisible();
+  expect(error).not.toBeInTheDocument();
+  expect(listRequests).toEqual(Array(2).fill('/api/course-runs?page=1&size=20&year=2025&season=WINTER'));
+});

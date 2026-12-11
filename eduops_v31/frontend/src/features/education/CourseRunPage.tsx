@@ -68,6 +68,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [deadlineRun, setDeadlineRun] = useState<CourseRun>();
   const [checklistRun, setChecklistRun] = useState<CourseRun>();
   const [result, setResult] = useState<ApiPageResponse<CourseRun>>();
+  const [listError, setListError] = useState('');
   const [options, setOptions] = useState<Options>();
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -123,10 +124,14 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     if (search) params.set('keyword', search);
     if (organizationId) params.set('organizationId', organizationId);
     if (canFinance && settlementDelayedOnly) params.set('settlementDelayedOnly', 'true');
-    setLoading(true); setError('');
+    setLoading(true); setError(''); setListError('');
     apiRequest<ApiPageResponse<CourseRun>>(`${endpoint}?${params}`, { signal: controller.signal })
       .then((data) => { if (!controller.signal.aborted) setResult(data); })
-      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '교육 목록을 불러오지 못했습니다.'); })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setResult(undefined);
+        setListError(cause instanceof ApiClientError ? cause.message : '교육 목록을 불러오지 못했습니다.');
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [page, pageSize, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId]);
@@ -368,6 +373,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     {deadlineRun && <ContractDeadlineModal runId={deadlineRun.id} courseName={deadlineRun.courseName}
       canUpdate={hasPermission('TASK', 'UPDATE')} onClose={() => setDeadlineRun(undefined)} />}
     {error && <Alert type="error" showIcon message={error} />}
+    {listError && <Alert type="error" showIcon message={listError}
+      action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="course-runs" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       totals={result?.totals} missingCounts={result?.missingCounts}
