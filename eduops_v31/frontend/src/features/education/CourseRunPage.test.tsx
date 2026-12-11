@@ -34,6 +34,8 @@ it.each([
 }) => {
   const listUrl = `/api/course-runs/run-1/${collection}`;
   const deleteUrl = `${listUrl}/${record.id}?version=${record.version}`;
+  let completeDelete!: () => void;
+  const pendingDelete = new Promise<void>((resolve) => { completeDelete = resolve; });
   let deleted = false;
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
     hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
@@ -46,6 +48,7 @@ it.each([
     if (url === `${listUrl}/options`) return { instructors: [], sessions: [] };
     if (url === listUrl) return deleted ? [] : [record];
     if (url === deleteUrl && options?.method === 'DELETE') {
+      await pendingDelete;
       deleted = true;
       return undefined;
     }
@@ -58,12 +61,17 @@ it.each([
 
   const row = await screen.findByText(recordLabel);
   const dialog = within(row.closest<HTMLElement>('[role="dialog"]')!);
-  fireEvent.click(dialog.getByRole('button', { name: editButton }));
+  const edit = dialog.getByRole('button', { name: editButton });
+  const remove = dialog.getByRole('button', { name: /^삭\s*제$/ });
+  fireEvent.click(edit);
   expect(dialog.queryByRole('button', { name: addButton })).toBeNull();
-  fireEvent.click(dialog.getByRole('button', { name: /^삭\s*제$/ }));
+  fireEvent.click(remove);
   const prompt = await screen.findByText(confirmation);
   const popup = within(prompt.closest<HTMLElement>('.ant-popconfirm-inner-content')!);
   fireEvent.click(popup.getByText('OK'));
+  expect(edit).toBeDisabled();
+  expect(remove).toBeDisabled();
+  completeDelete();
 
   expect(await dialog.findByRole('button', { name: addButton })).toBeVisible();
   await waitFor(() => expect(dialog.queryByText(recordLabel)).toBeNull());

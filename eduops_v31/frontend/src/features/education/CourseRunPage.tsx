@@ -414,9 +414,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
         <Space wrap>
           <span>{seoulTime(row.startAt).format('YYYY.MM.DD HH:mm')} ~ {seoulTime(row.endAt).format('YYYY.MM.DD HH:mm')}</span>
           {row.title && <span>{row.title}</span>}
-          {canUpdateRun && <Button size="small" onClick={() => editSession(row)}>수정</Button>}
-          {canUpdateRun && <Popconfirm title="이 회차를 삭제할까요?" onConfirm={() => void deleteSession(row)}>
-            <Button size="small" danger>삭제</Button>
+          {canUpdateRun && <Button size="small" disabled={sessionSaving} onClick={() => editSession(row)}>수정</Button>}
+          {canUpdateRun && <Popconfirm title="이 회차를 삭제할까요?" disabled={sessionSaving} onConfirm={() => void deleteSession(row)}>
+            <Button size="small" danger disabled={sessionSaving}>삭제</Button>
           </Popconfirm>}
         </Space>
       </div>)}
@@ -428,7 +428,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
         </Form>
         <Space>
           <Button type="primary" loading={sessionSaving} disabled={sessionLoading} onClick={() => sessionForm.submit()}>{editingSession ? '회차 수정' : '회차 추가'}</Button>
-          {editingSession && <Button onClick={() => { setEditingSession(undefined); sessionForm.resetFields(); }}>수정 취소</Button>}
+          {editingSession && <Button disabled={sessionSaving} onClick={() => { setEditingSession(undefined); sessionForm.resetFields(); }}>수정 취소</Button>}
         </Space>
       </>}
     </Modal>
@@ -440,9 +440,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
           <strong>{row.instructorName}</strong><span>{row.primarySkill ?? ''}</span>
           <span>{row.sessionIds.length ? `${row.sessionIds.length}개 회차` : '교육 전체 배정'}</span>
           {row.feeUnit === 'UNKNOWN' && <Tag>강사료 미정</Tag>}
-          {canUpdateRun && <Button size="small" onClick={() => editAssignment(row)}>회차 수정</Button>}
-          {canUpdateRun && <Popconfirm title="이 강사 배정을 삭제할까요?" onConfirm={() => void deleteAssignment(row)}>
-            <Button size="small" danger>삭제</Button>
+          {canUpdateRun && <Button size="small" disabled={assignmentSaving} onClick={() => editAssignment(row)}>회차 수정</Button>}
+          {canUpdateRun && <Popconfirm title="이 강사 배정을 삭제할까요?" disabled={assignmentSaving} onConfirm={() => void deleteAssignment(row)}>
+            <Button size="small" danger disabled={assignmentSaving}>삭제</Button>
           </Popconfirm>}
         </Space>
       </div>)}
@@ -460,7 +460,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
         </Form.Item>
         <Space>
           <Button type="primary" loading={assignmentSaving} onClick={() => assignmentForm.submit()}>{editingAssignment ? '회차 저장' : '강사 배정'}</Button>
-          {editingAssignment && <Button onClick={() => { setEditingAssignment(undefined); setAssignmentKey(''); assignmentForm.resetFields(); }}>새 강사</Button>}
+          {editingAssignment && <Button disabled={assignmentSaving} onClick={() => { setEditingAssignment(undefined); setAssignmentKey(''); assignmentForm.resetFields(); }}>새 강사</Button>}
         </Space>
       </Form>}
     </Modal>
