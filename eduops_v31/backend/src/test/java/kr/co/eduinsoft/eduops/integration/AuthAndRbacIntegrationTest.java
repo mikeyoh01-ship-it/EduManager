@@ -1664,6 +1664,40 @@ class AuthAndRbacIntegrationTest {
     }
 
     @Test
+    void sortsCourseRunsBeforeSelectingAPageAndKeepsUndatedRunsLast() throws Exception {
+        var session = loginAs("super.tester", "TestPass!2026#");
+        UUID org = UUID.randomUUID();
+        String prefix = "가상 정렬 " + org;
+        jdbcTemplate.update("INSERT INTO edu.organization (id, name) VALUES (?, ?)", org, prefix);
+        jdbcTemplate.update("INSERT INTO edu.education_year (business_year) VALUES (2110) ON CONFLICT DO NOTHING");
+        jdbcTemplate.update("""
+                INSERT INTO edu.education_season (business_year, season_code, start_date, end_date, sort_order)
+                VALUES (2110, 'WINTER', DATE '2110-01-01', DATE '2110-02-28', 1) ON CONFLICT DO NOTHING
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO edu.course_run (id, organization_id, course_name, business_year, season_code, start_date, end_date)
+                SELECT gen_random_uuid(), ?, ? || ' ' || lpad(n::text, 2, '0'), 2110, 'WINTER',
+                    CASE WHEN n < 21 THEN DATE '2110-01-01' + n END,
+                    CASE WHEN n < 21 THEN DATE '2110-01-01' + n END
+                FROM generate_series(1, 21) AS n
+                """, org, prefix);
+
+        String path = "/api/course-runs";
+        mockMvc.perform(get(path).session(session).param("keyword", prefix).param("sort", "courseName,desc"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(21))
+                .andExpect(jsonPath("$.rows[0].courseName").value(prefix + " 21"))
+                .andExpect(jsonPath("$.rows[19].courseName").value(prefix + " 02"));
+        mockMvc.perform(get(path).session(session).param("keyword", prefix).param("sort", "courseName,desc").param("page", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.rows[0].courseName").value(prefix + " 01"));
+        mockMvc.perform(get(path).session(session).param("keyword", prefix).param("sort", "startDate,desc").param("size", "0"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].courseName").value(prefix + " 20"))
+                .andExpect(jsonPath("$.rows[20].courseName").value(prefix + " 21"));
+        mockMvc.perform(get(path).session(session).param("keyword", prefix).param("sort", "revenue,desc"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].courseName").value(prefix + " 01"));
+    }
+
+    @Test
     void educationTasksSynchronizeConfirmedSchedulesAndPreserveFinishedWork() throws Exception {
         UUID org = UUID.randomUUID();
         UUID confirmed = UUID.randomUUID();

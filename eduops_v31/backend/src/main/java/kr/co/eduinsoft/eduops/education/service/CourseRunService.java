@@ -95,7 +95,7 @@ public class CourseRunService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<CourseRunSummary> search(EduUserPrincipal actor, Integer year, String season,
-            String keyword, int page, int size, boolean settlementDelayedOnly, UUID organizationId) {
+            String keyword, int page, int size, boolean settlementDelayedOnly, UUID organizationId, String sort) {
         boolean global = hasGlobalAccess(actor);
         boolean finance = actor.hasPermission("COURSE_RUN", "READ_FINANCE");
         if (settlementDelayedOnly && !finance) {
@@ -110,8 +110,13 @@ public class CourseRunService {
         if (size == 0 && count > maxRows) throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "FULL_QUERY_LIMIT_EXCEEDED", "전체 조회 한도를 초과했습니다. 검색어 또는 페이지를 사용하세요.");
         int effectivePage = size == 0 ? 1 : Math.max(1, page);
+        String order = switch (sort) {
+            case "businessYear,asc", "organizationName,asc", "organizationName,desc", "courseName,asc", "courseName,desc",
+                    "startDate,asc", "startDate,desc" -> sort;
+            default -> "businessYear,desc";
+        };
         List<CourseRunSummary> rows = mapper.findPage(actor.getId(), global, finance, year, season, term,
-                settlementDelayedOnly, organizationId, limit, (long) (effectivePage - 1) * limit);
+                settlementDelayedOnly, organizationId, order, limit, (long) (effectivePage - 1) * limit);
         Map<String, Object> totals = new LinkedHashMap<>();
         Map<String, Long> missingCounts = Map.of();
         if (finance) {

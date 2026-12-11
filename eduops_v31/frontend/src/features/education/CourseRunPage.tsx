@@ -51,6 +51,7 @@ function seoulTime(value: string) {
 }
 
 const endpoint = '/api/course-runs';
+const defaultSort = 'businessYear,desc';
 const statusLabels: Record<string, string> = {
   PROPOSED: '제안', NEGOTIATING: '협의', CONFIRMED: '확정', PREPARING: '준비',
   RUNNING: '진행', ENDED: '종료', CANCELLED: '취소', CLOSED: '마감',
@@ -88,6 +89,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [settlementDelayedOnly, setSettlementDelayedOnly] = useState(() => initialParams.get('settlementDelayedOnly') === 'true');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [sort, setSort] = useState(defaultSort);
   const [refresh, setRefresh] = useState(0);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CourseRun>();
@@ -119,6 +121,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ page: String(page), size: String(pageSize) });
+    if (sort !== defaultSort) params.set('sort', sort);
     if (year != null) params.set('year', String(year));
     if (season !== 'all') params.set('season', season);
     if (search) params.set('keyword', search);
@@ -126,7 +129,12 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     if (canFinance && settlementDelayedOnly) params.set('settlementDelayedOnly', 'true');
     setLoading(true); setListError('');
     apiRequest<ApiPageResponse<CourseRun>>(`${endpoint}?${params}`, { signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setResult(data); })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setResult(data);
+        const lastPage = pageSize === 0 ? 1 : Math.max(1, Math.ceil(data.totalCount / pageSize));
+        if (page > lastPage) setPage(lastPage);
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setResult(undefined);
@@ -134,7 +142,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [page, pageSize, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId]);
+  }, [page, pageSize, sort, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId]);
 
   useEffect(() => {
     let activeRequest = true;
@@ -357,11 +365,12 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   }
 
   const columns: GridColumnMeta<CourseRun>[] = [
-    { key: 'businessYear', title: '연도', align: 'center', width: 90 },
+    { key: 'businessYear', title: '연도', align: 'center', width: 90, sortable: true },
     { key: 'seasonCode', title: '분기', align: 'center', width: 105, renderCell: (row) => options?.seasons.find((s) => s.businessYear === row.businessYear && s.seasonCode === row.seasonCode)?.name ?? row.seasonCode },
-    { key: 'organizationName', title: '기관', align: 'left', width: 180 },
-    { key: 'courseName', title: '과정명', align: 'left', sortable: false, footerValue: () => `전체 ${result?.totalCount ?? 0}건` },
-    { key: 'startDate', title: '교육기간', align: 'center', width: 210, renderCell: (row) => row.startDate && row.endDate ? `${row.startDate} ~ ${row.endDate}` : '미정' },
+    { key: 'organizationName', title: '기관', align: 'left', width: 180, sortable: true },
+    { key: 'courseName', title: '과정명', align: 'left', sortable: true, footerValue: () => `전체 ${result?.totalCount ?? 0}건` },
+    { key: 'startDate', title: '교육기간', align: 'center', width: 210, sortable: true,
+      renderCell: (row) => row.startDate && row.endDate ? `${row.startDate} ~ ${row.endDate}` : '미정' },
     { key: 'status', title: '진행상태', align: 'center', width: 110, renderCell: (row) => <Tag>{statusLabels[row.status] ?? row.status}</Tag> },
   ];
   if (canUpdateRun || canReadSchedule || canReadDeadlines) columns.push({ key: 'actions', title: '관리', align: 'center', width: 440,
@@ -407,9 +416,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     <CommonDataGrid menuKey="course-runs" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       totals={result?.totals} missingCounts={result?.missingCounts}
-      page={page} pageSize={pageSize} sort="businessYear,desc" keyword={keyword} loading={loading}
+      page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!listError}
       onKeywordChange={setKeyword} onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); }} onPageChange={setPage}
-      onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} onSortChange={() => undefined}
+      onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} onSortChange={(value) => { setSort(value); setPage(1); }}
       filters={<>
         <Select aria-label="교육연도" value={year ?? 'all'} onChange={(value) => { setYear(value === 'all' ? undefined : Number(value)); setPage(1); }}
           options={[{ value: 'all', label: '전체 연도' }, ...listYears.map((item) => ({ value: item, label: `${item}년` }))]} />

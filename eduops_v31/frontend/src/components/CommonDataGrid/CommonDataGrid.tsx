@@ -47,6 +47,7 @@ export interface CommonDataGridProps<T extends { id?: string | number }> {
   sort: string;
   keyword: string;
   loading?: boolean;
+  loadFailed?: boolean;
   canDownload?: boolean;
   selectedRowId?: string | number | null;
   filters?: React.ReactNode;
@@ -83,6 +84,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
   sort,
   keyword,
   loading = false,
+  loadFailed = false,
   canDownload = false,
   selectedRowId = null,
   filters,
@@ -238,12 +240,13 @@ export function CommonDataGrid<T extends { id?: string | number }>({
           {canDownload && onExportCsv && (
             <Button
               icon={<DownloadOutlined />}
+              disabled={loading || loadFailed}
               onClick={() => onExportCsv(visibleKeys)}
             >
               CSV 다운로드
             </Button>
           )}
-          <Button icon={<PrinterOutlined />} onClick={() => window.print()}>
+          <Button icon={<PrinterOutlined />} disabled={loading || loadFailed} onClick={() => window.print()}>
             인쇄
           </Button>
         </div>
@@ -310,9 +313,10 @@ export function CommonDataGrid<T extends { id?: string | number }>({
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta as GridColumnMeta<T>;
                   const [sortField, sortDir] = sort.split(',');
-                  const isSorted = sortField === meta.key;
+                  const isSorted = meta.sortable && sortField === meta.key;
+                  const direction = sortDir === 'asc' ? 'ascending' : 'descending';
                   return (
-                    <th key={header.id} className={`edu-align-${meta.align}`}>
+                    <th key={header.id} className={`edu-align-${meta.align}`} aria-sort={isSorted ? direction : undefined}>
                       {meta.sortable ? (
                         <button
                           type="button"
@@ -337,7 +341,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
             {table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td colSpan={visibleColumns.length} className="edu-align-center" style={{ padding: '28px 14px' }}>
-                  {loading ? '조회 중입니다...' : '검색 조건에 해당하는 데이터가 없습니다.'}
+                  {!loading && !loadFailed && '검색 조건에 해당하는 데이터가 없습니다.'}
                 </td>
               </tr>
             ) : (
@@ -364,7 +368,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
               })
             )}
           </tbody>
-          <tfoot>
+          {!loadFailed && <tfoot>
             <tr>
               {visibleColumns.map((col, idx) => {
                 const meta = col.columnDef.meta as GridColumnMeta<T>;
@@ -381,14 +385,14 @@ export function CommonDataGrid<T extends { id?: string | number }>({
                 );
               })}
             </tr>
-          </tfoot>
+          </tfoot>}
         </table>
       </div>
 
       <div className="edu-grid-foot edu-no-print">
         <Space wrap size="small">
-          <Typography.Text strong>
-            검색 결과 {totalCount.toLocaleString('ko-KR')}건
+          <Typography.Text strong role="status">
+            {loading ? '조회 중입니다...' : loadFailed ? '검색 결과를 확인할 수 없습니다.' : `검색 결과 ${totalCount.toLocaleString('ko-KR')}건`}
           </Typography.Text>
           {excludedCount > 0 && (
             <Tag color="orange">합계 제외 {excludedCount.toLocaleString('ko-KR')}건</Tag>

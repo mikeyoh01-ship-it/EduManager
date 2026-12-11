@@ -42,7 +42,7 @@ public interface CourseRunMapper {
             @Param("readFinance") boolean readFinance, @Param("businessYear") Integer businessYear,
             @Param("seasonCode") String seasonCode, @Param("keyword") String keyword,
             @Param("settlementDelayedOnly") boolean settlementDelayedOnly, @Param("organizationId") UUID organizationId,
-            @Param("limit") int limit, @Param("offset") long offset);
+            @Param("sort") String sort, @Param("limit") int limit, @Param("offset") long offset);
     boolean hasOrganizationAccess(@Param("organizationId") UUID organizationId, @Param("userId") UUID userId,
             @Param("globalAccess") boolean globalAccess);
     boolean isCurrentCourseRevision(@Param("courseId") UUID courseId, @Param("revisionId") UUID revisionId);

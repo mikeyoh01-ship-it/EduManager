@@ -139,7 +139,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="tasks" historyType={runId ? 'course-run' : undefined} columns={visibleColumns}
       rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
-      page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading}
+      page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!error}
       onKeywordChange={(value) => setKeyword(value.slice(0, 200))}
       onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); setRefresh((value) => value + 1); }}
       onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(1); }}

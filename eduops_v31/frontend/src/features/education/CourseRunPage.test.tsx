@@ -327,11 +327,78 @@ it('retries the education list with the same year and season filters', async () 
 
   render(<MemoryRouter initialEntries={['/course-runs?year=2025&season=WINTER']}><CourseRunPage /></MemoryRouter>);
   const error = await screen.findByText('교육 목록을 불러오지 못했습니다.');
+  expect(screen.getByRole('status')).toHaveTextContent('검색 결과를 확인할 수 없습니다.');
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
 
   expect(await screen.findByText('교육 A')).toBeVisible();
   expect(error).not.toBeInTheDocument();
   expect(listRequests).toEqual(Array(2).fill('/api/course-runs?page=1&size=20&year=2025&season=WINTER'));
+});
+
+it('resets to the first page when sorting and keeps the order on the next page', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && action === 'READ',
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) {
+      const query = new URLSearchParams(url.slice('/api/course-runs?'.length));
+      const label = query.has('sort') ? '정렬' : '기본';
+      return { rows: [{ id: 'run-1', courseName: `${label} ${query.get('page')}페이지`, status: 'CONFIRMED' }], totalCount: 21 };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter initialEntries={['/course-runs?year=2025&season=WINTER']}><CourseRunPage /></MemoryRouter>);
+  expect(await screen.findByText('기본 1페이지')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  expect(await screen.findByText('기본 2페이지')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '과정명' }));
+  expect(await screen.findByText('정렬 1페이지')).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: '과정명' })).toHaveAttribute('aria-sort', 'ascending');
+  expect(screen.getByRole('columnheader', { name: '연도' })).not.toHaveAttribute('aria-sort');
+  expect(screen.getByRole('button', { name: '이전' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  expect(await screen.findByText('정렬 2페이지')).toBeVisible();
+  expect(apiRequest).toHaveBeenLastCalledWith('/api/course-runs?page=2&size=20&sort=courseName%2Casc&year=2025&season=WINTER',
+    expect.objectContaining({ signal: expect.any(AbortSignal) }));
+});
+
+it('returns to the last available page when the sorted list shrinks', async () => {
+  let listShrank = false;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && action === 'READ',
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) {
+      const query = new URLSearchParams(url.slice('/api/course-runs?'.length));
+      if (query.get('page') === '3') {
+        listShrank = true;
+        return { rows: [], totalCount: 22 };
+      }
+      const label = listShrank ? '갱신' : query.has('sort') ? '정렬' : '기본';
+      return {
+        rows: [{ id: 'run-1', courseName: `${label} ${query.get('page')}페이지`, status: 'CONFIRMED' }],
+        totalCount: listShrank ? 22 : 41,
+      };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter initialEntries={['/course-runs?year=2025&season=WINTER']}><CourseRunPage /></MemoryRouter>);
+  expect(await screen.findByText('기본 1페이지')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '과정명' }));
+  expect(await screen.findByText('정렬 1페이지')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  expect(await screen.findByText('정렬 2페이지')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+
+  expect(await screen.findByText('갱신 2페이지', {}, { timeout: 10000 })).toBeVisible();
+  expect(screen.getByText('2 / 2')).toBeVisible();
+  expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+  expect(apiRequest).toHaveBeenLastCalledWith('/api/course-runs?page=2&size=20&sort=courseName%2Casc&year=2025&season=WINTER',
+    expect.objectContaining({ signal: expect.any(AbortSignal) }));
 });
 
 it('returns to the latest education list after a status transition conflict', async () => {
@@ -484,6 +551,7 @@ it('retries the checklist with the same course and overdue filter', async () => 
   fireEvent.click(overdue);
   const error = await screen.findByText('업무 목록을 불러오지 못했습니다.');
   const dialog = within(error.closest<HTMLElement>('[role="dialog"]')!);
+  expect(dialog.getByRole('status')).toHaveTextContent('검색 결과를 확인할 수 없습니다.');
   fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
 
   expect(await dialog.findByText('교육 안내')).toBeVisible();

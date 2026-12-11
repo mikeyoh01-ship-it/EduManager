@@ -156,7 +156,15 @@
         SELECT <include refid="RunColumns"/> FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
         JOIN edu.education_season season ON season.business_year = cr.business_year AND season.season_code = cr.season_code
         <include refid="Filters"/>
-        ORDER BY cr.business_year DESC, season.sort_order, cr.start_date NULLS LAST, cr.id
+        ORDER BY
+        <choose>
+            <when test="sort.startsWith('organizationName,')">org.name</when>
+            <when test="sort.startsWith('courseName,')">cr.course_name</when>
+            <when test="sort.startsWith('startDate,')">cr.start_date</when>
+            <otherwise>cr.business_year</otherwise>
+        </choose>
+        <choose><when test="sort.endsWith(',asc')">ASC</when><otherwise>DESC</otherwise></choose>
+        NULLS LAST, cr.business_year DESC, season.sort_order, cr.start_date NULLS LAST, cr.id
         LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="hasOrganizationAccess" resultType="boolean">

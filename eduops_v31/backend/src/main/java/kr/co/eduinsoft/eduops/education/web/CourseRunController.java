@@ -41,8 +41,9 @@ public class CourseRunController {
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "false") boolean settlementDelayedOnly,
-            @RequestParam(required = false) UUID organizationId) {
-        return service.search(actor, year, season, keyword, page, size, settlementDelayedOnly, organizationId);
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam(defaultValue = "businessYear,desc") String sort) {
+        return service.search(actor, year, season, keyword, page, size, settlementDelayedOnly, organizationId, sort);
     }
 
     @GetMapping("/options")
