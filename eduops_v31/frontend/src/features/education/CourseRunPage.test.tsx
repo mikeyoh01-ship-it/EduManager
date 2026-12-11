@@ -125,3 +125,31 @@ it('shows Seoul session times and assignments to a user with read access', async
   expect(assignments.queryByText('강사 배정')).toBeNull();
   expect(apiRequest).not.toHaveBeenCalledWith('/api/course-runs/run-1/assignments/options');
 });
+
+it('keeps existing assignments visible when assignment options fail to load', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url === '/api/course-runs/run-1/assignments') {
+      return [{ id: 'assignment-1', instructorName: '테스트 강사', sessionIds: [] }];
+    }
+    if (url === '/api/course-runs/run-1/assignments/options') throw new Error('Options unavailable');
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const course = await screen.findByText('교육 A');
+  fireEvent.click(within(course.closest('tr')!).getByRole('button', { name: /^강\s*사$/ }));
+
+  const instructor = await screen.findByText('테스트 강사');
+  const dialog = within(instructor.closest<HTMLElement>('[role="dialog"]')!);
+  expect(instructor).toBeVisible();
+  expect(dialog.getByText('강사와 회차 선택지를 불러오지 못했습니다.')).toBeVisible();
+  expect(dialog.getByRole('button', { name: '회차 수정' })).toBeDisabled();
+  expect(dialog.getByRole('button', { name: '강사 배정' })).toBeDisabled();
+});

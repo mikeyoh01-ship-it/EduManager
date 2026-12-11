@@ -258,14 +258,20 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   }
   async function loadAssignments(runId: string) {
     setAssignmentLoading(true);
-    try {
-      const [rows, available] = await Promise.all([
-        apiRequest<AssignmentRow[]>(`${endpoint}/${runId}/assignments`),
-        canUpdateRun ? apiRequest<AssignmentOptions>(`${endpoint}/${runId}/assignments/options`) : undefined,
-      ]);
-      setAssignments(rows); setAssignmentOptions(available);
-    } catch (cause) { setAssignmentError(cause instanceof ApiClientError ? cause.message : '강사 배정 정보를 불러오지 못했습니다.'); }
-    finally { setAssignmentLoading(false); }
+    const [rows, available] = await Promise.allSettled([
+      apiRequest<AssignmentRow[]>(`${endpoint}/${runId}/assignments`),
+      canUpdateRun ? apiRequest<AssignmentOptions>(`${endpoint}/${runId}/assignments/options`) : undefined,
+    ]);
+    const errors: string[] = [];
+    if (rows.status === 'fulfilled') setAssignments(rows.value);
+    else errors.push(rows.reason instanceof ApiClientError ? rows.reason.message : '강사 배정 내역을 불러오지 못했습니다.');
+    if (available.status === 'fulfilled') setAssignmentOptions(available.value);
+    else {
+      setAssignmentOptions(undefined);
+      errors.push('강사와 회차 선택지를 불러오지 못했습니다.');
+    }
+    setAssignmentError(errors.join(' '));
+    setAssignmentLoading(false);
   }
   function editAssignment(row: AssignmentRow) {
     if (assignmentSaving) return;
@@ -273,7 +279,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     assignmentForm.setFieldsValue({ instructorId: row.instructorId, sessionIds: row.sessionIds });
   }
   async function saveAssignment(values: AssignmentValues) {
-    if (!canUpdateRun || !assignmentRun || assignmentSaving || assignmentLoading) return;
+    if (!canUpdateRun || !assignmentRun || !assignmentOptions || assignmentSaving || assignmentLoading) return;
     setAssignmentSaving(true); setAssignmentError('');
     try {
       if (editingAssignment) {
@@ -440,13 +446,13 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
           <strong>{row.instructorName}</strong><span>{row.primarySkill ?? ''}</span>
           <span>{row.sessionIds.length ? `${row.sessionIds.length}개 회차` : '교육 전체 배정'}</span>
           {row.feeUnit === 'UNKNOWN' && <Tag>강사료 미정</Tag>}
-          {canUpdateRun && <Button size="small" disabled={assignmentSaving} onClick={() => editAssignment(row)}>회차 수정</Button>}
+          {canUpdateRun && <Button size="small" disabled={assignmentSaving || !assignmentOptions} onClick={() => editAssignment(row)}>회차 수정</Button>}
           {canUpdateRun && <Popconfirm title="이 강사 배정을 삭제할까요?" disabled={assignmentSaving} onConfirm={() => void deleteAssignment(row)}>
             <Button size="small" danger disabled={assignmentSaving}>삭제</Button>
           </Popconfirm>}
         </Space>
       </div>)}
-      {canUpdateRun && <Form form={assignmentForm} layout="vertical" disabled={assignmentSaving || assignmentLoading} onFinish={saveAssignment}
+      {canUpdateRun && <Form form={assignmentForm} layout="vertical" disabled={assignmentSaving || assignmentLoading || !assignmentOptions} onFinish={saveAssignment}
         onValuesChange={() => { if (assignmentKey) setAssignmentKey(''); }}>
         {!editingAssignment && <Form.Item label="강사" name="instructorId" rules={[{ required: true }]}>
           <Select showSearch optionFilterProp="label" options={(assignmentOptions?.instructors ?? []).map((item) => ({
