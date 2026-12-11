@@ -252,3 +252,39 @@ it('retries contract deadline loading within the open dialog', async () => {
   expect(error).not.toBeInTheDocument();
   expect(attempts).toBe(2);
 });
+
+it('retries the checklist with the same course and overdue filter', async () => {
+  const overdueRequests: string[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => (resource === 'COURSE_RUN' || resource === 'TASK') && action === 'READ',
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url.startsWith('/api/tasks?')) {
+      const params = new URLSearchParams(url.slice('/api/tasks?'.length));
+      if (params.get('overdue') !== 'true') return { rows: [], totalCount: 0 };
+      overdueRequests.push(url);
+      if (overdueRequests.length === 1) throw new Error('Checklist unavailable');
+      return { rows: [{ id: 'task-1', taskType: 'TRAINING_NOTICE', status: 'PLANNED', overdue: true }], totalCount: 1 };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: '체크리스트' }));
+  const overdue = await screen.findByRole('checkbox', { name: '지연만' });
+  fireEvent.click(overdue);
+  const error = await screen.findByText('업무 목록을 불러오지 못했습니다.');
+  const dialog = within(error.closest<HTMLElement>('[role="dialog"]')!);
+  fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
+
+  expect(await dialog.findByText('교육 안내')).toBeVisible();
+  expect(overdue).toBeChecked();
+  expect(error).not.toBeInTheDocument();
+  expect(overdueRequests).toHaveLength(2);
+  expect(overdueRequests[1]).toBe(overdueRequests[0]);
+  expect(overdueRequests[1]).toContain('runId=run-1');
+});

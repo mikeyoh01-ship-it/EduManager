@@ -126,10 +126,11 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
   ];
   const visibleColumns = runId ? columns.filter(({ key }) => !['organization', 'subject', 'source'].includes(key)) : columns;
   if (canUpdate) visibleColumns.push({ key: 'actions', title: '관리', align: 'center', width: 110,
-    renderCell: (row) => <Button size="small" onClick={() => openEditor(row)}>상태 변경</Button> });
+    renderCell: (row) => <Button size="small" disabled={loading} onClick={() => openEditor(row)}>상태 변경</Button> });
 
   return <>
-    {error && <Alert type="error" showIcon message={error} />}
+    {error && <Alert type="error" showIcon message={error}
+      action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="tasks" historyType={runId ? 'course-run' : undefined} columns={visibleColumns}
       rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading}
