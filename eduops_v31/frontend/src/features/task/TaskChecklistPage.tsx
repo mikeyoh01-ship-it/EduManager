@@ -58,6 +58,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const latestTask = stale && !loading && editor ? result?.rows.find((row) => row.id === editor.id) : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -147,7 +148,9 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       okText="저장" cancelText="닫기" onOk={() => void changeStatus()} confirmLoading={saving}
       okButtonProps={{ disabled: !nextStatus || stale || nextStatus === editor?.status }}
       onCancel={() => { if (!saving) setEditor(undefined); }}>
-      {saveError && <Alert type="error" showIcon message={saveError} />}
+      {saveError && <Alert type="error" showIcon message={saveError}
+        description={stale ? '업무가 변경되었습니다. 최신 상태를 확인한 후 변경할 상태를 다시 선택하세요.' : undefined}
+        action={latestTask && <Button size="small" onClick={() => openEditor(latestTask)}>최신 상태 불러오기</Button>} />}
       <Select aria-label="변경할 업무 상태" placeholder="업무 상태 선택" style={{ width: '100%' }}
         value={nextStatus} options={statusOptions} onChange={setNextStatus} disabled={saving || stale} />
     </Modal>

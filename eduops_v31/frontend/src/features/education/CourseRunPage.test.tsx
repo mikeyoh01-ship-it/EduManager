@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ModalProps } from 'antd';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
-import { apiRequest } from '../../api/client';
+import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CourseRunPage } from './CourseRunPage';
+import { TaskChecklistPage } from '../task/TaskChecklistPage';
 
 vi.mock('../../api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../api/client')>(),
@@ -287,4 +288,46 @@ it('retries the checklist with the same course and overdue filter', async () => 
   expect(overdueRequests).toHaveLength(2);
   expect(overdueRequests[1]).toBe(overdueRequests[0]);
   expect(overdueRequests[1]).toContain('runId=run-1');
+});
+
+it('requires a new status selection after loading the latest task version', async () => {
+  const updates: unknown[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'TASK' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url, options) => {
+    if (url.startsWith('/api/tasks?')) {
+      return { rows: [{ id: 'task-1', subject: '교육 A', taskType: 'TRAINING_NOTICE',
+        status: updates.length ? 'IN_PROGRESS' : 'PLANNED', version: updates.length ? 2 : 1 }], totalCount: 1 };
+    }
+    if (url === '/api/tasks/task-1' && options?.method === 'PATCH') {
+      updates.push(JSON.parse(String(options.body)));
+      if (updates.length === 1) {
+        throw new ApiClientError(409, { code: 'CONFLICT', message: '버전 충돌', fieldErrors: {}, requestId: 'test-conflict' });
+      }
+      return undefined;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<TaskChecklistPage />);
+  fireEvent.click(await screen.findByRole('button', { name: '상태 변경' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  const select = dialog.getByRole('combobox', { name: '변경할 업무 상태' });
+  const save = dialog.getByRole('button', { name: '저장' });
+  fireEvent.mouseDown(select);
+  fireEvent.click(await screen.findByTitle('완료'));
+  fireEvent.click(save);
+
+  const reload = await dialog.findByRole('button', { name: '최신 상태 불러오기' });
+  expect(save).toBeDisabled();
+  fireEvent.click(reload);
+  expect(save).toBeDisabled();
+  fireEvent.mouseDown(select);
+  fireEvent.click(await screen.findByTitle('완료'));
+  fireEvent.click(save);
+
+  await waitFor(() => expect(updates).toEqual([
+    { status: 'COMPLETED', version: 1 }, { status: 'COMPLETED', version: 2 },
+  ]));
 });
