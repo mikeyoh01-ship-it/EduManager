@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Form, Input, Modal, Spin } from 'antd';
+import { Alert, Button, Form, Input, Modal, Spin } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 
 interface ContactFields {
@@ -23,11 +23,16 @@ export function InstructorContactModal({ id, name, canUpdate, onClose, onSaved }
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [refresh, setRefresh] = useState(0);
   const [stale, setStale] = useState(false);
   const path = `/api/instructors/${id}/contact`;
 
   useEffect(() => {
     const request = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    setVersion(undefined);
     apiRequest<Contact>(path, { signal: request.signal, cache: 'no-store' })
       .then((contact) => {
         if (request.signal.aborted) return;
@@ -36,12 +41,12 @@ export function InstructorContactModal({ id, name, canUpdate, onClose, onSaved }
       })
       .catch((cause: unknown) => {
         if (!request.signal.aborted) {
-          setError(cause instanceof ApiClientError ? cause.message : '연락처를 불러오지 못했습니다.');
+          setLoadError(cause instanceof ApiClientError ? cause.message : '연락처를 불러오지 못했습니다.');
         }
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [form, path]);
+  }, [form, path, refresh]);
 
   async function save(fields: ContactFields) {
     if (!canUpdate || version === undefined || saving || stale) return;
@@ -76,6 +81,8 @@ export function InstructorContactModal({ id, name, canUpdate, onClose, onSaved }
       onOk={() => form.submit()} confirmLoading={saving}
       okButtonProps={{ disabled: version === undefined || stale }} cancelButtonProps={{ disabled: saving }}>
       {error && <Alert type="error" showIcon message={error} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <Spin spinning={loading}>
         <Form form={form} layout="vertical" autoComplete="off" onFinish={save}
           disabled={!canUpdate || version === undefined || stale || saving}>

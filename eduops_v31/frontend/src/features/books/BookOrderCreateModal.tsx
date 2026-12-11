@@ -32,6 +32,8 @@ export function BookOrderCreateModal({ onClose, onCreate }: {
   const [form] = Form.useForm<OrderForm>();
   const [options, setOptions] = useState<Options>();
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
@@ -41,6 +43,8 @@ export function BookOrderCreateModal({ onClose, onCreate }: {
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setLoadError('');
     apiRequest<Options>('/api/book-orders/options', { signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
@@ -54,12 +58,12 @@ export function BookOrderCreateModal({ onClose, onCreate }: {
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
-          setError(cause instanceof ApiClientError ? cause.message : '주문 등록 정보를 불러오지 못했습니다.');
+          setLoadError(cause instanceof ApiClientError ? cause.message : '주문 등록 정보를 불러오지 못했습니다.');
         }
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [form]);
+  }, [form, refresh]);
 
   async function save(values: OrderForm) {
     if (inFlight.current) return;
@@ -89,6 +93,8 @@ export function BookOrderCreateModal({ onClose, onCreate }: {
     <Modal open title="교재 주문 등록" width={780} okText="등록" cancelText="취소" confirmLoading={saving}
       okButtonProps={{ disabled: loading || !canSave }} onOk={form.submit} onCancel={() => { if (!saving) onClose(); }}>
       {error && <Alert type="error" showIcon message={error} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {options && !canSave && <Alert type="warning" showIcon message="등록하려면 이용 가능한 기관, 공급처, 도서와 업무연도가 필요합니다." />}
       <Form form={form} layout="vertical" disabled={loading || saving || !options}
         initialValues={{ items: [{ quantity: 1 }] }} onFinish={save}

@@ -8,7 +8,32 @@ vi.mock('../../api/client', async (importOriginal) => ({
   apiRequest: vi.fn(),
 }));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.mocked(apiRequest).mockReset();
+  vi.restoreAllMocks();
+});
+
+it('retries shipment history and restores registration inside the open dialog', async () => {
+  const getComputedStyle = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => getComputedStyle(element));
+  vi.mocked(apiRequest).mockRejectedValueOnce(new Error('History unavailable'))
+    .mockResolvedValueOnce([{ id: 'shipment-1', shippedAt: '2026-12-07T15:00:00', status: 'SHIPPED' }]);
+  const onClose = vi.fn();
+  render(<BookShipmentModal orderId="order-1" canRegister onClose={onClose} onSaved={vi.fn()} />);
+
+  const error = await screen.findByText('출고 이력을 불러오지 못했습니다.');
+  const submit = screen.getByRole('button', { name: '출고 등록' });
+  expect(submit).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+
+  expect(await screen.findByText('2026-12-07 15:00')).toBeVisible();
+  expect(submit).toBeEnabled();
+  expect(error).not.toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(vi.mocked(apiRequest).mock.calls.map(([url]) => url)).toEqual([
+    '/api/book-orders/order-1/shipments', '/api/book-orders/order-1/shipments',
+  ]);
+});
 
 it('reuses the registration key after an interrupted save and adds the returned shipment', async () => {
   const getComputedStyle = window.getComputedStyle.bind(window);

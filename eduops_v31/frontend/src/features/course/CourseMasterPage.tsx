@@ -25,6 +25,7 @@ export function CourseMasterPage() {
   const [result, setResult] = useState<ApiPageResponse<Course>>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
   const [keyword, setKeyword] = useState('');
   const [search, setSearch] = useState('');
   const [active, setActive] = useState('true');
@@ -48,10 +49,14 @@ export function CourseMasterPage() {
     const params = new URLSearchParams({ page: String(page), size: String(pageSize), sort });
     if (search) params.set('keyword', search);
     if (active !== 'all') params.set('active', active);
-    setLoading(true); setError('');
+    setLoading(true); setError(''); setListError('');
     apiRequest<ApiPageResponse<Course>>(`${endpoint}?${params}`, { signal: controller.signal })
       .then((response) => { if (!controller.signal.aborted) setResult(response); })
-      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '과정 목록을 불러오지 못했습니다.'); })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setResult(undefined);
+        setListError(cause instanceof ApiClientError ? cause.message : '과정 목록을 불러오지 못했습니다.');
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [page, pageSize, sort, search, active, revision]);
@@ -121,8 +126,10 @@ export function CourseMasterPage() {
 
   return <>
     {error && <Alert type="error" showIcon message={error} />}
+    {listError && <Alert type="error" showIcon message={listError}
+      action={<Button size="small" disabled={loading} onClick={() => setRevision((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="admin-courses" columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
-      page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading}
+      page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!listError}
       onKeywordChange={setKeyword} onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); setRevision((value) => value + 1); }}
       onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} onSortChange={(value) => { setSort(value); setPage(1); }}
       filters={<Select aria-label="과정 상태" value={active} onChange={(value) => { setActive(value); setPage(1); }} options={[

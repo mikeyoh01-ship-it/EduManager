@@ -10,6 +10,34 @@ vi.mock('../../api/client', async (importOriginal) => ({
 
 afterEach(() => vi.mocked(apiRequest).mockReset());
 
+it('retries the contract and its owner options without losing contract edits', async () => {
+  const api = vi.mocked(apiRequest);
+  const contract = '/api/platform-contracts/contract-1';
+  const owners = '/api/platform-contracts/options/owners?organizationId=org-1';
+  api.mockRejectedValueOnce(new Error('Options unavailable'))
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce({ organizations: [{ id: 'org-1', name: '가상 기관' }], products: [], years: [2026] })
+    .mockResolvedValueOnce({ organizationId: 'org-1', businessYear: 2026, serviceName: '가상 서비스', version: 4 })
+    .mockRejectedValueOnce(new Error('Owners unavailable'))
+    .mockResolvedValueOnce([]);
+
+  render(<PlatformContractModal contractId="contract-1" initialYear={2026} canReadFinance={false}
+    onClose={vi.fn()} onSaved={vi.fn()} />);
+  await screen.findByText('계약 정보를 불러오지 못했습니다.');
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+
+  const service = await screen.findByDisplayValue('가상 서비스');
+  const ownerError = await screen.findByText('담당자를 불러오지 못했습니다.');
+  fireEvent.change(service, { target: { value: '수정 중인 서비스' } });
+  fireEvent.click(screen.getByRole('button', { name: '담당자 다시 조회' }));
+
+  await waitFor(() => expect(ownerError).not.toBeInTheDocument());
+  expect(service).toHaveValue('수정 중인 서비스');
+  expect(api.mock.calls.map(([url]) => url)).toEqual([
+    '/api/platform-contracts/options', contract, '/api/platform-contracts/options', contract, owners, owners,
+  ]);
+});
+
 it('sends the version without finance fields and blocks resubmission on a conflict', async () => {
   vi.mocked(apiRequest).mockImplementation(async (path) => {
     if (path === '/api/platform-contracts/options') {

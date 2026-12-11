@@ -127,7 +127,8 @@ export function OrganizationMasterPanel() {
 
   return (
     <>
-      {listError && <Alert type="error" showIcon message={listError} />}
+      {listError && <Alert type="error" showIcon message={listError}
+        action={<Button size="small" disabled={loading} onClick={() => setRevision((current) => current + 1)}>다시 시도</Button>} />}
       <CommonDataGrid
         menuKey="organization-history"
         historyType="master"
@@ -139,6 +140,7 @@ export function OrganizationMasterPanel() {
         sort={sort}
         keyword={keyword}
         loading={loading}
+        loadFailed={!!listError}
         onKeywordChange={setKeyword}
         onSearchSubmit={() => {
           setSearch(keyword.trim());

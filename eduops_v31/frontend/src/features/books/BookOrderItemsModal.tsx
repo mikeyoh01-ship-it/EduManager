@@ -27,11 +27,16 @@ export function BookOrderItemsModal({ orderId, onClose, onSaved, onStale }: {
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [refresh, setRefresh] = useState(0);
   const inFlight = useRef(false);
   const endpoint = `/api/book-orders/${orderId}/items`;
 
   useEffect(() => {
     const request = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    setEditor(undefined);
     apiRequest<ItemEditor>(endpoint, { signal: request.signal })
       .then((data) => {
         if (request.signal.aborted) return;
@@ -39,11 +44,11 @@ export function BookOrderItemsModal({ orderId, onClose, onSaved, onStale }: {
         setEditor(data);
       })
       .catch((cause: unknown) => {
-        if (!request.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '주문 품목을 불러오지 못했습니다.');
+        if (!request.signal.aborted) setLoadError(cause instanceof ApiClientError ? cause.message : '주문 품목을 불러오지 못했습니다.');
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [endpoint, form]);
+  }, [endpoint, form, refresh]);
 
   async function save(values: { items: ItemFields[] }) {
     if (!editor || inFlight.current || stale) return;
@@ -80,6 +85,8 @@ export function BookOrderItemsModal({ orderId, onClose, onSaved, onStale }: {
       confirmLoading={saving} okButtonProps={{ disabled: loading || !editor || stale }}
       onOk={form.submit} onCancel={() => { if (!inFlight.current) onClose(); }}>
       {error && <Alert type="error" showIcon message={error} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <Form form={form} layout="vertical" onFinish={save} disabled={!editor || loading || saving || stale}>
         <Form.List name="items">
           {(fields, { add, remove }) => <>

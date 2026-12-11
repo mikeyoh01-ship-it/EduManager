@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Form, Input, InputNumber, Modal, Select, Space, Spin } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Spin } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 
 interface Option { id: string; name: string }
@@ -49,6 +49,8 @@ export function PlatformContractModal({ contractId, canReadFinance, initialYear,
   const [owners, setOwners] = useState<Option[]>([]);
   const [ownerError, setOwnerError] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [contractRefresh, setContractRefresh] = useState(0);
+  const [ownerRefresh, setOwnerRefresh] = useState(0);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
@@ -57,6 +59,8 @@ export function PlatformContractModal({ contractId, canReadFinance, initialYear,
 
   useEffect(() => {
     const request = new AbortController();
+    setLoadError('');
+    setOptions(undefined);
     Promise.all([
       apiRequest<Options>(`${endpoint}/options`, { signal: request.signal }),
       contractId ? apiRequest<ContractDetail>(`${endpoint}/${contractId}`, { signal: request.signal }) : Promise.resolve(undefined),
@@ -69,7 +73,7 @@ export function PlatformContractModal({ contractId, canReadFinance, initialYear,
       if (!request.signal.aborted) setLoadError(cause instanceof ApiClientError ? cause.message : '계약 정보를 불러오지 못했습니다.');
     });
     return () => request.abort();
-  }, [contractId, form, initialYear]);
+  }, [contractId, form, initialYear, contractRefresh]);
 
   useEffect(() => {
     setOwners([]);
@@ -83,7 +87,7 @@ export function PlatformContractModal({ contractId, canReadFinance, initialYear,
         if (!request.signal.aborted) setOwnerError(cause instanceof ApiClientError ? cause.message : '담당자를 불러오지 못했습니다.');
       });
     return () => request.abort();
-  }, [organization]);
+  }, [organization, ownerRefresh]);
 
   async function save(values: ContractFields) {
     if (!options || inFlight.current || stale) return;
@@ -121,9 +125,11 @@ export function PlatformContractModal({ contractId, canReadFinance, initialYear,
       okText="저장" cancelText="닫기" confirmLoading={saving}
       okButtonProps={{ disabled: !options || stale }}
       onOk={() => form.submit()} onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {loadError && <Alert type="error" showIcon message={loadError} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" onClick={() => setContractRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {saveError && <Alert type="error" showIcon message={saveError} />}
-      {ownerError && <Alert type="warning" showIcon message={ownerError} />}
+      {ownerError && <Alert type="warning" showIcon message={ownerError}
+        action={<Button size="small" disabled={saving} onClick={() => setOwnerRefresh((value) => value + 1)}>담당자 다시 조회</Button>} />}
       {!options && !loadError && <Spin />}
       <Form form={form} layout="vertical" onFinish={save} disabled={!options || saving || stale}
         onValuesChange={(changed) => {

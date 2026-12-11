@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { DatePicker, Select, Tag, message } from 'antd';
+import { Alert, Button, DatePicker, Select, Tag } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
@@ -10,7 +10,9 @@ export const AuditLogPage: React.FC = () => {
   const { hasPermission } = useAuth();
   const [rows, setRows] = useState<AuditEventRecord[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
   const [keyword, setKeyword] = useState('');
   const [outcomeFilter, setOutcomeFilter] = useState('');
@@ -22,8 +24,11 @@ export const AuditLogPage: React.FC = () => {
 
   const canDownload = hasPermission('AUDIT', 'DOWNLOAD');
 
-  const fetchAudit = useCallback(async () => {
+  const fetchAudit = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
+    setListError('');
+    setRows([]);
+    setTotalCount(0);
     try {
       const params = new URLSearchParams({
         page: String(page),
@@ -35,19 +40,22 @@ export const AuditLogPage: React.FC = () => {
       if (dateRange?.[0]) params.set('from', dateRange[0].format('YYYY-MM-DD'));
       if (dateRange?.[1]) params.set('to', dateRange[1].format('YYYY-MM-DD'));
 
-      const res = await apiRequest<ApiPageResponse<AuditEventRecord>>(`/api/admin/audit?${params.toString()}`);
+      const res = await apiRequest<ApiPageResponse<AuditEventRecord>>(`/api/admin/audit?${params.toString()}`, { signal });
+      if (signal.aborted) return;
       setRows(res.rows);
       setTotalCount(res.totalCount);
     } catch (err) {
-      message.error(err instanceof ApiClientError ? err.message : '감사 이력 조회에 실패했습니다.');
+      if (!signal.aborted) setListError(err instanceof ApiClientError ? err.message : '감사 이력 조회에 실패했습니다.');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [page, pageSize, sort, keyword, outcomeFilter, dateRange]);
 
   useEffect(() => {
-    void fetchAudit();
-  }, [fetchAudit]);
+    const request = new AbortController();
+    void fetchAudit(request.signal);
+    return () => request.abort();
+  }, [fetchAudit, refresh]);
 
   const columns = useMemo<GridColumnMeta<AuditEventRecord>[]>(
     () => [
@@ -131,6 +139,8 @@ export const AuditLogPage: React.FC = () => {
       <div className="edu-notice">
         감사 이력은 불변 기록이며 비밀번호·토큰·개인정보 원문은 기록하지 않습니다.
       </div>
+      {listError && <Alert type="error" showIcon message={listError}
+        action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <CommonDataGrid
         menuKey="admin-audit"
         columns={columns}
@@ -141,6 +151,7 @@ export const AuditLogPage: React.FC = () => {
         sort={sort}
         keyword={keyword}
         loading={loading}
+        loadFailed={!!listError}
         canDownload={canDownload}
         selectedRowId={selectedId}
         onKeywordChange={setKeyword}
@@ -151,7 +162,7 @@ export const AuditLogPage: React.FC = () => {
         onExportCsv={handleExportCsv}
         onSearchSubmit={() => {
           setPage(1);
-          void fetchAudit();
+          setRefresh((value) => value + 1);
         }}
         filters={
           <>

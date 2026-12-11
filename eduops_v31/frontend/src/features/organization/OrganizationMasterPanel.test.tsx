@@ -43,6 +43,32 @@ describe('OrganizationMasterPanel', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('retries an organization search with the submitted keyword', async () => {
+    const keyword = new URLSearchParams({ keyword: organization.name }).toString();
+    const searchRequests: string[] = [];
+    const defaultRequest = requests.getMockImplementation()!;
+    requests.mockImplementation(async (path, init) => {
+      if (path.includes(keyword)) {
+        searchRequests.push(path);
+        if (searchRequests.length === 1) throw new Error('List unavailable');
+      }
+      return defaultRequest(path, init);
+    });
+    renderPanel();
+    await screen.findByText(organization.name);
+    fireEvent.change(screen.getByPlaceholderText('검색어 입력'), { target: { value: organization.name } });
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+
+    const error = await screen.findByText('기관 목록을 조회할 수 없습니다.');
+    expect(screen.getByText('검색 결과를 확인할 수 없습니다.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    expect(await screen.findByText(organization.name)).toBeVisible();
+    expect(error).not.toBeInTheDocument();
+    expect(searchRequests).toHaveLength(2);
+    expect(searchRequests[1]).toBe(searchRequests[0]);
+  }, 30_000);
+
   it('lists organizations and submits keyword search without showing write actions to a reader', async () => {
     setWritePermission(false);
     renderPanel();

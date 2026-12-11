@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Checkbox, Select, Space, Tag, Typography, message } from 'antd';
+import { Alert, Button, Checkbox, Select, Space, Tag, Typography, message } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import type { RolesOverviewResponse } from '../../types/api';
@@ -10,22 +10,32 @@ export const AdminRolesPage: React.FC = () => {
   const [selectedRole, setSelectedRole] = useState<string>('STAFF');
   const [draftPermissions, setDraftPermissions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
   const canUpdate = hasPermission('ADMIN_ROLE', 'UPDATE');
 
-  const loadRoles = useCallback(async () => {
+  const loadRoles = useCallback(async (signal: AbortSignal) => {
+    setLoading(true);
+    setLoadError('');
     try {
-      const res = await apiRequest<RolesOverviewResponse>('/api/admin/roles');
+      const res = await apiRequest<RolesOverviewResponse>('/api/admin/roles', { signal });
+      if (signal.aborted) return;
       setData(res);
       setDraftPermissions(res.rolePermissions[selectedRole] ?? []);
     } catch (err) {
-      message.error(err instanceof ApiClientError ? err.message : '역할 권한 정보를 불러오지 못했습니다.');
+      if (!signal.aborted) setLoadError(err instanceof ApiClientError ? err.message : '역할 권한 정보를 불러오지 못했습니다.');
+    } finally {
+      if (!signal.aborted) setLoading(false);
     }
   }, [selectedRole]);
 
   useEffect(() => {
-    void loadRoles();
-  }, [loadRoles]);
+    const request = new AbortController();
+    void loadRoles(request.signal);
+    return () => request.abort();
+  }, [loadRoles, refresh]);
 
   const handleRoleChange = (roleCode: string) => {
     setSelectedRole(roleCode);
@@ -46,7 +56,8 @@ export const AdminRolesPage: React.FC = () => {
         body: JSON.stringify({ permissions: draftPermissions }),
       });
       message.success(`${selectedRole} 역할 권한을 저장했습니다. 해당 역할 사용자의 세션이 갱신됩니다.`);
-      await loadRoles();
+      setLoading(true);
+      setRefresh((value) => value + 1);
     } catch (err) {
       message.error(err instanceof ApiClientError ? err.message : '권한 저장에 실패했습니다.');
     } finally {
@@ -54,12 +65,16 @@ export const AdminRolesPage: React.FC = () => {
     }
   };
 
-  if (!data) {
-    return <div className="edu-panel">권한 매트릭스를 불러오는 중입니다...</div>;
-  }
+  const loadFeedback = <>
+    {loadError && <Alert type="error" showIcon message={loadError}
+      action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
+    {loading && <div role="status">권한 매트릭스를 불러오는 중입니다...</div>}
+  </>;
+  if (!data) return <div className="edu-panel">{loadFeedback}</div>;
 
   return (
     <div className="edu-panel">
+      {loadFeedback}
       <div className="edu-notice">
         기본 거부 원칙이 적용됩니다. 민감정보(주민번호/계좌/예금주) 복호화 권한은 관리자 및 슈퍼관리자에게도 자동 부여되지 않으며, 권한 변경 시 해당 역할 사용자의 활성 세션은 즉시 재인증을 요구합니다.
       </div>
@@ -70,6 +85,7 @@ export const AdminRolesPage: React.FC = () => {
           <Select
             aria-label="대상 역할 선택"
             value={selectedRole}
+            disabled={saving}
             style={{ width: 220 }}
             options={data.roles.map((r) => ({ value: r.code, label: `${r.name} (${r.code})` }))}
             onChange={handleRoleChange}
@@ -82,6 +98,7 @@ export const AdminRolesPage: React.FC = () => {
             type="primary"
             className="edu-primary-btn"
             loading={saving}
+            disabled={loading || !!loadError}
             onClick={() => void handleSave()}
           >
             역할 권한 저장
@@ -114,7 +131,7 @@ export const AdminRolesPage: React.FC = () => {
                   <td className="edu-align-center">
                     <Checkbox
                       checked={checked}
-                      disabled={!canUpdate}
+                      disabled={!canUpdate || loading || saving || !!loadError}
                       onChange={(e) => handleToggle(key, e.target.checked)}
                     />
                   </td>

@@ -148,7 +148,8 @@ export function PlatformBillingModal({ contractId, canRegister, canAdjust = fals
   return (
     <Modal open title="플랫폼 청구·입금" width={920} footer={null}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {error && <Alert type="error" showIcon message={error} />}
+      {error && <Alert type="error" showIcon message={error}
+        action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {ledger && <Descriptions size="small" title={[ledger.organizationName, ledger.serviceName].filter(Boolean).join(' · ')}
         column={{ xs: 1, sm: 2, lg: 4 }}>
         <Descriptions.Item label="계약금액">{formatWon(ledger.contractAmount)}</Descriptions.Item>

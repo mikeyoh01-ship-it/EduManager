@@ -112,11 +112,12 @@ export function BookOrderPage({ organizationId }: { organizationId?: string }) {
     {canReadFinance && typeof netBookCost === 'string' && (
       <p>검색 결과 순교재비 합계 <strong>{BigInt(netBookCost).toLocaleString('ko-KR')}원</strong></p>
     )}
-    {error && <Alert type="error" showIcon message={error} />}
+    {error && <Alert type="error" showIcon message={error}
+      action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="book-orders" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []}
       totalCount={result?.totalCount ?? 0} page={page} pageSize={pageSize} sort="businessYear,desc"
-      keyword={keyword} loading={loading} onKeywordChange={setKeyword}
+      keyword={keyword} loading={loading} loadFailed={!!error} onKeywordChange={setKeyword}
       onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); }}
       onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
       onSortChange={() => undefined}

@@ -12,7 +12,9 @@ export const AdminUsersPage: React.FC = () => {
   const [roles, setRoles] = useState<RoleDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totals, setTotals] = useState<Record<string, unknown>>({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
   const [keyword, setKeyword] = useState('');
   const [activeFilter, setActiveFilter] = useState<string>('ALL');
@@ -36,8 +38,12 @@ export const AdminUsersPage: React.FC = () => {
   const canDeactivate = hasPermission('ADMIN_USER', 'DEACTIVATE');
   const canManageSuperAdmin = hasPermission('ADMIN_USER', 'MANAGE_SUPER_ADMIN');
 
-  const fetchUsers = useCallback(async () => {
+  const fetchUsers = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
+    setListError('');
+    setRows([]);
+    setTotalCount(0);
+    setTotals({});
     try {
       const params = new URLSearchParams({
         page: String(page),
@@ -49,20 +55,23 @@ export const AdminUsersPage: React.FC = () => {
       if (activeFilter === 'INACTIVE') params.set('active', 'false');
       if (roleFilter) params.set('role', roleFilter);
 
-      const res = await apiRequest<ApiPageResponse<AdminUserDto>>(`/api/admin/users?${params.toString()}`);
+      const res = await apiRequest<ApiPageResponse<AdminUserDto>>(`/api/admin/users?${params.toString()}`, { signal });
+      if (signal.aborted) return;
       setRows(res.rows);
       setTotalCount(res.totalCount);
       setTotals(res.totals);
     } catch (err) {
-      message.error(err instanceof ApiClientError ? err.message : '직원 목록 조회에 실패했습니다.');
+      if (!signal.aborted) setListError(err instanceof ApiClientError ? err.message : '직원 목록 조회에 실패했습니다.');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [page, pageSize, sort, keyword, activeFilter, roleFilter]);
 
   useEffect(() => {
-    void fetchUsers();
-  }, [fetchUsers]);
+    const request = new AbortController();
+    void fetchUsers(request.signal);
+    return () => request.abort();
+  }, [fetchUsers, refresh]);
 
   useEffect(() => {
     if (hasPermission('ADMIN_ROLE', 'READ')) {
@@ -213,7 +222,7 @@ export const AdminUsersPage: React.FC = () => {
     try {
       await apiRequest(`/api/admin/users/${userRow.id}/deactivate`, { method: 'POST' });
       message.success(`${userRow.displayName} 계정을 중지했습니다.`);
-      void fetchUsers();
+      setRefresh((value) => value + 1);
     } catch (err) {
       message.error(err instanceof ApiClientError ? err.message : '계정 중지에 실패했습니다.');
     }
@@ -234,7 +243,7 @@ export const AdminUsersPage: React.FC = () => {
       message.success('직원을 등록했습니다.');
       setCreateOpen(false);
       createForm.resetFields();
-      void fetchUsers();
+      setRefresh((value) => value + 1);
     } catch (err) {
       setModalError(err instanceof ApiClientError ? err.message : '직원 등록에 실패했습니다.');
     }
@@ -254,7 +263,7 @@ export const AdminUsersPage: React.FC = () => {
       });
       message.success('직원 정보를 수정했습니다.');
       setEditTarget(null);
-      void fetchUsers();
+      setRefresh((value) => value + 1);
     } catch (err) {
       setModalError(err instanceof ApiClientError ? err.message : '직원 수정에 실패했습니다.');
     }
@@ -277,6 +286,8 @@ export const AdminUsersPage: React.FC = () => {
 
   return (
     <div className="edu-panel">
+      {listError && <Alert type="error" showIcon message={listError}
+        action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <CommonDataGrid
         menuKey="admin-users"
         columns={columns}
@@ -288,6 +299,7 @@ export const AdminUsersPage: React.FC = () => {
         sort={sort}
         keyword={keyword}
         loading={loading}
+        loadFailed={!!listError}
         selectedRowId={selectedId}
         onKeywordChange={setKeyword}
         onPageChange={setPage}
@@ -296,7 +308,7 @@ export const AdminUsersPage: React.FC = () => {
         onRowClick={(r) => setSelectedId(r.id)}
         onSearchSubmit={() => {
           setPage(1);
-          void fetchUsers();
+          setRefresh((value) => value + 1);
         }}
         filters={
           <>

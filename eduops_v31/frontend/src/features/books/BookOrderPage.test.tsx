@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
@@ -11,8 +11,10 @@ vi.mock('../../api/client', async (importOriginal) => ({
 }));
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
-  CommonDataGrid: ({ columns, actions }: { columns: { key: string; title: string }[]; actions?: ReactNode }) => (
-    <>{actions}<ul>{columns.map((column) => <li key={column.key}>{column.title}</li>)}</ul></>
+  CommonDataGrid: ({ columns, actions, loadFailed }: { columns: { key: string; title: string }[]; actions?: ReactNode; loadFailed?: boolean }) => (
+    <div data-testid="book-grid" data-load-failed={loadFailed}>
+      {actions}<ul>{columns.map((column) => <li key={column.key}>{column.title}</li>)}</ul>
+    </div>
   ),
 }));
 
@@ -49,5 +51,25 @@ describe('BookOrderPage', () => {
     expect(apiRequest).toHaveBeenCalledWith(expect.stringContaining('organizationId=fixture-organization'),
       expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(screen.queryByRole('button', { name: '교재 주문 등록' })).not.toBeInTheDocument();
+  });
+
+  it('retries a failed book order list with the same organization filter', async () => {
+    vi.mocked(useAuth, { partial: true }).mockReturnValue({
+      hasPermission: (resource, action) => resource === 'BOOK_ORDER' && action === 'READ_FINANCE',
+    });
+    vi.mocked(apiRequest).mockClear().mockRejectedValueOnce(new Error('Book order list unavailable'));
+    render(<BookOrderPage organizationId="fixture-organization" />);
+
+    const error = await screen.findByText('교재 주문을 불러오지 못했습니다.');
+    expect(screen.getByTestId('book-grid')).toHaveAttribute('data-load-failed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    expect(await screen.findByText('999,999,999,999,999,999원')).toBeVisible();
+    expect(screen.getByTestId('book-grid')).toHaveAttribute('data-load-failed', 'false');
+    expect(error).not.toBeInTheDocument();
+    const urls = vi.mocked(apiRequest).mock.calls.map(([url]) => url);
+    expect(urls).toHaveLength(2);
+    expect(urls[1]).toBe(urls[0]);
+    expect(urls[1]).toContain('organizationId=fixture-organization');
   });
 });

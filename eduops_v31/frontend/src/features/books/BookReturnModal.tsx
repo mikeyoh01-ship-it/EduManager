@@ -35,6 +35,7 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [refresh, setRefresh] = useState(0);
   const [saveError, setSaveError] = useState('');
   const inFlight = useRef(false);
   const key = useRef<string | undefined>(undefined);
@@ -42,6 +43,9 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
 
   useEffect(() => {
     const request = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    setRows([]);
     apiRequest<BookReturn[]>(endpoint, { signal: request.signal })
       .then((data) => { if (!request.signal.aborted) setRows(data); })
       .catch((cause: unknown) => {
@@ -51,7 +55,7 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [endpoint]);
+  }, [endpoint, refresh]);
 
   async function save(values: ReturnFields) {
     if (!item || inFlight.current) return;
@@ -80,7 +84,8 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
   return (
     <Modal open title="교재 반품 이력" width={800} footer={null}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {loadError && <Alert type="error" showIcon message={loadError} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <Table<BookReturn> rowKey="id" size="small" dataSource={rows} loading={loading}
         pagination={{ pageSize: 10 }} locale={{ emptyText: '등록된 반품 기록이 없습니다.' }}
         columns={[

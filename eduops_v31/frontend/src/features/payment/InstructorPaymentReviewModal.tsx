@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 
 interface ReviewValues {
@@ -42,6 +42,8 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
   const [form] = Form.useForm<Fields>();
   const [editor, setEditor] = useState<ReviewEditor | AccountEditor>();
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [refresh, setRefresh] = useState(0);
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const inFlight = useRef(false);
@@ -52,6 +54,8 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
 
   useEffect(() => {
     const request = new AbortController();
+    setLoadError('');
+    setEditor(undefined);
     apiRequest<ReviewEditor | AccountEditor>(`${endpoint}/${mode === 'tax' ? 'review-result' : 'account-versions'}`,
       { signal: request.signal })
       .then((data) => {
@@ -61,10 +65,10 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
         setEditor(data);
       })
       .catch((cause: unknown) => {
-        if (!request.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '지급 검토 정보를 불러오지 못했습니다.');
+        if (!request.signal.aborted) setLoadError(cause instanceof ApiClientError ? cause.message : '지급 검토 정보를 불러오지 못했습니다.');
       });
     return () => request.abort();
-  }, [endpoint, mode, form]);
+  }, [endpoint, mode, form, refresh]);
 
   async function save(values: Fields) {
     if (inFlight.current || stale || !editor || !canSave) return;
@@ -95,6 +99,9 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
       width={mode === 'tax' ? 710 : 470} okText="저장" cancelText="닫기" confirmLoading={saving}
       okButtonProps={{ disabled: !canSave || stale }} onOk={form.submit} onCancel={() => { if (!inFlight.current) onClose(); }}>
       {error && <Alert type="error" showIcon message={error} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
+      {!editor && !loadError && <div role="status">지급 검토 정보를 불러오는 중입니다...</div>}
       {tax && !tax.approvedRuleVersions.length && <Alert type="info" showIcon message="설정된 승인 세무 규칙이 없습니다." />}
       {account && !account.versions.length && <Alert type="info" showIcon message="연결 가능한 계좌 버전이 없습니다." />}
       <Form form={form} layout="vertical" onFinish={save} disabled={!canSave || saving || stale}>

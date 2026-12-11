@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Select, Tabs } from 'antd';
+import { Alert, Button, Select, Tabs } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import type { ApiPageResponse } from '../../types/api';
@@ -26,6 +26,7 @@ export function OrganizationHistoryPanel() {
   const [options, setOptions] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     if (!canRead) return;
@@ -48,18 +49,19 @@ export function OrganizationHistoryPanel() {
       window.clearTimeout(timer);
       request.abort();
     };
-  }, [canRead, search]);
+  }, [canRead, search, refresh]);
 
   if (!canRead) return <Alert type="info" showIcon message="조회할 수 있는 기관 이력이 없습니다." />;
 
   return <>
-    {error && <Alert type="error" showIcon message={error} />}
+    {error && <Alert type="error" showIcon message={error}
+      action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <Select aria-label="이력 조회 기관" placeholder="기관 이름을 입력하거나 선택하세요"
       allowClear showSearch labelInValue filterOption={false} loading={loading}
       value={selected} searchValue={search} onSearch={(value) => setSearch(value.slice(0, 200))}
       onChange={(value) => { setSelected(value); setSearch(''); }}
       options={options.map(({ id, name, active }) => ({ value: id, label: active ? name : `${name} (중지)` }))}
-      notFoundContent={loading ? '기관을 불러오는 중입니다.' : '조회할 기관이 없습니다.'}
+      notFoundContent={loading ? '기관을 불러오는 중입니다.' : error ? '조회 결과를 표시할 수 없습니다.' : '조회할 기관이 없습니다.'}
       style={{ width: 'min(100%, 360px)', marginBottom: 16 }} />
     {selected && <Tabs key={selected.value} items={[
       ...(canReadEducation ? [{ key: 'education', label: '교육', children: <CourseRunPage organizationId={selected.value} /> }] : []),

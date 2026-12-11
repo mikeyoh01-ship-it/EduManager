@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Form, Input, InputNumber, Modal, Select } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Select } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 
 interface RunOption { id: string; organizationName: string; courseName: string; businessYear: number; seasonCode: string }
@@ -29,6 +29,10 @@ export function InstructorPaymentDraftModal({ canReadFinance, onClose, onSaved }
   const [runs, setRuns] = useState<RunOption[]>();
   const [payees, setPayees] = useState<PayeeOption[]>([]);
   const [loadingPayees, setLoadingPayees] = useState(false);
+  const [runError, setRunError] = useState('');
+  const [payeeError, setPayeeError] = useState('');
+  const [runRefresh, setRunRefresh] = useState(0);
+  const [payeeRefresh, setPayeeRefresh] = useState(0);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const key = useRef<string | undefined>(undefined);
@@ -36,16 +40,18 @@ export function InstructorPaymentDraftModal({ canReadFinance, onClose, onSaved }
 
   useEffect(() => {
     const request = new AbortController();
+    setRunError('');
     apiRequest<RunOption[]>(`${endpoint}/options/runs`, { signal: request.signal })
       .then((data) => { if (!request.signal.aborted) setRuns(data); })
       .catch((cause: unknown) => {
-        if (!request.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '교육 목록을 불러오지 못했습니다.');
+        if (!request.signal.aborted) setRunError(cause instanceof ApiClientError ? cause.message : '교육 목록을 불러오지 못했습니다.');
       });
     return () => request.abort();
-  }, []);
+  }, [runRefresh]);
 
   useEffect(() => {
     setPayees([]);
+    setPayeeError('');
     setLoadingPayees(Boolean(selectedRun));
     if (!selectedRun) return;
     const request = new AbortController();
@@ -53,11 +59,11 @@ export function InstructorPaymentDraftModal({ canReadFinance, onClose, onSaved }
       { signal: request.signal })
       .then((data) => { if (!request.signal.aborted) setPayees(data); })
       .catch((cause: unknown) => {
-        if (!request.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '지급대상을 불러오지 못했습니다.');
+        if (!request.signal.aborted) setPayeeError(cause instanceof ApiClientError ? cause.message : '지급대상을 불러오지 못했습니다.');
       })
       .finally(() => { if (!request.signal.aborted) setLoadingPayees(false); });
     return () => request.abort();
-  }, [selectedRun]);
+  }, [selectedRun, payeeRefresh]);
 
   async function save(values: Fields) {
     const run = runs?.find(({ id }) => id === values.runId);
@@ -86,8 +92,12 @@ export function InstructorPaymentDraftModal({ canReadFinance, onClose, onSaved }
       confirmLoading={saving} okButtonProps={{ disabled: !runs?.length || loadingPayees || !payees.length }}
       onOk={form.submit} onCancel={() => { if (!inFlight.current) onClose(); }}>
       {error && <Alert type="error" showIcon message={error} />}
+      {runError && <Alert type="error" showIcon message={runError}
+        action={<Button size="small" onClick={() => setRunRefresh((value) => value + 1)}>교육 목록 다시 조회</Button>} />}
+      {payeeError && <Alert type="error" showIcon message={payeeError}
+        action={<Button size="small" onClick={() => setPayeeRefresh((value) => value + 1)}>지급대상 다시 조회</Button>} />}
       {runs?.length === 0 && <Alert type="info" showIcon message="지급대상이 배정된 교육이 없습니다." />}
-      {selectedRun && !loadingPayees && payees.length === 0 && !error &&
+      {selectedRun && !loadingPayees && payees.length === 0 && !payeeError &&
         <Alert type="info" showIcon message="선택한 교육에 활성 지급대상이 없습니다." />}
       <Form form={form} layout="vertical" disabled={!runs || saving} onFinish={save}
         onValuesChange={(changed) => {
@@ -103,7 +113,7 @@ export function InstructorPaymentDraftModal({ canReadFinance, onClose, onSaved }
           }))} />
         </Form.Item>
         <Form.Item name="payeeId" label="지급대상" rules={[{ required: true }]}>
-          <Select showSearch optionFilterProp="label" loading={loadingPayees} disabled={!selectedRun || loadingPayees}
+          <Select showSearch optionFilterProp="label" loading={loadingPayees} disabled={!selectedRun || loadingPayees || !!payeeError}
             options={payees.map(({ id, name }) => ({ value: id, label: name }))} />
         </Form.Item>
         <Form.Item name="purpose" label="지급사유" rules={[{ required: true, whitespace: true }]}>

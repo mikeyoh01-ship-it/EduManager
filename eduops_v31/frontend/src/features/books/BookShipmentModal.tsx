@@ -29,6 +29,7 @@ export function BookShipmentModal({ orderId, canRegister, onClose, onSaved }: {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [refresh, setRefresh] = useState(0);
   const [saveError, setSaveError] = useState('');
   const inFlight = useRef(false);
   const key = useRef<string | undefined>(undefined);
@@ -36,6 +37,9 @@ export function BookShipmentModal({ orderId, canRegister, onClose, onSaved }: {
 
   useEffect(() => {
     const request = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    setRows([]);
     apiRequest<Shipment[]>(endpoint, { signal: request.signal })
       .then((data) => { if (!request.signal.aborted) setRows(data); })
       .catch((cause: unknown) => {
@@ -45,7 +49,7 @@ export function BookShipmentModal({ orderId, canRegister, onClose, onSaved }: {
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [endpoint]);
+  }, [endpoint, refresh]);
 
   async function save(values: ShipmentFields) {
     if (inFlight.current) return;
@@ -75,7 +79,8 @@ export function BookShipmentModal({ orderId, canRegister, onClose, onSaved }: {
   return (
     <Modal open title="교재 출고 이력" width={720} footer={null}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {loadError && <Alert type="error" showIcon message={loadError} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <Table rowKey="id" size="small" dataSource={rows} loading={loading} pagination={{ pageSize: 10 }}
         locale={{ emptyText: '등록된 출고 기록이 없습니다.' }} columns={[
           { title: '출고 일시 (한국시간)', dataIndex: 'shippedAt',

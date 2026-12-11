@@ -107,7 +107,8 @@ export function PlatformProductModal({ canCreate, canUpdate, onClose, onChanged 
   return (
     <Modal open title="플랫폼 상품 관리" width={760} footer={null}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {listError && <Alert type="error" showIcon message={listError} />}
+      {listError && <Alert type="error" showIcon message={listError}
+        action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {saveError && <Alert type="error" showIcon message={saveError} />}
       <Form form={form} layout="vertical" onFinish={save} disabled={saving}
         onValuesChange={() => { key.current = undefined; }}>
@@ -128,7 +129,7 @@ export function PlatformProductModal({ canCreate, canUpdate, onClose, onChanged 
       </Form>
       <CommonDataGrid menuKey="platform-products" columns={columns} rows={result?.rows ?? []}
         totalCount={result?.totalCount ?? 0} page={page} pageSize={size} sort="name,asc"
-        keyword={keyword} loading={loading} onKeywordChange={setKeyword}
+        keyword={keyword} loading={loading} loadFailed={!!listError} onKeywordChange={setKeyword}
         onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); }}
         onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(1); }}
         onSortChange={() => undefined}

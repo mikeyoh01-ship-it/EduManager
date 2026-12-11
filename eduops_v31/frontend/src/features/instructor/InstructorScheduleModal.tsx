@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Table, Tag } from 'antd';
+import { Alert, Button, Modal, Table, Tag } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import type { ApiPageResponse } from '../../types/api';
 
@@ -29,6 +29,7 @@ export function InstructorScheduleModal({ id, name, onClose }: {
   const [result, setResult] = useState<ApiPageResponse<ScheduleRow>>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     const request = new AbortController();
@@ -43,11 +44,12 @@ export function InstructorScheduleModal({ id, name, onClose }: {
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [id, page]);
+  }, [id, page, refresh]);
 
   return (
     <Modal open title={`${name} · 배정 일정 (한국시간)`} width={920} footer={null} onCancel={onClose}>
-      {error && <Alert type="error" showIcon message={error} />}
+      {error && <Alert type="error" showIcon message={error}
+        action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <Table<ScheduleRow>
         size="small" loading={loading} dataSource={result?.rows ?? []}
         rowKey={(row) => row.sessionId ? `${row.assignmentId}/${row.sessionId}` : row.assignmentId}

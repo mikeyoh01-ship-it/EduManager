@@ -112,7 +112,8 @@ export function BookPaymentModal({ orderId, canUpdate, onClose }: {
   return (
     <Modal open title="교재 결제 이력" width={850} footer={null}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {loadError && <Alert type="error" showIcon message={loadError} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {saved && <Alert type="success" showIcon message={saved} />}
       <Table<Entry> rowKey="id" size="small" dataSource={history?.entries ?? []} loading={loading}
         pagination={{ pageSize: 10 }} locale={{ emptyText: '등록된 결제가 없습니다.' }} columns={[

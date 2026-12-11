@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
@@ -11,11 +11,12 @@ vi.mock('../../api/client', async (importOriginal) => ({
 }));
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
-  CommonDataGrid: ({ columns, rows, actions }: {
+  CommonDataGrid: ({ columns, rows, actions, loadFailed }: {
     columns: { key: string; title: string; renderCell?: (row: object) => ReactNode }[];
     rows: object[];
     actions: ReactNode;
-  }) => <>{actions}<table><thead><tr>{columns.map((column) => (
+    loadFailed?: boolean;
+  }) => <>{actions}<table data-load-failed={loadFailed}><thead><tr>{columns.map((column) => (
     <th key={column.key}>{column.title}</th>
   ))}</tr></thead><tbody>{rows.map((row) => (
     <tr key={String(Reflect.get(row, 'id'))}>{columns.map((column) => (
@@ -25,6 +26,29 @@ vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
 }));
 
 afterEach(() => vi.resetAllMocks());
+
+it('retries the payment list with the same organization and work period', async () => {
+  vi.mocked(useAuth, { partial: true, deep: true }).mockReturnValue({
+    user: { businessYear: 2026, seasonCode: 'WINTER' },
+    hasPermission: () => false,
+  });
+  vi.mocked(apiRequest).mockRejectedValueOnce(new Error('Payment list unavailable'))
+    .mockResolvedValueOnce({
+      rows: [{ id: 'draft-1', status: 'DRAFT', taxMode: 'REVIEW' }],
+      totalCount: 1,
+    });
+  render(<InstructorPaymentPage organizationId="fixture-organization" />);
+
+  const error = await screen.findByText('강사료 지급현황을 불러오지 못했습니다.');
+  expect(screen.getByRole('table')).toHaveAttribute('data-load-failed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+
+  expect(await screen.findByText('검토 필요')).toBeVisible();
+  expect(screen.getByRole('table')).toHaveAttribute('data-load-failed', 'false');
+  expect(error).not.toBeInTheDocument();
+  const url = '/api/instructor-payments?page=1&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';
+  expect(vi.mocked(apiRequest).mock.calls.map(([requestUrl]) => requestUrl)).toEqual([url, url]);
+});
 
 it.each([true, false])('uses the Korean work period and gates financial columns (%s)', async (finance) => {
   vi.mocked(useAuth).mockReturnValue({

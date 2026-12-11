@@ -135,11 +135,12 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   }
 
   return <>
-    {error && <Alert type="error" showIcon message={error} />}
+    {error && <Alert type="error" showIcon message={error}
+      action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="instructor-payments" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []}
       totalCount={result?.totalCount ?? 0} totals={result?.totals} page={page} pageSize={size} sort="businessYear,desc"
-      keyword={keyword} loading={loading} onKeywordChange={setKeyword}
+      keyword={keyword} loading={loading} loadFailed={!!error} onKeywordChange={setKeyword}
       onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); }}
       onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(1); }} onSortChange={() => undefined}
       filters={<Space wrap>

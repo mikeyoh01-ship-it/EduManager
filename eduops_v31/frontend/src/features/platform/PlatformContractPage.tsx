@@ -105,12 +105,13 @@ export function PlatformContractPage({ organizationId }: { organizationId?: stri
   }
 
   return <>
-    {error && <Alert type="error" showIcon message={error} />}
+    {error && <Alert type="error" showIcon message={error}
+      action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="platform-contracts" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []}
       totals={result?.totals} missingCounts={result?.missingCounts}
       totalCount={result?.totalCount ?? 0} page={page} pageSize={pageSize} sort="businessYear,desc"
-      keyword={keyword} loading={loading} onKeywordChange={setKeyword}
+      keyword={keyword} loading={loading} loadFailed={!!error} onKeywordChange={setKeyword}
       onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); }}
       onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
       onSortChange={() => undefined}
