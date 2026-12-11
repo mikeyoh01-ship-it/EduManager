@@ -59,6 +59,11 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
   const [stale, setStale] = useState(false);
   const [saveError, setSaveError] = useState('');
   const latestTask = stale && !loading && editor ? result?.rows.find((row) => row.id === editor.id) : undefined;
+  let conflictMessage: string | undefined;
+  if (stale && loading) conflictMessage = '최신 업무 목록을 불러오는 중입니다.';
+  else if (latestTask) conflictMessage = '최신 상태를 확인한 후 변경할 상태를 다시 선택하세요.';
+  else if (stale && error) conflictMessage = '최신 업무 목록을 불러오지 못했습니다.';
+  else if (stale) conflictMessage = '현재 목록에 이 업무가 없습니다. 창을 닫고 검색 조건을 확인하세요.';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,8 +154,11 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       okButtonProps={{ disabled: !nextStatus || stale || nextStatus === editor?.status }}
       onCancel={() => { if (!saving) setEditor(undefined); }}>
       {saveError && <Alert type="error" showIcon message={saveError}
-        description={stale ? '업무가 변경되었습니다. 최신 상태를 확인한 후 변경할 상태를 다시 선택하세요.' : undefined}
-        action={latestTask && <Button size="small" onClick={() => openEditor(latestTask)}>최신 상태 불러오기</Button>} />}
+        description={conflictMessage}
+        action={<>
+          {latestTask && <Button size="small" onClick={() => openEditor(latestTask)}>최신 상태 불러오기</Button>}
+          {stale && !loading && error && <Button size="small" onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>}
+        </>} />}
       <Select aria-label="변경할 업무 상태" placeholder="업무 상태 선택" style={{ width: '100%' }}
         value={nextStatus} options={statusOptions} onChange={setNextStatus} disabled={saving || stale} />
     </Modal>

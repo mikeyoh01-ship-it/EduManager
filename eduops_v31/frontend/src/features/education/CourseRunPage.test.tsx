@@ -41,6 +41,7 @@ it.each([
   let completeDelete!: () => void;
   const pendingDelete = new Promise<void>((resolve) => { completeDelete = resolve; });
   let deleted = false;
+  let assignmentReloadFailed = false;
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
     hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
   });
@@ -50,7 +51,15 @@ it.each([
     }
     if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
     if (url === `${listUrl}/options`) return { instructors: [], sessions: [] };
-    if (url === listUrl) return deleted ? [] : [record];
+    if (url === listUrl) {
+      if (!deleted) return [record];
+      if (collection === 'sessions') return [];
+      if (!assignmentReloadFailed) {
+        assignmentReloadFailed = true;
+        throw new Error('Assignment list unavailable');
+      }
+      return [{ id: 'record-2', instructorName: '다른 강사', sessionIds: [] }];
+    }
     if (url === deleteUrl && options?.method === 'DELETE') {
       await pendingDelete;
       deleted = true;
@@ -77,6 +86,13 @@ it.each([
   expect(remove).toBeDisabled();
   completeDelete();
 
+  if (collection === 'assignments') {
+    const retry = await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 10000 });
+    expect(dialog.queryByText(recordLabel)).toBeNull();
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+    expect(await dialog.findByText('다른 강사')).toBeVisible();
+  }
   expect(await dialog.findByRole('button', { name: addButton })).toBeVisible();
   await waitFor(() => expect(dialog.queryByText(recordLabel)).toBeNull());
   expect(dialog.getByLabelText(fieldLabel)).toHaveValue('');
@@ -130,6 +146,56 @@ it('shows Seoul session times and assignments to a user with read access', async
   expect(apiRequest).not.toHaveBeenCalledWith('/api/course-runs/run-1/assignments/options');
 });
 
+it('refreshes the session version after a delete conflict and requires another confirmation', async () => {
+  const listUrl = '/api/course-runs/run-1/sessions';
+  const deleteRequests: string[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url, options) => {
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url === listUrl) {
+      if (deleteRequests.length === 2) return [];
+      return [{ id: 'record-1', version: deleteRequests.length + 1,
+        title: deleteRequests.length ? '변경된 회차' : '오전 회차',
+        startAt: '2026-12-09T23:00:00Z', endAt: '2026-12-10T01:00:00Z' }];
+    }
+    if (url.startsWith(`${listUrl}/record-1?`) && options?.method === 'DELETE') {
+      deleteRequests.push(url);
+      if (deleteRequests.length === 1) {
+        throw new ApiClientError(409, { code: 'COURSE_SESSION_UPDATE_CONFLICT', message: '버전 충돌', fieldErrors: {}, requestId: 'test-conflict' });
+      }
+      return undefined;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const course = await screen.findByText('교육 A');
+  fireEvent.click(within(course.closest('tr')!).getByRole('button', { name: /^회\s*차$/ }));
+  const row = await screen.findByText('오전 회차');
+  const dialog = within(row.closest<HTMLElement>('[role="dialog"]')!);
+  async function confirmDelete() {
+    const remove = dialog.getByRole('button', { name: /^삭\s*제$/ });
+    await waitFor(() => expect(remove).toBeEnabled());
+    fireEvent.click(remove);
+    const prompt = await screen.findByText('이 회차를 삭제할까요?');
+    fireEvent.click(within(prompt.closest<HTMLElement>('.ant-popconfirm-inner-content')!).getByText('OK'));
+  }
+
+  await confirmDelete();
+  expect(await dialog.findByText('변경된 회차', {}, { timeout: 10000 })).toBeVisible();
+  expect(dialog.getByText('회차가 변경되었거나 삭제되었습니다. 최신 회차를 확인해 주세요.')).toBeVisible();
+  expect(deleteRequests).toEqual([`${listUrl}/record-1?version=1`]);
+
+  await confirmDelete();
+  await waitFor(() => expect(dialog.queryByText('변경된 회차')).toBeNull());
+  expect(deleteRequests).toEqual([`${listUrl}/record-1?version=1`, `${listUrl}/record-1?version=2`]);
+});
+
 it('keeps assignments visible and restores editing after retrying unavailable options', async () => {
   let optionRequests = 0;
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
@@ -167,6 +233,50 @@ it('keeps assignments visible and restores editing after retrying unavailable op
   expect(dialog.getByRole('button', { name: '강사 배정' })).toBeEnabled();
   expect(dialog.queryByText('강사와 회차 선택지를 불러오지 못했습니다.')).toBeNull();
   expect(optionRequests).toBe(2);
+});
+
+it('closes the stale assignment editor and refreshes the row after a save conflict', async () => {
+  const listUrl = '/api/course-runs/run-1/assignments';
+  const updates: unknown[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url, options) => {
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url === `${listUrl}/options`) return { instructors: [], sessions: [] };
+    if (url === listUrl) return [{ id: 'record-1', instructorId: 'instructor-1', instructorName: '테스트 강사',
+      primarySkill: updates.length ? '변경된 전문 분야' : '', sessionIds: [], version: updates.length + 1 }];
+    if (url === `${listUrl}/record-1/sessions` && options?.method === 'PUT') {
+      updates.push(JSON.parse(String(options.body)));
+      if (updates.length === 1) throw new ApiClientError(409, {
+        code: 'INSTRUCTOR_ASSIGNMENT_UPDATE_CONFLICT', message: '버전 충돌', fieldErrors: {}, requestId: 'test-conflict',
+      });
+      return undefined;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const course = await screen.findByText('교육 A');
+  fireEvent.click(within(course.closest('tr')!).getByRole('button', { name: /^강\s*사$/ }));
+  const row = await screen.findByText('테스트 강사');
+  const dialog = within(row.closest<HTMLElement>('[role="dialog"]')!);
+  fireEvent.click(dialog.getByRole('button', { name: '회차 수정' }));
+  fireEvent.click(dialog.getByRole('button', { name: '회차 저장' }));
+
+  expect(await dialog.findByText('변경된 전문 분야', {}, { timeout: 10000 })).toBeVisible();
+  expect(dialog.getByText('강사 배정이 변경되었거나 삭제되었습니다. 최신 배정 내역을 확인해 주세요.')).toBeVisible();
+  expect(dialog.queryByRole('button', { name: '회차 저장' })).toBeNull();
+  expect(updates).toEqual([{ version: 1, sessionIds: [] }]);
+
+  const edit = dialog.getByRole('button', { name: '회차 수정' });
+  await waitFor(() => expect(edit).toBeEnabled());
+  fireEvent.click(edit);
+  fireEvent.click(dialog.getByRole('button', { name: '회차 저장' }));
+  await waitFor(() => expect(updates).toEqual([{ version: 1, sessionIds: [] }, { version: 2, sessionIds: [] }]));
 });
 
 it('reloads the session list after a failed request without closing the dialog', async () => {
@@ -222,6 +332,100 @@ it('retries the education list with the same year and season filters', async () 
   expect(await screen.findByText('교육 A')).toBeVisible();
   expect(error).not.toBeInTheDocument();
   expect(listRequests).toEqual(Array(2).fill('/api/course-runs?page=1&size=20&year=2025&season=WINTER'));
+});
+
+it('returns to the latest education list after a status transition conflict', async () => {
+  const updates: unknown[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url, options) => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A',
+        status: updates.length ? 'PREPARING' : 'CONFIRMED', version: updates.length + 1 }], totalCount: 1 };
+    }
+    if (url === '/api/course-runs/run-1/status' && options?.method === 'PATCH') {
+      updates.push(JSON.parse(String(options.body)));
+      if (updates.length === 1) throw new ApiClientError(409, {
+        code: 'COURSE_RUN_UPDATE_CONFLICT', message: '버전 충돌', fieldErrors: {}, requestId: 'test-conflict',
+      });
+      return undefined;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const course = await screen.findByText('교육 A');
+  const row = within(course.closest('tr')!);
+  async function changeStatus(label: string) {
+    const open = row.getByRole('button', { name: '상태변경' });
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    const dialog = within(await screen.findByRole('dialog'));
+    const select = dialog.getByRole('combobox', { name: '변경할 교육 상태' });
+    fireEvent.mouseDown(select);
+    fireEvent.click(await screen.findByTitle(label));
+    fireEvent.click(dialog.getByRole('button', { name: '변경' }));
+  }
+
+  await changeStatus('준비');
+  expect(await row.findByText('준비', {}, { timeout: 10000 })).toBeVisible();
+  expect(screen.getByText('교육 상태를 저장하지 못했습니다. 최신 목록을 확인해 주세요.')).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(updates).toEqual([{ version: 1, status: 'PREPARING' }]);
+
+  await changeStatus('진행');
+  await waitFor(() => expect(updates).toEqual([{ version: 1, status: 'PREPARING' }, { version: 2, status: 'RUNNING' }]));
+});
+
+it('preserves the latest education details after a conflicting update', async () => {
+  const updates: unknown[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url, options) => {
+    if (url === '/api/course-runs/options') return {
+      seasons: [{ businessYear: 2026, seasonCode: 'WINTER', name: '동계' }],
+      courses: [], organizations: [{ id: 'org-1', name: '테스트 기관' }],
+    };
+    if (url.startsWith('/api/course-runs?')) return {
+      rows: [{ id: 'run-1', courseName: '교육 A', organizationId: 'org-1', businessYear: 2026,
+        seasonCode: 'WINTER', scheduleStatus: 'CONFIRMED', status: 'CONFIRMED',
+        version: updates.length + 1, timeSlot: updates.length ? '오후' : '오전' }], totalCount: 1,
+    };
+    if (url === '/api/course-runs/run-1' && options?.method === 'PUT') {
+      updates.push(JSON.parse(String(options.body)));
+      if (updates.length === 1) throw new ApiClientError(409, {
+        code: 'COURSE_RUN_UPDATE_CONFLICT', message: '버전 충돌', fieldErrors: {}, requestId: 'test-conflict',
+      });
+      return undefined;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  function editButton() {
+    return within(screen.getByText('교육 A').closest('tr')!).getByRole('button', { name: '수정' });
+  }
+  await waitFor(() => expect(editButton()).toBeEnabled());
+  fireEvent.click(editButton());
+  let dialog = within(await screen.findByRole('dialog'));
+  fireEvent.change(dialog.getByLabelText('시간대'), { target: { value: '저녁' } });
+  fireEvent.click(dialog.getByRole('button', { name: '저장' }));
+
+  expect(await screen.findByText('교육 개설 정보가 변경되었습니다. 최신 목록을 확인해 주세요.', {}, { timeout: 10000 })).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(editButton()).toBeEnabled());
+  fireEvent.click(editButton());
+  dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByLabelText('시간대')).toHaveValue('오후');
+  fireEvent.change(dialog.getByLabelText('시간대'), { target: { value: '저녁' } });
+  fireEvent.click(dialog.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(updates).toEqual([
+    expect.objectContaining({ version: 1, timeSlot: '저녁' }),
+    expect.objectContaining({ version: 2, timeSlot: '저녁' }),
+  ]));
 });
 
 it('retries contract deadline loading within the open dialog', async () => {
@@ -290,13 +494,23 @@ it('retries the checklist with the same course and overdue filter', async () => 
   expect(overdueRequests[1]).toContain('runId=run-1');
 });
 
-it('requires a new status selection after loading the latest task version', async () => {
+it.each([
+  { scenario: 'the task remains in the list', remains: true, failRefresh: false },
+  { scenario: 'the task leaves the list', remains: false, failRefresh: false },
+  { scenario: 'the first refresh fails', remains: true, failRefresh: true },
+])('handles a checklist status conflict when $scenario', async ({ remains, failRefresh }) => {
   const updates: unknown[] = [];
+  let refreshFailed = false;
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
     hasPermission: (resource, action) => resource === 'TASK' && (action === 'READ' || action === 'UPDATE'),
   });
   vi.mocked(apiRequest).mockImplementation(async (url, options) => {
     if (url.startsWith('/api/tasks?')) {
+      if (updates.length && failRefresh && !refreshFailed) {
+        refreshFailed = true;
+        throw new Error('Checklist unavailable');
+      }
+      if (updates.length && !remains) return { rows: [], totalCount: 0 };
       return { rows: [{ id: 'task-1', subject: '교육 A', taskType: 'TRAINING_NOTICE',
         status: updates.length ? 'IN_PROGRESS' : 'PLANNED', version: updates.length ? 2 : 1 }], totalCount: 1 };
     }
@@ -319,7 +533,19 @@ it('requires a new status selection after loading the latest task version', asyn
   fireEvent.click(await screen.findByTitle('완료'));
   fireEvent.click(save);
 
-  const reload = await dialog.findByRole('button', { name: '최신 상태 불러오기' });
+  if (failRefresh) {
+    expect(await dialog.findByText('최신 업무 목록을 불러오지 못했습니다.', {}, { timeout: 10000 })).toBeVisible();
+    expect(save).toBeDisabled();
+    fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
+  }
+  if (!remains) {
+    expect(await dialog.findByText('현재 목록에 이 업무가 없습니다. 창을 닫고 검색 조건을 확인하세요.', {}, { timeout: 10000 })).toBeVisible();
+    expect(save).toBeDisabled();
+    expect(dialog.queryByRole('button', { name: '최신 상태 불러오기' })).toBeNull();
+    expect(updates).toEqual([{ status: 'COMPLETED', version: 1 }]);
+    return;
+  }
+  const reload = await dialog.findByRole('button', { name: '최신 상태 불러오기' }, { timeout: 10000 });
   expect(save).toBeDisabled();
   fireEvent.click(reload);
   expect(save).toBeDisabled();

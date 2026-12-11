@@ -124,7 +124,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     if (search) params.set('keyword', search);
     if (organizationId) params.set('organizationId', organizationId);
     if (canFinance && settlementDelayedOnly) params.set('settlementDelayedOnly', 'true');
-    setLoading(true); setError(''); setListError('');
+    setLoading(true); setListError('');
     apiRequest<ApiPageResponse<CourseRun>>(`${endpoint}?${params}`, { signal: controller.signal })
       .then((data) => { if (!controller.signal.aborted) setResult(data); })
       .catch((cause: unknown) => {
@@ -145,6 +145,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   }, []);
 
   async function openCreate() {
+    setError('');
     setOpen(true); setEditing(undefined); setSaveError(''); setCreateKey(''); setOptionsLoading(true);
     try {
       const data = options ?? await apiRequest<Options>(`${endpoint}/options`);
@@ -159,6 +160,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   }
 
   function openEdit(row: CourseRun) {
+    setError('');
     setEditing(row); setSaveError(''); setCreateKey(''); setOpen(true);
     form.setFieldsValue({ organizationId: row.organizationId, businessYear: row.businessYear, seasonCode: row.seasonCode,
       dates: row.startDate && row.endDate ? [dayjs(row.startDate), dayjs(row.endDate)] : undefined,
@@ -191,23 +193,30 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       await apiRequest<CourseRun>(`${endpoint}/${editing.id}`, { method: 'PUT', body: JSON.stringify(body) });
       setOpen(false); setEditing(undefined); setRefresh((value) => value + 1);
     } catch (cause) {
-      setSaveError(cause instanceof ApiClientError ? cause.message : '교육 개설을 수정하지 못했습니다.');
-      if (cause instanceof ApiClientError && cause.status === 409) setRefresh((value) => value + 1);
+      if (cause instanceof ApiClientError && cause.code === 'COURSE_RUN_UPDATE_CONFLICT') {
+        setOpen(false); setEditing(undefined);
+        setError('교육 개설 정보가 변경되었습니다. 최신 목록을 확인해 주세요.');
+        setRefresh((value) => value + 1);
+      } else setSaveError(cause instanceof ApiClientError ? cause.message : '교육 개설을 수정하지 못했습니다.');
     }
     finally { setSaving(false); }
   }
 
   async function updateStatus() {
     if (!statusEditor || !nextStatus || saving) return;
-    setSaving(true); setError('');
+    setSaving(true); setSaveError('');
     try {
       await apiRequest<CourseRun>(`${endpoint}/${statusEditor.id}/status`, {
         method: 'PATCH', body: JSON.stringify({ version: statusEditor.version, status: nextStatus }),
       });
       setStatusEditor(undefined); setNextStatus(''); setRefresh((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof ApiClientError ? cause.message : '교육 상태를 변경하지 못했습니다.');
-      if (cause instanceof ApiClientError && cause.status === 409) setRefresh((value) => value + 1);
+      if (cause instanceof ApiClientError &&
+        ['COURSE_RUN_UPDATE_CONFLICT', 'INVALID_COURSE_RUN_TRANSITION'].includes(cause.code)) {
+        setStatusEditor(undefined); setNextStatus('');
+        setError('교육 상태를 저장하지 못했습니다. 최신 목록을 확인해 주세요.');
+        setRefresh((value) => value + 1);
+      } else setSaveError(cause instanceof ApiClientError ? cause.message : '교육 상태를 변경하지 못했습니다.');
     }
     finally { setSaving(false); }
   }
@@ -243,7 +252,11 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       ...(editingSession ? { version: editingSession.version } : {}) };
     try {
       const url = editingSession ? `${endpoint}/${sessionRun.id}/sessions/${editingSession.id}` : `${endpoint}/${sessionRun.id}/sessions`;
-      await apiRequest<SessionRow>(url, { method: editingSession ? 'PUT' : 'POST', body: JSON.stringify(body) });
+      await apiRequest<SessionRow>(url, { method: editingSession ? 'PUT' : 'POST', body: JSON.stringify(body) })
+        .catch((cause: unknown) => {
+          if (!editingSession || !(cause instanceof ApiClientError) || cause.code !== 'COURSE_SESSION_UPDATE_CONFLICT') throw cause;
+          setSessionError('회차가 변경되었거나 삭제되었습니다. 최신 회차를 확인해 주세요.');
+        });
       setEditingSession(undefined); sessionForm.resetFields(); await loadSessions(sessionRun.id);
     } catch (cause) { setSessionError(cause instanceof ApiClientError ? cause.message : '회차를 저장하지 못했습니다.'); }
     finally { setSessionSaving(false); }
@@ -253,7 +266,11 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     setSessionSaving(true);
     setSessionError('');
     try {
-      await apiRequest<void>(`${endpoint}/${sessionRun.id}/sessions/${row.id}?version=${row.version}`, { method: 'DELETE' });
+      await apiRequest<void>(`${endpoint}/${sessionRun.id}/sessions/${row.id}?version=${row.version}`, { method: 'DELETE' })
+        .catch((cause: unknown) => {
+          if (!(cause instanceof ApiClientError) || cause.code !== 'COURSE_SESSION_UPDATE_CONFLICT') throw cause;
+          setSessionError('회차가 변경되었거나 삭제되었습니다. 최신 회차를 확인해 주세요.');
+        });
       if (editingSession?.id === row.id) {
         setEditingSession(undefined);
         sessionForm.resetFields();
@@ -278,7 +295,10 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     ]);
     const errors: string[] = [];
     if (rows.status === 'fulfilled') setAssignments(rows.value);
-    else errors.push(rows.reason instanceof ApiClientError ? rows.reason.message : '강사 배정 내역을 불러오지 못했습니다.');
+    else {
+      setAssignments([]);
+      errors.push(rows.reason instanceof ApiClientError ? rows.reason.message : '강사 배정 내역을 불러오지 못했습니다.');
+    }
     if (available.status === 'fulfilled') setAssignmentOptions(available.value);
     else {
       setAssignmentOptions(undefined);
@@ -299,6 +319,10 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       if (editingAssignment) {
         await apiRequest<AssignmentRow>(`${endpoint}/${assignmentRun.id}/assignments/${editingAssignment.id}/sessions`, {
           method: 'PUT', body: JSON.stringify({ version: editingAssignment.version, sessionIds: values.sessionIds ?? [] }),
+        }).catch((cause: unknown) => {
+          if (!(cause instanceof ApiClientError) ||
+            !['INSTRUCTOR_ASSIGNMENT_UPDATE_CONFLICT', 'INSTRUCTOR_ASSIGNMENT_NOT_FOUND'].includes(cause.code)) throw cause;
+          setAssignmentError('강사 배정이 변경되었거나 삭제되었습니다. 최신 배정 내역을 확인해 주세요.');
         });
       } else {
         const key = assignmentKey || crypto.randomUUID(); setAssignmentKey(key);
@@ -316,7 +340,12 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     setAssignmentSaving(true);
     setAssignmentError('');
     try {
-      await apiRequest<void>(`${endpoint}/${assignmentRun.id}/assignments/${row.id}?version=${row.version}`, { method: 'DELETE' });
+      await apiRequest<void>(`${endpoint}/${assignmentRun.id}/assignments/${row.id}?version=${row.version}`, { method: 'DELETE' })
+        .catch((cause: unknown) => {
+          if (!(cause instanceof ApiClientError) ||
+            !['INSTRUCTOR_ASSIGNMENT_UPDATE_CONFLICT', 'INSTRUCTOR_ASSIGNMENT_NOT_FOUND'].includes(cause.code)) throw cause;
+          setAssignmentError('강사 배정이 변경되었거나 삭제되었습니다. 최신 배정 내역을 확인해 주세요.');
+        });
       if (editingAssignment?.id === row.id) {
         setEditingAssignment(undefined);
         setAssignmentKey('');
@@ -338,8 +367,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   if (canUpdateRun || canReadSchedule || canReadDeadlines) columns.push({ key: 'actions', title: '관리', align: 'center', width: 440,
     renderCell: (row) => <>
       {canUpdateRun && <>
-      <Button size="small" onClick={() => openEdit(row)}>수정</Button>
-      <Button size="small" onClick={() => { setStatusEditor(row); setNextStatus(''); }}>상태변경</Button>
+      <Button size="small" disabled={loading} onClick={() => openEdit(row)}>수정</Button>
+      <Button size="small" disabled={loading} onClick={() => { setError(''); setSaveError(''); setStatusEditor(row); setNextStatus(''); }}>상태변경</Button>
       </>}
       {canReadSchedule && <>
       <Button size="small" onClick={() => void openSessions(row)}>회차</Button>
@@ -420,7 +449,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     <Modal title={`교육 상태 변경 · ${statusEditor?.courseName ?? ''}`} open={statusEditor !== undefined}
       okText="변경" cancelText="취소" confirmLoading={saving} okButtonProps={{ disabled: !nextStatus }}
       onOk={() => void updateStatus()} onCancel={() => { if (!saving) setStatusEditor(undefined); }}>
-      <Select style={{ width: '100%' }} value={nextStatus || undefined} onChange={setNextStatus} placeholder="변경할 상태를 선택하세요" options={[
+      {saveError && <Alert type="error" showIcon message={saveError} />}
+      <Select aria-label="변경할 교육 상태" style={{ width: '100%' }} value={nextStatus || undefined} onChange={setNextStatus} placeholder="변경할 상태를 선택하세요" options={[
         ...(statusEditor?.status === 'PROPOSED' ? [{ value: 'NEGOTIATING', label: '협의' }, { value: 'CANCELLED', label: '취소' }] : []),
         ...(statusEditor?.status === 'NEGOTIATING' ? [{ value: 'CONFIRMED', label: '확정' }, { value: 'CANCELLED', label: '취소' }] : []),
         ...(statusEditor?.status === 'CONFIRMED' ? [{ value: 'PREPARING', label: '준비' }, { value: 'CANCELLED', label: '취소' }] : []),
