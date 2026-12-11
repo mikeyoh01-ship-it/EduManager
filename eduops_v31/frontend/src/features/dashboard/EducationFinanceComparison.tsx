@@ -1,9 +1,24 @@
-import { lazy, Suspense, useMemo } from 'react';
-import { Alert, Card, Table } from 'antd';
+import { Component, lazy, Suspense, useMemo, type ReactNode } from 'react';
+import { Alert, Button, Card, Table } from 'antd';
 import { formatEducationWon } from '../education/educationAmounts';
 import { educationSeasons } from '../education/educationPeriod';
 
 const EducationFinanceChart = lazy(() => import('./EducationFinanceChart'));
+
+class FinanceChartBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return <Alert type="warning" showIcon message="차트를 표시할 수 없습니다. 아래 표에서 금액을 확인하세요." />;
+    }
+    return this.props.children;
+  }
+}
 
 interface FinanceAmounts {
   revenue: string | null;
@@ -35,13 +50,14 @@ function amount(value: string | null, missing: number) {
   </>;
 }
 
-export function EducationFinanceComparison({ year, mode, periods, years, loading, error }: {
+export function EducationFinanceComparison({ year, mode, periods, years, loading, error, onRetry }: {
   year: number | null;
   mode: 'season' | 'year';
   periods?: EducationFinancePeriod[];
   years?: EducationFinanceYear[];
   loading: boolean;
   error: string;
+  onRetry: () => void;
 }) {
   const firstYear = year === null ? 2000 : Math.max(2000, year - 4);
   const rows = useMemo<ComparisonRow[]>(() => {
@@ -63,10 +79,13 @@ export function EducationFinanceComparison({ year, mode, periods, years, loading
   const hasPlottableValues = rows.some(({ revenue, contractedInstructorFee }) => revenue !== null || contractedInstructorFee !== null);
 
   return <Card title={title} loading={loading}>
-    {error ? <Alert type="error" showIcon message={error} /> : year === null
+    {error ? <Alert type="error" showIcon message={error}
+      action={<Button size="small" onClick={onRetry}>다시 시도</Button>} /> : year === null
       ? '비교할 기준 사업연도를 선택해 주세요.'
       : (periods || years) && <>
-        {hasPlottableValues && <Suspense fallback={null}><EducationFinanceChart rows={rows} /></Suspense>}
+        {hasPlottableValues && <FinanceChartBoundary>
+          <Suspense fallback={null}><EducationFinanceChart rows={rows} /></Suspense>
+        </FinanceChartBoundary>}
         <Table<ComparisonRow> size="small" rowKey="key" pagination={false}
           dataSource={tableRows}
           columns={[

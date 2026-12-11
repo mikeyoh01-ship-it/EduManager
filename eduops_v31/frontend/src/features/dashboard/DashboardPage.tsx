@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Card, InputNumber, Segmented, Select, Space, Statistic } from 'antd';
+import { Alert, Button, Card, InputNumber, Segmented, Select, Space, Statistic } from 'antd';
 import { Link } from 'react-router-dom';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
@@ -29,23 +29,27 @@ interface BookCost {
 
 function usePeriodMetric<T>(endpoint: string, query: string, enabled: boolean, failureMessage: string) {
   const [result, setResult] = useState<{ query: string; value: T }>();
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState<{ query: string; message: string }>();
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    setError('');
+    setFailure(undefined);
     setResult(undefined);
     apiRequest<T>(`${endpoint}?${query}`, { signal: controller.signal })
       .then((value) => { if (!controller.signal.aborted) setResult({ query, value }); })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : failureMessage);
+        if (!controller.signal.aborted) {
+          setFailure({ query, message: cause instanceof ApiClientError ? cause.message : failureMessage });
+        }
       });
     return () => controller.abort();
-  }, [endpoint, query, enabled, failureMessage]);
+  }, [endpoint, query, enabled, failureMessage, revision]);
 
   const value = enabled && result?.query === query ? result.value : undefined;
-  return { value, error, loading: enabled && value === undefined && !error };
+  const error = enabled && failure?.query === query ? failure.message : '';
+  return { value, error, loading: enabled && value === undefined && !error, retry: () => setRevision((value) => value + 1) };
 }
 
 export function DashboardPage() {
@@ -63,7 +67,7 @@ export function DashboardPage() {
   if (period.season !== 'all') params.set('season', period.season);
   const query = params.toString();
 
-  const { value: finance, error, loading } = usePeriodMetric<EducationFinance>(
+  const educationMetric = usePeriodMetric<EducationFinance>(
     '/api/dashboard/education-finance', query, canReadEducation && yearValid, '교육 재무 현황을 불러오지 못했습니다.');
   const platformMetric = usePeriodMetric<PlatformRevenue>(
     '/api/dashboard/platform-revenue', query, canReadPlatform && yearValid, '플랫폼 계약 매출을 불러오지 못했습니다.');
@@ -82,6 +86,7 @@ export function DashboardPage() {
     return <Alert type="info" showIcon message="대시보드의 재무 현황을 보려면 재무 조회 권한이 필요합니다." />;
   }
 
+  const { value: finance, loading } = educationMetric;
   const count = finance?.settlementDelayedCount;
   const platform = platformMetric.value;
   const books = bookMetric.value;
@@ -102,9 +107,9 @@ export function DashboardPage() {
         onChange={(season) => setPeriod((value) => ({ ...value, season }))} />
     </Space>
     {!yearValid && <Alert type="warning" message="사업연도는 2000년부터 2200년까지 선택할 수 있습니다." />}
-    {canReadEducation && error && <Alert type="error" showIcon message={error} />}
-    {canReadPlatform && platformMetric.error && <Alert type="error" showIcon message={platformMetric.error} />}
-    {canReadBooks && bookMetric.error && <Alert type="error" showIcon message={bookMetric.error} />}
+    {Object.entries({ education: educationMetric, platform: platformMetric, books: bookMetric }).map(([key, metric]) =>
+      metric.error && <Alert key={key} type="error" showIcon message={metric.error}
+        action={<Button size="small" onClick={metric.retry}>다시 시도</Button>} />)}
     <Space wrap align="start">
       {canReadEducation && <>
       <Card size="small" loading={loading}>
@@ -143,7 +148,8 @@ export function DashboardPage() {
         periods={comparisonMode === 'season' ? comparison.value : undefined}
         years={comparisonMode === 'year' ? annualComparison.value : undefined}
         loading={comparisonMode === 'season' ? comparison.loading : annualComparison.loading}
-        error={comparisonMode === 'season' ? comparison.error : annualComparison.error} />
+        error={comparisonMode === 'season' ? comparison.error : annualComparison.error}
+        onRetry={comparisonMode === 'season' ? comparison.retry : annualComparison.retry} />
     </>}
   </Space>;
 }

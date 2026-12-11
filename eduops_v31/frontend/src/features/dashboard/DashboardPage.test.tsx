@@ -1,16 +1,72 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { currentEducationPeriod } from '../education/educationPeriod';
 import { DashboardPage } from './DashboardPage';
+import { EducationFinanceComparison } from './EducationFinanceComparison';
 
-vi.mock('../../api/client', () => ({ apiRequest: vi.fn() }));
+const chart = vi.hoisted(() => vi.fn(() => null));
+
+vi.mock('../../api/client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/client')>(),
+  apiRequest: vi.fn(),
+}));
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
-vi.mock('./EducationFinanceChart', () => ({ default: () => <div /> }));
+vi.mock('./EducationFinanceChart', () => ({ default: chart }));
 
 beforeEach(() => vi.resetAllMocks());
+
+it('keeps the exact finance amounts available when the chart cannot render', async () => {
+  chart.mockImplementation(() => { throw new Error('Chart unavailable'); });
+
+  render(<EducationFinanceComparison year={2026} mode="season" loading={false} error="" onRetry={() => undefined} periods={[
+    { seasonCode: 'WINTER', revenue: '12500', contractedInstructorFee: '0',
+      missingRevenueCount: 0, missingContractedInstructorFeeCount: 0 },
+  ]} />, { onCaughtError: () => undefined });
+
+  expect(await screen.findByText('차트를 표시할 수 없습니다. 아래 표에서 금액을 확인하세요.', {}, { timeout: 10000 })).toBeVisible();
+  const table = within(screen.getByRole('table'));
+  expect(table.getByText('12,500원')).toBeVisible();
+  expect(table.getByText('0원')).toBeVisible();
+});
+
+it('retries only the failed comparison and keeps the other dashboard figures visible', async () => {
+  let comparisonRequests = 0;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource) => ['DASHBOARD', 'COURSE_RUN', 'PLATFORM_CONTRACT'].includes(resource),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url.startsWith('/api/dashboard/education-finance?')) return {
+      settlementDelayedCount: 0, revenue: '30000', contractedInstructorFee: '0',
+      missingRevenueCount: 0, missingContractedInstructorFeeCount: 0,
+    };
+    if (url.startsWith('/api/dashboard/platform-revenue?')) return {
+      revenue: '40000', missingRevenueCount: 0, unclassifiedCount: 0,
+    };
+    if (url.startsWith('/api/dashboard/education-finance/seasons?')) {
+      comparisonRequests += 1;
+      if (comparisonRequests === 1) throw new Error('Comparison unavailable');
+      return [{ seasonCode: 'WINTER', revenue: '12500', contractedInstructorFee: '0',
+        missingRevenueCount: 0, missingContractedInstructorFeeCount: 0 }];
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+  const error = await screen.findByText('분기별 교육 재무 현황을 불러오지 못했습니다.');
+  expect(screen.getByText('40,000')).toBeVisible();
+  fireEvent.click(within(error.closest<HTMLElement>('[role="alert"]')!).getByRole('button', { name: '다시 시도' }));
+
+  expect(await screen.findByText('12,500원', {}, { timeout: 10000 })).toBeVisible();
+  expect(screen.getByText('40,000')).toBeVisible();
+  expect(error).not.toBeInTheDocument();
+  expect(comparisonRequests).toBe(2);
+  const urls = vi.mocked(apiRequest).mock.calls.map(([url]) => url);
+  expect(urls.filter((url) => url.startsWith('/api/dashboard/platform-revenue?'))).toHaveLength(1);
+  expect(urls.filter((url) => url.startsWith('/api/dashboard/education-finance?'))).toHaveLength(1);
+});
 
 it('links the dashboard count to the same education period with the delay filter enabled', async () => {
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
@@ -72,6 +128,34 @@ it('shows platform revenue independently of education finance access', async () 
   expect(screen.getByText('플랫폼 계약 매출')).toBeInTheDocument();
   expect(screen.queryByText('교육 매출')).not.toBeInTheDocument();
   expect(apiRequest).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the new year’s platform revenue when the previous request resolves late', async () => {
+  const { year, season } = currentEducationPeriod();
+  const otherYear = year === 2000 ? 2001 : year - 1;
+  const oldRevenue = { revenue: '11000', missingRevenueCount: 0, unclassifiedCount: 0 };
+  let finishOldRequest!: (result: typeof oldRevenue) => void;
+  const oldRequest = new Promise<typeof oldRevenue>((resolve) => { finishOldRequest = resolve; });
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource) => resource === 'DASHBOARD' || resource === 'PLATFORM_CONTRACT',
+  });
+  vi.mocked(apiRequest)
+    .mockReturnValueOnce(oldRequest)
+    .mockResolvedValueOnce({ revenue: '22000', missingRevenueCount: 0, unclassifiedCount: 0 });
+
+  render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+  const oldSignal = vi.mocked(apiRequest).mock.calls[0]?.[1]?.signal;
+  expect(oldSignal?.aborted).toBe(false);
+  fireEvent.change(screen.getByRole('spinbutton', { name: '사업연도' }), { target: { value: String(otherYear) } });
+
+  expect(await screen.findByText('22,000')).toBeVisible();
+  expect(oldSignal?.aborted).toBe(true);
+  expect(apiRequest).toHaveBeenLastCalledWith(`/api/dashboard/platform-revenue?year=${otherYear}&season=${season}`,
+    expect.objectContaining({ signal: expect.any(AbortSignal) }));
+
+  await act(async () => { finishOldRequest(oldRevenue); });
+  expect(screen.getByText('22,000')).toBeVisible();
+  expect(screen.queryByText('11,000')).toBeNull();
 });
 
 it('shows exact book costs with their order data completeness', async () => {

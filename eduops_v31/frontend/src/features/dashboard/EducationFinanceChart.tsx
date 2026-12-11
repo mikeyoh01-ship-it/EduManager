@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { init, use, type ComposeOption } from 'echarts/core';
 import { BarChart, type BarSeriesOption } from 'echarts/charts';
-import { GridComponent, LegendComponent, TooltipComponent,
+import { GridSimpleComponent, LegendPlainComponent, TooltipComponent,
   type GridComponentOption, type LegendComponentOption, type TooltipComponentOption } from 'echarts/components';
 import { LegacyGridContainLabel } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 import { formatEducationWon } from '../education/educationAmounts';
 
-use([BarChart, GridComponent, LegendComponent, TooltipComponent, LegacyGridContainLabel, SVGRenderer]);
+use([BarChart, GridSimpleComponent, LegendPlainComponent, TooltipComponent, LegacyGridContainLabel, SVGRenderer]);
 
 interface SeriesRow {
   label: string;
@@ -48,18 +48,24 @@ export function educationFinanceChartOptions(rows: SeriesRow[]): ChartOption {
 
 export default function EducationFinanceChart({ rows }: { rows: SeriesRow[] }) {
   const container = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<ReturnType<typeof init> | null>(null);
 
   useEffect(() => {
     const element = container.current;
     if (!element) return;
     const chart = init(element, undefined, { renderer: 'svg' });
-    chart.setOption(educationFinanceChartOptions(rows));
+    chartRef.current = chart;
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(element);
     return () => {
       observer.disconnect();
       chart.dispose();
+      chartRef.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    chartRef.current?.setOption(educationFinanceChartOptions(rows));
   }, [rows]);
 
   return <div ref={container} style={{ width: '100%', height: 290 }} role="img"
