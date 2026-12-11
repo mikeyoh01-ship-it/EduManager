@@ -72,7 +72,7 @@ export function BookPaymentModal({ orderId, canUpdate, onClose }: {
   }
 
   async function save(fields: Fields) {
-    if (!target || inFlight.current) return;
+    if (!canUpdate || !target || inFlight.current || loading || loadError) return;
     inFlight.current = true;
     setSaveError('');
     setSaving(true);
@@ -113,10 +113,12 @@ export function BookPaymentModal({ orderId, canUpdate, onClose }: {
     <Modal open title="교재 결제 이력" width={850} footer={null}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
       {loadError && <Alert type="error" showIcon message={loadError}
+        description={history ? '아래 결제 이력은 마지막으로 조회한 내용입니다. 최신 상태를 확인하려면 다시 시도해 주세요.' : undefined}
         action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {saved && <Alert type="success" showIcon message={saved} />}
       <Table<Entry> rowKey="id" size="small" dataSource={history?.entries ?? []} loading={loading}
-        pagination={{ pageSize: 10 }} locale={{ emptyText: '등록된 결제가 없습니다.' }} columns={[
+        pagination={{ pageSize: 10 }}
+        locale={{ emptyText: loadError && !history ? '결제 이력을 확인할 수 없습니다.' : '등록된 결제가 없습니다.' }} columns={[
           { title: '결제 일시 (한국시간)', dataIndex: 'paidAt', render: (value: string) => seoulDateTime.format(new Date(value)) },
           { title: '총 결제액', dataIndex: 'amount', align: 'right', render: formatWon },
           { title: '이 주문 배분액', dataIndex: 'allocated', align: 'right', render: formatWon },
@@ -137,7 +139,7 @@ export function BookPaymentModal({ orderId, canUpdate, onClose }: {
         ]} />
       {canRegister && <Button disabled={loading || saving || Boolean(loadError)} onClick={() => start('new')}>묶음 결제 등록</Button>}
       {saveError && <Alert type="error" showIcon message={saveError} />}
-      <Form form={form} layout="vertical" onFinish={save} disabled={saving || loading}
+      <Form form={form} layout="vertical" onFinish={save} disabled={saving || loading || Boolean(loadError)}
         onValuesChange={() => { key.current = undefined; }}>
         {target && <>
           {mode !== 'allocate' && <>

@@ -310,6 +310,66 @@ it('reloads the session list after a failed request without closing the dialog',
   expect(sessionRequests).toBe(2);
 });
 
+it('retries registration options without closing the education dialog', async () => {
+  let optionRequests = 0;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'CREATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') {
+      optionRequests += 1;
+      if (optionRequests < 3) throw new Error('Options unavailable');
+      return { seasons: [], courses: [], organizations: [] };
+    }
+    if (url.startsWith('/api/course-runs?')) return { rows: [], totalCount: 0 };
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: '교육 개설 등록' }));
+  const dialog = await screen.findByRole('dialog', { name: '교육 개설 등록' });
+  expect(await within(dialog).findByText('교육 등록 정보를 불러오지 못했습니다.')).toBeVisible();
+  const submit = within(dialog).getByRole('button', { name: /^등\s*록$/ });
+  expect(submit).toBeDisabled();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: '다시 시도' }));
+
+  await waitFor(() => expect(submit).toBeEnabled());
+  expect(dialog).toBeVisible();
+  expect(within(dialog).queryByText('교육 등록 정보를 불러오지 못했습니다.')).not.toBeInTheDocument();
+  expect(optionRequests).toBe(3);
+});
+
+it('retries the filter options without reloading the current education list', async () => {
+  const request = vi.mocked(apiRequest);
+  let optionRequests = 0;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && action === 'READ',
+  });
+  request.mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') {
+      if (++optionRequests === 1) throw new Error('Options unavailable');
+      return { seasons: [{ businessYear: 2025, seasonCode: 'WINTER', name: '겨울 학기' }], courses: [], organizations: [] };
+    }
+    if (url.startsWith('/api/course-runs?')) return {
+      rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1,
+    };
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter initialEntries={['/course-runs?year=2025&season=WINTER']}><CourseRunPage /></MemoryRouter>);
+  const row = await screen.findByText('교육 A');
+  const retry = await screen.findByRole('button', { name: '연도·분기 다시 시도' });
+  fireEvent.click(retry);
+
+  expect(await screen.findByText('겨울 학기')).toBeVisible();
+  expect(row).toBeVisible();
+  expect(retry).not.toBeInTheDocument();
+  expect(optionRequests).toBe(2);
+  expect(request.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/course-runs?')))
+    .toEqual(['/api/course-runs?page=1&size=20&year=2025&season=WINTER']);
+});
+
 it('retries the education list with the same year and season filters', async () => {
   const listRequests: string[] = [];
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
@@ -444,6 +504,41 @@ it('returns to the latest education list after a status transition conflict', as
 
   await changeStatus('진행');
   await waitFor(() => expect(updates).toEqual([{ version: 1, status: 'PREPARING' }, { version: 2, status: 'RUNNING' }]));
+});
+
+it('retries edit options while preserving the selected education details', async () => {
+  let optionRequests = 0;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/course-runs/options') {
+      if (++optionRequests < 3) throw new Error('Options unavailable');
+      return { seasons: [{ businessYear: 2025, seasonCode: 'WINTER', name: '동계' }], courses: [],
+        organizations: [{ id: 'org-1', name: '테스트 기관' }] };
+    }
+    if (url.startsWith('/api/course-runs?')) return {
+      rows: [{ id: 'run-1', courseName: '교육 A', organizationId: 'org-1', businessYear: 2025,
+        seasonCode: 'WINTER', scheduleStatus: 'CONFIRMED', status: 'CONFIRMED', version: 1, timeSlot: '오후' }],
+      totalCount: 1,
+    };
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter initialEntries={['/course-runs?year=2025']}><CourseRunPage /></MemoryRouter>);
+  const row = within((await screen.findByText('교육 A')).closest('tr')!);
+  fireEvent.click(row.getByRole('button', { name: '수정' }));
+  const dialog = within(await screen.findByRole('dialog', { name: '교육 개설 수정' }));
+  expect(await dialog.findByText('교육 수정에 필요한 선택 정보를 불러오지 못했습니다.')).toBeVisible();
+  const save = dialog.getByRole('button', { name: '저장' });
+  expect(save).toBeDisabled();
+  fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
+
+  expect(await dialog.findByText('테스트 기관')).toBeVisible();
+  expect(dialog.getByText('2025년')).toBeVisible();
+  expect(dialog.getByLabelText('시간대')).toHaveValue('오후');
+  expect(save).toBeEnabled();
+  expect(optionRequests).toBe(3);
 });
 
 it('preserves the latest education details after a conflicting update', async () => {

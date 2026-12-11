@@ -80,7 +80,15 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     setResult(undefined);
     setError('');
     apiRequest<ApiPageResponse<PaymentRow>>(`/api/instructor-payments?${params}`, { signal: abort.signal })
-      .then((data) => { if (!abort.signal.aborted) setResult(data); })
+      .then((data) => {
+        if (abort.signal.aborted) return;
+        const lastPage = size === 0 ? 1 : Math.max(1, Math.ceil(data.totalCount / size));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setResult(data);
+      })
       .catch((cause: unknown) => {
         if (!abort.signal.aborted) setError(cause instanceof ApiClientError ? cause.message : '강사료 지급현황을 불러오지 못했습니다.');
       })

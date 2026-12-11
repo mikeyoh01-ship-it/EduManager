@@ -10,6 +10,9 @@ export const AdminUsersPage: React.FC = () => {
   const { hasPermission } = useAuth();
   const [rows, setRows] = useState<AdminUserDto[]>([]);
   const [roles, setRoles] = useState<RoleDto[]>([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
+  const [rolesError, setRolesError] = useState('');
+  const [rolesRefresh, setRolesRefresh] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   const [totals, setTotals] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
@@ -37,6 +40,8 @@ export const AdminUsersPage: React.FC = () => {
   const canUpdate = hasPermission('ADMIN_USER', 'UPDATE');
   const canDeactivate = hasPermission('ADMIN_USER', 'DEACTIVATE');
   const canManageSuperAdmin = hasPermission('ADMIN_USER', 'MANAGE_SUPER_ADMIN');
+  const canReadRoles = hasPermission('ADMIN_ROLE', 'READ');
+  const rolesUnavailable = canReadRoles && (rolesLoading || Boolean(rolesError));
 
   const fetchUsers = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -74,12 +79,26 @@ export const AdminUsersPage: React.FC = () => {
   }, [fetchUsers, refresh]);
 
   useEffect(() => {
-    if (hasPermission('ADMIN_ROLE', 'READ')) {
-      apiRequest<{ roles: RoleDto[] }>('/api/admin/roles')
-        .then((res) => setRoles(res.roles))
-        .catch(() => {});
+    if (!canReadRoles) {
+      setRoles([]);
+      setRolesError('');
+      setRolesLoading(false);
+      return;
     }
-  }, [hasPermission]);
+    const request = new AbortController();
+    setRolesLoading(true);
+    setRolesError('');
+    apiRequest<{ roles: RoleDto[] }>('/api/admin/roles', { signal: request.signal })
+      .then((res) => { if (!request.signal.aborted) setRoles(res.roles); })
+      .catch((err: unknown) => {
+        if (!request.signal.aborted) setRolesError(err instanceof ApiClientError ? err.message : '역할 목록 조회에 실패했습니다.');
+      })
+      .finally(() => { if (!request.signal.aborted) setRolesLoading(false); });
+    return () => request.abort();
+  }, [canReadRoles, rolesRefresh]);
+
+  const rolesAlert = rolesError && <Alert type="error" showIcon message={rolesError} style={{ marginBottom: 12 }}
+    action={<Button size="small" onClick={() => setRolesRefresh((value) => value + 1)}>역할 목록 다시 시도</Button>} />;
 
   const roleOptions = useMemo(
     () =>
@@ -286,6 +305,7 @@ export const AdminUsersPage: React.FC = () => {
 
   return (
     <div className="edu-panel">
+      {!createOpen && !editTarget && rolesAlert}
       {listError && <Alert type="error" showIcon message={listError}
         action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <CommonDataGrid
@@ -329,6 +349,7 @@ export const AdminUsersPage: React.FC = () => {
             <Select
               aria-label="역할 필터"
               allowClear
+              loading={rolesLoading}
               placeholder="전체 역할"
               value={roleFilter || undefined}
               style={{ width: 160 }}
@@ -364,6 +385,7 @@ export const AdminUsersPage: React.FC = () => {
         onCancel={() => setCreateOpen(false)}
       >
         {modalError && <Alert type="error" showIcon message={modalError} style={{ marginBottom: 12 }} />}
+        {createOpen && rolesAlert}
         <Form form={createForm} layout="vertical" onFinish={handleCreate}>
           <Form.Item label="아이디" name="loginId" rules={[{ required: true, message: '아이디를 입력해 주세요.' }]}>
             <Input />
@@ -379,11 +401,11 @@ export const AdminUsersPage: React.FC = () => {
             <Input.Password />
           </Form.Item>
           <Form.Item label="역할" name="roles" rules={[{ required: true, message: '최소 1개 역할을 선택해 주세요.' }]}>
-            <Select mode="multiple" options={roleOptions} />
+            <Select mode="multiple" options={roleOptions} loading={rolesLoading} disabled={rolesUnavailable} />
           </Form.Item>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button onClick={() => setCreateOpen(false)}>취소</Button>
-            <Button type="primary" htmlType="submit" className="edu-primary-btn">
+            <Button type="primary" htmlType="submit" className="edu-primary-btn" disabled={rolesUnavailable}>
               등록
             </Button>
           </div>
@@ -397,6 +419,7 @@ export const AdminUsersPage: React.FC = () => {
         onCancel={() => setEditTarget(null)}
       >
         {modalError && <Alert type="error" showIcon message={modalError} style={{ marginBottom: 12 }} />}
+        {!!editTarget && rolesAlert}
         <Form form={editForm} layout="vertical" onFinish={handleEdit}>
           <Form.Item label="이름" name="displayName" rules={[{ required: true, message: '이름을 입력해 주세요.' }]}>
             <Input />
@@ -405,11 +428,11 @@ export const AdminUsersPage: React.FC = () => {
             <Switch checkedChildren="사용중" unCheckedChildren="중지" />
           </Form.Item>
           <Form.Item label="역할" name="roles" rules={[{ required: true, message: '최소 1개 역할을 선택해 주세요.' }]}>
-            <Select mode="multiple" options={roleOptions} />
+            <Select mode="multiple" options={roleOptions} loading={rolesLoading} disabled={rolesUnavailable} />
           </Form.Item>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button onClick={() => setEditTarget(null)}>취소</Button>
-            <Button type="primary" htmlType="submit" className="edu-primary-btn">
+            <Button type="primary" htmlType="submit" className="edu-primary-btn" disabled={rolesUnavailable}>
               저장
             </Button>
           </div>

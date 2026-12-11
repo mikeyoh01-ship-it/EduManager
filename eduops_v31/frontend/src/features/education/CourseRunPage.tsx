@@ -71,7 +71,10 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [result, setResult] = useState<ApiPageResponse<CourseRun>>();
   const [listError, setListError] = useState('');
   const [options, setOptions] = useState<Options>();
+  const [filterOptionsError, setFilterOptionsError] = useState('');
+  const [filterOptionsRefresh, setFilterOptionsRefresh] = useState(0);
   const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -145,25 +148,38 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   }, [page, pageSize, sort, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId]);
 
   useEffect(() => {
-    let activeRequest = true;
-    apiRequest<Options>(`${endpoint}/options`)
-      .then((data) => { if (activeRequest) setOptions(data); })
-      .catch(() => { /* List access remains available if creation options are unavailable. */ });
-    return () => { activeRequest = false; };
-  }, []);
+    const request = new AbortController();
+    setFilterOptionsError('');
+    apiRequest<Options>(`${endpoint}/options`, { signal: request.signal })
+      .then((data) => { if (!request.signal.aborted) setOptions(data); })
+      .catch((cause: unknown) => {
+        if (!request.signal.aborted) {
+          setFilterOptionsError(cause instanceof ApiClientError ? cause.message : '교육 연도·분기 선택 목록을 불러오지 못했습니다.');
+        }
+      });
+    return () => request.abort();
+  }, [filterOptionsRefresh]);
 
-  async function openCreate() {
+  function openCreate() {
     setError('');
-    setOpen(true); setEditing(undefined); setSaveError(''); setCreateKey(''); setOptionsLoading(true);
+    setOpen(true); setEditing(undefined); setSaveError(''); setCreateKey('');
+    form.resetFields();
+    void loadEditorOptions(true);
+  }
+
+  async function loadEditorOptions(forCreation: boolean) {
+    setOptionsError('');
+    setOptionsLoading(true);
     try {
       const data = options ?? await apiRequest<Options>(`${endpoint}/options`);
       setOptions(data);
-      const availableSeasons = data.seasons.filter((item) => item.businessYear === currentYear);
-      form.resetFields();
-      form.setFieldsValue({ businessYear: currentYear, seasonCode: availableSeasons[0]?.seasonCode, scheduleStatus: 'UNCONFIRMED' });
+      if (forCreation) {
+        const firstSeason = data.seasons.find((item) => item.businessYear === currentYear);
+        form.setFieldsValue({ businessYear: currentYear, seasonCode: firstSeason?.seasonCode, scheduleStatus: 'UNCONFIRMED' });
+      }
     } catch (cause) {
-      setOpen(false);
-      setError(cause instanceof ApiClientError ? cause.message : '교육 등록 정보를 불러오지 못했습니다.');
+      setOptionsError(cause instanceof ApiClientError ? cause.message : forCreation
+        ? '교육 등록 정보를 불러오지 못했습니다.' : '교육 수정에 필요한 선택 정보를 불러오지 못했습니다.');
     } finally { setOptionsLoading(false); }
   }
 
@@ -174,10 +190,11 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       dates: row.startDate && row.endDate ? [dayjs(row.startDate), dayjs(row.endDate)] : undefined,
       timeSlot: row.timeSlot ?? '', lectureHours: row.lectureHours ?? undefined, headcount: row.headcount ?? undefined,
       scheduleStatus: row.scheduleStatus });
+    void loadEditorOptions(false);
   }
 
   async function create(values: Values) {
-    if (saving) return;
+    if (saving || optionsLoading || optionsError) return;
     setSaving(true); setSaveError('');
     const key = createKey || crypto.randomUUID();
     setCreateKey(key);
@@ -191,7 +208,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   }
 
   async function updateDetails(values: Values) {
-    if (!editing || saving) return;
+    if (!editing || saving || optionsLoading || optionsError) return;
     setSaving(true); setSaveError('');
     try {
       const body = { version: editing.version, organizationId: values.organizationId, businessYear: values.businessYear,
@@ -413,6 +430,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     {error && <Alert type="error" showIcon message={error} />}
     {listError && <Alert type="error" showIcon message={listError}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
+    {!options && filterOptionsError && <Alert type="warning" showIcon message={filterOptionsError}
+      action={<Button size="small" onClick={() => setFilterOptionsRefresh((value) => value + 1)}>연도·분기 다시 시도</Button>} />}
     <CommonDataGrid menuKey="course-runs" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       totals={result?.totals} missingCounts={result?.missingCounts}
@@ -430,11 +449,14 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
           setPage(1);
         }}>정산 지연만</Checkbox>}
       </>}
-      actions={canCreate && <Button type="primary" onClick={() => void openCreate()}>교육 개설 등록</Button>} />
+      actions={canCreate && <Button type="primary" onClick={openCreate}>교육 개설 등록</Button>} />
     <Modal title={editing ? '교육 개설 수정' : '교육 개설 등록'} open={open} forceRender okText={editing ? '저장' : '등록'} cancelText="취소" confirmLoading={saving || optionsLoading}
-      onOk={() => form.submit()} onCancel={() => { if (!saving) setOpen(false); }}>
+      okButtonProps={{ disabled: optionsLoading || Boolean(optionsError) }}
+      onOk={() => form.submit()} onCancel={() => { if (!saving && !optionsLoading) setOpen(false); }}>
+      {optionsError && <Alert type="error" showIcon message={optionsError}
+        action={<Button size="small" onClick={() => void loadEditorOptions(!editing)}>다시 시도</Button>} />}
       {saveError && <Alert type="error" showIcon message={saveError} />}
-      <Form form={form} layout="vertical" disabled={saving || optionsLoading} onFinish={(values) => editing ? updateDetails(values) : create(values)}
+      <Form form={form} layout="vertical" disabled={saving || optionsLoading || Boolean(optionsError)} onFinish={(values) => editing ? updateDetails(values) : create(values)}
         onValuesChange={() => { if (createKey) setCreateKey(''); }}>
         <Form.Item label="기관" name="organizationId" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={(options?.organizations ?? []).map((o) => ({ value: o.id, label: o.name }))} /></Form.Item>
         {!editing && <Form.Item label="표준 과정" name="courseId" rules={[{ required: true }]}>

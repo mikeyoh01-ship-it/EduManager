@@ -34,12 +34,14 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const endpoint = `/api/instructors/${id}/payees`;
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setLoadError('');
     apiRequest<PayeeLinks>(`${endpoint}?${new URLSearchParams({ keyword: query })}`, {
       signal: controller.signal, cache: 'no-store',
     }).then((response) => {
@@ -47,7 +49,7 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
     }).catch((cause: unknown) => {
       if (controller.signal.aborted) return;
       setData(undefined);
-      setError(cause instanceof ApiClientError ? cause.message : '지급대상을 불러오지 못했습니다.');
+      setLoadError(cause instanceof ApiClientError ? cause.message : '지급대상을 불러오지 못했습니다.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [endpoint, query, revision]);
@@ -55,7 +57,7 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
   async function changeLink(payee: Payee, linked: boolean) {
     if (!canUpdate || !data || loading || saving) return;
     setSaving(true);
-    setError('');
+    setSaveError('');
     try {
       await apiRequest<void>(`${endpoint}/${payee.id}`, {
         method: 'PATCH', body: JSON.stringify({ version: data.version, linked }),
@@ -64,7 +66,7 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
       setLoading(true);
       setRevision((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof ApiClientError ? cause.message : '지급대상 연결을 저장하지 못했습니다.');
+      setSaveError(cause instanceof ApiClientError ? cause.message : '지급대상 연결을 저장하지 못했습니다.');
       if (cause instanceof ApiClientError && cause.status === 409) {
         onChanged();
         setLoading(true);
@@ -99,24 +101,26 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
   return (
     <Modal open title={`${name} · 지급대상`} width={900} footer={null} closable={!saving}
       onCancel={() => { if (!saving) onClose(); }}>
-      {error && <Alert type="error" showIcon message={error} />}
+      {saveError && <Alert type="error" showIcon message={saveError} />}
+      {loadError && <Alert type="error" showIcon message={loadError}
+        action={<Button size="small" onClick={() => setRevision((value) => value + 1)}>다시 시도</Button>} />}
       <Typography.Title level={5}>연결된 지급대상</Typography.Title>
       <Table rowKey="id" size="small" loading={loading} dataSource={data?.linked ?? []}
         columns={columns(true)} scroll={{ x: 700 }} pagination={false}
-        locale={{ emptyText: '연결된 지급대상이 없습니다.' }} />
+        locale={{ emptyText: loadError ? '연결된 지급대상을 확인할 수 없습니다.' : '연결된 지급대상이 없습니다.' }} />
       {canUpdate && <>
         <Typography.Title level={5}>연결할 지급대상 검색</Typography.Title>
         <Input.Search aria-label="지급대상 검색" placeholder="이름 2자 이상 또는 지급대상 ID"
           maxLength={200} enterButton="검색" disabled={saving}
           onSearch={(value) => {
-            setError('');
+            setSaveError('');
             setQuery(value.trim());
             setLoading(true);
             setRevision((current) => current + 1);
           }} />
         {query.length >= 2 && <Table rowKey="id" size="small" loading={loading}
           dataSource={data?.candidates ?? []} columns={columns(false)} scroll={{ x: 700 }}
-          pagination={false} locale={{ emptyText: '연결 가능한 지급대상이 없습니다.' }} />}
+          pagination={false} locale={{ emptyText: loadError ? '검색 결과를 확인할 수 없습니다.' : '연결 가능한 지급대상이 없습니다.' }} />}
         {(data?.candidates.length ?? 0) === 25 && <Typography.Text type="secondary">
           검색 결과를 최대 25개 표시합니다. 이름을 더 입력하거나 지급대상 ID로 검색하세요.
         </Typography.Text>}

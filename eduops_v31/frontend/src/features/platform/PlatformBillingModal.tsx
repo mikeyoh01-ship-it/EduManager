@@ -149,6 +149,7 @@ export function PlatformBillingModal({ contractId, canRegister, canAdjust = fals
     <Modal open title="플랫폼 청구·입금" width={920} footer={null}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
       {error && <Alert type="error" showIcon message={error}
+        description={ledger ? '아래 원장은 마지막으로 조회한 내용입니다. 최신 잔액을 확인하려면 다시 시도해 주세요.' : undefined}
         action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {ledger && <Descriptions size="small" title={[ledger.organizationName, ledger.serviceName].filter(Boolean).join(' · ')}
         column={{ xs: 1, sm: 2, lg: 4 }}>
@@ -210,7 +211,7 @@ export function PlatformBillingModal({ contractId, canRegister, canAdjust = fals
         </>}
       </Form>
       <Table<Invoice> rowKey="id" size="small" dataSource={ledger?.invoices ?? []} loading={loading}
-        pagination={{ pageSize: 10 }} locale={{ emptyText: '등록된 청구가 없습니다.' }} columns={[
+        pagination={{ pageSize: 10 }} locale={{ emptyText: error && !ledger ? '청구 내역을 확인할 수 없습니다.' : '등록된 청구가 없습니다.' }} columns={[
           { title: '청구 번호', render: (_, row) => invoiceName(row) },
           { title: '청구일', dataIndex: 'issuedOn' },
           { title: '납부기한', dataIndex: 'dueDate' },
@@ -235,7 +236,8 @@ export function PlatformBillingModal({ contractId, canRegister, canAdjust = fals
           ) }] : []),
         ]} />
       <Table<Receipt> rowKey={(row) => `${row.id}:${row.invoiceId}`} size="small" dataSource={ledger?.receipts ?? []}
-        loading={loading} pagination={{ pageSize: 10 }} locale={{ emptyText: '등록된 입금이 없습니다.' }} columns={[
+        loading={loading} pagination={{ pageSize: 10 }}
+        locale={{ emptyText: error && !ledger ? '입금 내역을 확인할 수 없습니다.' : '등록된 입금이 없습니다.' }} columns={[
           { title: '입금 일시 (한국시간)', dataIndex: 'receivedAt', render: (value: string) => seoulTime.format(new Date(value)) },
           { title: '청구 번호', render: (_, row) => {
             const invoice = ledger?.invoices.find(({ id }) => id === row.invoiceId);

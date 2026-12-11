@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
@@ -11,11 +12,13 @@ vi.mock('../../api/client', async (importOriginal) => ({
 }));
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
-  CommonDataGrid: ({ keyword, onKeywordChange, totalCount, loadFailed }: {
+  CommonDataGrid: ({ keyword, onKeywordChange, totalCount, loadFailed, actions }: {
     keyword: string; onKeywordChange: (value: string) => void; totalCount: number; loadFailed: boolean;
+    actions?: ReactNode;
   }) => <>
     <input aria-label="검색어" value={keyword} onChange={(event) => onKeywordChange(event.target.value)} />
     <output data-load-failed={loadFailed}>{totalCount}</output>
+    {actions}
   </>,
 }));
 
@@ -49,4 +52,37 @@ it.each([
   expect(request).toHaveBeenCalledTimes(3);
   expect(request.mock.calls[2][0]).toBe(request.mock.calls[1][0]);
   expect(request.mock.calls[2][0]).toContain('keyword=fixture');
+});
+
+it('retries role options inside the staff registration dialog without clearing the draft', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => (resource === 'ADMIN_ROLE' && action === 'READ') ||
+      (resource === 'ADMIN_USER' && action === 'CREATE'),
+  });
+  let roleRequests = 0;
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url === '/api/admin/roles') {
+      roleRequests += 1;
+      if (roleRequests === 1) throw new Error('Roles unavailable');
+      return { roles: [{ code: 'STAFF', name: '직원' }] };
+    }
+    if (url.startsWith('/api/admin/users?')) return { rows: [], totalCount: 0, totals: {} };
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<AdminUsersPage />);
+  fireEvent.click(screen.getByRole('button', { name: '신규 직원 등록' }));
+  const dialog = within(await screen.findByRole('dialog', { name: '신규 직원 등록' }));
+  const loginId = dialog.getByRole('textbox', { name: '아이디' });
+  fireEvent.change(loginId, { target: { value: 'fixture' } });
+  const retry = await dialog.findByRole('button', { name: '역할 목록 다시 시도' });
+  const submit = dialog.getByRole('button', { name: /^등\s*록$/ });
+  expect(submit).toBeDisabled();
+
+  fireEvent.click(retry);
+
+  await waitFor(() => expect(submit).toBeEnabled());
+  expect(loginId).toHaveValue('fixture');
+  expect(dialog.queryByText('역할 목록 조회에 실패했습니다.')).not.toBeInTheDocument();
+  expect(roleRequests).toBe(2);
 });

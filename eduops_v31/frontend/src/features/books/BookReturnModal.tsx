@@ -40,6 +40,8 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
   const inFlight = useRef(false);
   const key = useRef<string | undefined>(undefined);
   const endpoint = `/api/book-orders/${orderId}/returns`;
+  const remainingQuantity = item ? Math.max(0, item.quantity - rows.reduce((returned, row) =>
+    row.itemId === item.id && row.status !== 'CANCELLED' ? returned + row.quantity : returned, 0)) : 0;
 
   useEffect(() => {
     const request = new AbortController();
@@ -58,7 +60,7 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
   }, [endpoint, refresh]);
 
   async function save(values: ReturnFields) {
-    if (!item || inFlight.current) return;
+    if (!item || !canRegister || inFlight.current || loading || loadError || values.quantity > remainingQuantity) return;
     inFlight.current = true;
     setSaving(true);
     setSaveError('');
@@ -75,6 +77,10 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
       onSaved();
     } catch (cause) {
       setSaveError(cause instanceof ApiClientError ? cause.message : '반품을 등록하지 못했습니다.');
+      if (cause instanceof ApiClientError && cause.code === 'BOOK_RETURN_QUANTITY_EXCEEDED') {
+        setLoading(true);
+        setRefresh((value) => value + 1);
+      }
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -87,7 +93,7 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
       {loadError && <Alert type="error" showIcon message={loadError}
         action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <Table<BookReturn> rowKey="id" size="small" dataSource={rows} loading={loading}
-        pagination={{ pageSize: 10 }} locale={{ emptyText: '등록된 반품 기록이 없습니다.' }}
+        pagination={{ pageSize: 10 }} locale={{ emptyText: loadError ? '반품 이력을 확인할 수 없습니다.' : '등록된 반품 기록이 없습니다.' }}
         columns={[
           { title: '도서', dataIndex: 'title' },
           { title: '반품 부수', dataIndex: 'quantity', align: 'right' },
@@ -104,9 +110,11 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
         <Form form={form} layout="vertical" onFinish={save} disabled={loading || saving || Boolean(loadError)}
           initialValues={{ returnFee: '0' }} onValuesChange={() => { key.current = undefined; }}>
           <p>반품 도서 {item.title} · 주문 {item.quantity}부</p>
+          {!loading && !loadError && <p>반품 가능 {remainingQuantity}부</p>}
           <Form.Item name="quantity" label="반품 부수"
-            rules={[{ required: true, type: 'integer', min: 1, max: item.quantity }]}>
-            <InputNumber min={1} max={item.quantity} precision={0} />
+            rules={[{ required: true, type: 'integer', min: 1, max: remainingQuantity,
+              message: `반품 부수를 1부부터 ${remainingQuantity}부까지 입력해 주세요.` }]}>
+            <InputNumber min={1} precision={0} />
           </Form.Item>
           <Form.Item name="refundAmount" label="환불액 (원)" rules={[{ required: true }]}>
             <InputNumber stringMode min="0" max="999999999999999999" precision={0} />
@@ -114,7 +122,8 @@ export function BookReturnModal({ orderId, item, canRegister, canReadFinance, on
           <Form.Item name="returnFee" label="반품비 (원)" rules={[{ required: true }]}>
             <InputNumber stringMode min="0" max="999999999999999999" precision={0} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" loading={saving}>반품 등록</Button>
+          <Button type="primary" htmlType="submit" loading={saving}
+            disabled={loading || saving || Boolean(loadError) || remainingQuantity === 0}>반품 등록</Button>
         </Form>
       </>}
     </Modal>

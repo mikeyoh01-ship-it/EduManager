@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { apiRequest } from '../../api/client';
+import { ApiClientError, apiRequest } from '../../api/client';
 import { BookReturnModal } from './BookReturnModal';
 
 vi.mock('../../api/client', async (importOriginal) => ({
@@ -52,6 +52,33 @@ it('reuses the request key after an interrupted save and preserves won precision
   expect(JSON.parse(String(posts[0]?.[1]?.body))).toEqual({
     itemId: 'item-1', quantity: 1, refundAmount: entry.refundAmount, returnFee: '0',
   });
+});
+
+it('updates the remaining quantity after a concurrent return and keeps the draft', async () => {
+  mockTableLayout();
+  vi.spyOn(crypto, 'randomUUID').mockReturnValue('70fca435-b7d1-40d7-99e5-c4f978e21e3e');
+  const cancelled = { ...entry, id: 'cancelled', quantity: 3, status: 'CANCELLED' };
+  const request = vi.mocked(apiRequest);
+  request.mockResolvedValueOnce([cancelled])
+    .mockRejectedValueOnce(new ApiClientError(409, {
+      code: 'BOOK_RETURN_QUANTITY_EXCEEDED', message: '누적 반품 수량이 주문 수량을 초과합니다.', fieldErrors: {}, requestId: '',
+    }))
+    .mockResolvedValueOnce([cancelled, { ...entry, quantity: 2 }]);
+  render(<BookReturnModal orderId="order-1" item={{ id: 'item-1', title: '교재 A', quantity: 3 }}
+    canRegister canReadFinance onClose={vi.fn()} onSaved={vi.fn()} />);
+
+  expect(await screen.findByText('반품 가능 3부')).toBeInTheDocument();
+  const quantity = screen.getByLabelText('반품 부수');
+  fireEvent.change(quantity, { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('환불액 (원)'), { target: { value: '1000' } });
+  const submit = screen.getByRole('button', { name: '반품 등록' });
+  fireEvent.click(submit);
+
+  expect(await screen.findByText('반품 가능 1부')).toBeInTheDocument();
+  expect(quantity).toHaveDisplayValue('2');
+  fireEvent.click(submit);
+  expect(await screen.findByText('반품 부수를 1부부터 1부까지 입력해 주세요.')).toBeInTheDocument();
+  expect(request.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
 });
 
 it('shows return history without finance columns or registration actions', async () => {

@@ -23,6 +23,8 @@ it('retries shipment history and restores registration inside the open dialog', 
 
   const error = await screen.findByText('출고 이력을 불러오지 못했습니다.');
   const submit = screen.getByRole('button', { name: '출고 등록' });
+  expect(screen.getByText('출고 이력을 확인할 수 없습니다.')).toBeInTheDocument();
+  expect(screen.queryByText('등록된 출고 기록이 없습니다.')).not.toBeInTheDocument();
   expect(submit).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
 

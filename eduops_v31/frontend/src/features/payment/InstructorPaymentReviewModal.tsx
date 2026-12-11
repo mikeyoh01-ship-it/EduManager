@@ -45,7 +45,7 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
   const [loadError, setLoadError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState<'changed' | 'missing'>();
   const inFlight = useRef(false);
   const endpoint = `/api/instructor-payments/${paymentId}`;
   const tax = editor && 'approvedRuleVersions' in editor ? editor : undefined;
@@ -60,9 +60,11 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
       { signal: request.signal })
       .then((data) => {
         if (request.signal.aborted) return;
+        form.resetFields();
         if ('versions' in data) form.setFieldsValue({ accountVersionId: data.selectedId });
         else if (data.result) form.setFieldsValue(data.result);
         setEditor(data);
+        setStale(undefined);
       })
       .catch((cause: unknown) => {
         if (!request.signal.aborted) setLoadError(cause instanceof ApiClientError ? cause.message : '지급 검토 정보를 불러오지 못했습니다.');
@@ -85,7 +87,7 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : '지급 검토 정보를 저장하지 못했습니다.');
       if (cause instanceof ApiClientError && (cause.code === 'INSTRUCTOR_PAYMENT_STALE' || cause.status === 404)) {
-        setStale(true);
+        setStale(cause.status === 404 ? 'missing' : 'changed');
         onStale();
       }
     } finally {
@@ -97,14 +99,19 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
   return (
     <Modal open title={mode === 'tax' ? '세무 검토 결과 등록' : '지급계좌 버전 연결'}
       width={mode === 'tax' ? 710 : 470} okText="저장" cancelText="닫기" confirmLoading={saving}
-      okButtonProps={{ disabled: !canSave || stale }} onOk={form.submit} onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {error && <Alert type="error" showIcon message={error} />}
+      okButtonProps={{ disabled: !canSave || Boolean(stale) }} onOk={form.submit} onCancel={() => { if (!inFlight.current) onClose(); }}>
+      {error && <Alert type="error" showIcon message={error}
+        description={stale === 'changed' ? '최신 정보를 불러오면 저장하지 않은 입력이 최신 저장 내용으로 바뀝니다.' : undefined}
+        action={stale === 'changed' && <Button size="small" onClick={() => {
+          setError('');
+          setRefresh((value) => value + 1);
+        }}>최신 정보 불러오기</Button>} />}
       {loadError && <Alert type="error" showIcon message={loadError}
         action={<Button size="small" onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       {!editor && !loadError && <div role="status">지급 검토 정보를 불러오는 중입니다...</div>}
       {tax && !tax.approvedRuleVersions.length && <Alert type="info" showIcon message="설정된 승인 세무 규칙이 없습니다." />}
       {account && !account.versions.length && <Alert type="info" showIcon message="연결 가능한 계좌 버전이 없습니다." />}
-      <Form form={form} layout="vertical" onFinish={save} disabled={!canSave || saving || stale}>
+      <Form form={form} layout="vertical" onFinish={save} disabled={!canSave || saving || Boolean(stale)}>
         {mode === 'tax' ? <>
           <Space wrap align="start">
             <Form.Item name="taxMode" label="세무구분" rules={[{ required: true }]}>

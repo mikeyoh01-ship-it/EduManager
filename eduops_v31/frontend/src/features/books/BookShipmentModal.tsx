@@ -52,7 +52,7 @@ export function BookShipmentModal({ orderId, canRegister, onClose, onSaved }: {
   }, [endpoint, refresh]);
 
   async function save(values: ShipmentFields) {
-    if (inFlight.current) return;
+    if (!canRegister || inFlight.current || loading || loadError) return;
     inFlight.current = true;
     setSaving(true);
     setSaveError('');
@@ -82,7 +82,7 @@ export function BookShipmentModal({ orderId, canRegister, onClose, onSaved }: {
       {loadError && <Alert type="error" showIcon message={loadError}
         action={<Button size="small" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <Table rowKey="id" size="small" dataSource={rows} loading={loading} pagination={{ pageSize: 10 }}
-        locale={{ emptyText: '등록된 출고 기록이 없습니다.' }} columns={[
+        locale={{ emptyText: loadError ? '출고 이력을 확인할 수 없습니다.' : '등록된 출고 기록이 없습니다.' }} columns={[
           { title: '출고 일시 (한국시간)', dataIndex: 'shippedAt',
             render: (value: string | null) => value ? value.replace('T', ' ').slice(0, 16) : '미확인' },
           { title: '배송 방법', dataIndex: 'method' },
