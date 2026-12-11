@@ -6,7 +6,10 @@ import { apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CourseRunPage } from './CourseRunPage';
 
-vi.mock('../../api/client', () => ({ apiRequest: vi.fn() }));
+vi.mock('../../api/client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/client')>(),
+  apiRequest: vi.fn(),
+}));
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('antd', async (importOriginal) => {
   const antd = await importOriginal<typeof import('antd')>();
@@ -163,4 +166,35 @@ it('keeps assignments visible and restores editing after retrying unavailable op
   expect(dialog.getByRole('button', { name: '강사 배정' })).toBeEnabled();
   expect(dialog.queryByText('강사와 회차 선택지를 불러오지 못했습니다.')).toBeNull();
   expect(optionRequests).toBe(2);
+});
+
+it('reloads the session list after a failed request without closing the dialog', async () => {
+  let sessionRequests = 0;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && action === 'READ',
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url) => {
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url === '/api/course-runs/run-1/sessions') {
+      sessionRequests += 1;
+      if (sessionRequests === 1) throw new Error('Sessions unavailable');
+      return [{ id: 'session-1', title: '오전 회차', startAt: '2026-12-09T23:00:00Z', endAt: '2026-12-10T01:00:00Z' }];
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const course = await screen.findByText('교육 A');
+  fireEvent.click(within(course.closest('tr')!).getByRole('button', { name: /^회\s*차$/ }));
+
+  const error = await screen.findByText('회차 목록을 불러오지 못했습니다.');
+  const dialog = within(error.closest<HTMLElement>('[role="dialog"]')!);
+  fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
+
+  expect(await dialog.findByText('오전 회차')).toBeVisible();
+  expect(error).not.toBeInTheDocument();
+  expect(sessionRequests).toBe(2);
 });

@@ -102,6 +102,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [sessionLoading, setSessionLoading] = useState(false);
   const [sessionSaving, setSessionSaving] = useState(false);
   const [sessionError, setSessionError] = useState('');
+  const [sessionLoadError, setSessionLoadError] = useState('');
   const [editingSession, setEditingSession] = useState<SessionRow>();
   const [assignmentRun, setAssignmentRun] = useState<CourseRun>();
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
@@ -208,14 +209,20 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
 
   async function openSessions(row: CourseRun) {
     setSessions([]);
+    setSessionLoadError('');
     setSessionRun(row); setSessionError(''); setEditingSession(undefined);
     if (canUpdateRun) sessionForm.resetFields();
     await loadSessions(row.id);
   }
   async function loadSessions(runId: string) {
     setSessionLoading(true);
-    try { setSessions(await apiRequest<SessionRow[]>(`${endpoint}/${runId}/sessions`)); }
-    catch (cause) { setSessionError(cause instanceof ApiClientError ? cause.message : '회차 목록을 불러오지 못했습니다.'); }
+    try {
+      setSessions(await apiRequest<SessionRow[]>(`${endpoint}/${runId}/sessions`));
+      setSessionLoadError('');
+    } catch (cause) {
+      setSessions([]);
+      setSessionLoadError(cause instanceof ApiClientError ? cause.message : '회차 목록을 불러오지 못했습니다.');
+    }
     finally { setSessionLoading(false); }
   }
   function editSession(row: SessionRow) {
@@ -418,6 +425,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     <Modal title={`회차 관리 · ${sessionRun?.courseName ?? ''}`} open={sessionRun !== undefined} width={760} forceRender
       footer={null} onCancel={() => { if (!sessionSaving && !sessionLoading) setSessionRun(undefined); }}>
       {sessionError && <Alert type="error" showIcon message={sessionError} />}
+      {sessionRun && sessionLoadError && <Alert type="error" showIcon message={sessionLoadError}
+        action={<Button size="small" loading={sessionLoading} disabled={sessionSaving}
+          onClick={() => void loadSessions(sessionRun.id)}>다시 시도</Button>} />}
       {sessionLoading ? <Tag>불러오는 중</Tag> : sessions.map((row) => <div key={row.id} className="edu-panel" style={{ marginBottom: 8 }}>
         <Space wrap>
           <span>{seoulTime(row.startAt).format('YYYY.MM.DD HH:mm')} ~ {seoulTime(row.endAt).format('YYYY.MM.DD HH:mm')}</span>
