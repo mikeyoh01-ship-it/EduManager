@@ -109,6 +109,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [assignmentSaving, setAssignmentSaving] = useState(false);
   const [assignmentError, setAssignmentError] = useState('');
+  const [assignmentLoadError, setAssignmentLoadError] = useState('');
   const [editingAssignment, setEditingAssignment] = useState<AssignmentRow>();
   const [assignmentKey, setAssignmentKey] = useState('');
   const [assignmentForm] = Form.useForm<AssignmentValues>();
@@ -252,6 +253,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
 
   async function openAssignments(row: CourseRun) {
     setAssignments([]); setAssignmentOptions(undefined);
+    setAssignmentLoadError('');
     setAssignmentRun(row); setAssignmentError(''); setEditingAssignment(undefined); setAssignmentKey('');
     if (canUpdateRun) assignmentForm.resetFields();
     await loadAssignments(row.id);
@@ -270,7 +272,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       setAssignmentOptions(undefined);
       errors.push('강사와 회차 선택지를 불러오지 못했습니다.');
     }
-    setAssignmentError(errors.join(' '));
+    setAssignmentLoadError(errors.join(' '));
     setAssignmentLoading(false);
   }
   function editAssignment(row: AssignmentRow) {
@@ -441,6 +443,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     <Modal title={`강사 배정 · ${assignmentRun?.courseName ?? ''}`} open={assignmentRun !== undefined} width={760} forceRender
       footer={null} onCancel={() => { if (!assignmentSaving && !assignmentLoading) setAssignmentRun(undefined); }}>
       {assignmentError && <Alert type="error" showIcon message={assignmentError} />}
+      {assignmentRun && assignmentLoadError && <Alert type="error" showIcon message={assignmentLoadError}
+        action={<Button size="small" loading={assignmentLoading} disabled={assignmentSaving}
+          onClick={() => void loadAssignments(assignmentRun.id)}>다시 시도</Button>} />}
       {assignmentLoading ? <Tag>불러오는 중</Tag> : assignments.map((row) => <div key={row.id} className="edu-panel" style={{ marginBottom: 8 }}>
         <Space wrap>
           <strong>{row.instructorName}</strong><span>{row.primarySkill ?? ''}</span>

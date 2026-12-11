@@ -126,7 +126,8 @@ it('shows Seoul session times and assignments to a user with read access', async
   expect(apiRequest).not.toHaveBeenCalledWith('/api/course-runs/run-1/assignments/options');
 });
 
-it('keeps existing assignments visible when assignment options fail to load', async () => {
+it('keeps assignments visible and restores editing after retrying unavailable options', async () => {
+  let optionRequests = 0;
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
     hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
   });
@@ -138,7 +139,11 @@ it('keeps existing assignments visible when assignment options fail to load', as
     if (url === '/api/course-runs/run-1/assignments') {
       return [{ id: 'assignment-1', instructorName: '테스트 강사', sessionIds: [] }];
     }
-    if (url === '/api/course-runs/run-1/assignments/options') throw new Error('Options unavailable');
+    if (url === '/api/course-runs/run-1/assignments/options') {
+      optionRequests += 1;
+      if (optionRequests === 1) throw new Error('Options unavailable');
+      return { instructors: [], sessions: [] };
+    }
     throw new Error(`Unexpected request: ${url}`);
   });
 
@@ -152,4 +157,10 @@ it('keeps existing assignments visible when assignment options fail to load', as
   expect(dialog.getByText('강사와 회차 선택지를 불러오지 못했습니다.')).toBeVisible();
   expect(dialog.getByRole('button', { name: '회차 수정' })).toBeDisabled();
   expect(dialog.getByRole('button', { name: '강사 배정' })).toBeDisabled();
+
+  fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
+  await waitFor(() => expect(dialog.getByRole('button', { name: '회차 수정' })).toBeEnabled());
+  expect(dialog.getByRole('button', { name: '강사 배정' })).toBeEnabled();
+  expect(dialog.queryByText('강사와 회차 선택지를 불러오지 못했습니다.')).toBeNull();
+  expect(optionRequests).toBe(2);
 });
