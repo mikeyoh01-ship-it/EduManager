@@ -16,7 +16,63 @@ vi.mock('antd', async (importOriginal) => {
   };
 });
 
+it.each([
+  {
+    collection: 'sessions', openButton: /^회\s*차$/, editButton: '수정', addButton: '회차 추가',
+    confirmation: '이 회차를 삭제할까요?',
+    record: { id: 'record-1', version: 3, title: '오전 회차', startAt: '2026-12-09T23:00:00Z', endAt: '2026-12-10T01:00:00Z' },
+    recordLabel: '오전 회차', fieldLabel: '회차명',
+  },
+  {
+    collection: 'assignments', openButton: /^강\s*사$/, editButton: '회차 수정', addButton: '강사 배정',
+    confirmation: '이 강사 배정을 삭제할까요?',
+    record: { id: 'record-1', version: 3, instructorId: 'instructor-1', instructorName: '테스트 강사', sessionIds: [] },
+    recordLabel: '테스트 강사', fieldLabel: '강사',
+  },
+])('returns to the creation form when the edited record is deleted from $collection', async ({
+  collection, openButton, editButton, addButton, confirmation, record, recordLabel, fieldLabel,
+}) => {
+  const listUrl = `/api/course-runs/run-1/${collection}`;
+  const deleteUrl = `${listUrl}/${record.id}?version=${record.version}`;
+  let deleted = false;
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && (action === 'READ' || action === 'UPDATE'),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url, options) => {
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url === `${listUrl}/options`) return { instructors: [], sessions: [] };
+    if (url === listUrl) return deleted ? [] : [record];
+    if (url === deleteUrl && options?.method === 'DELETE') {
+      deleted = true;
+      return undefined;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const course = await screen.findByText('교육 A');
+  fireEvent.click(within(course.closest('tr')!).getByRole('button', { name: openButton }));
+
+  const row = await screen.findByText(recordLabel);
+  const dialog = within(row.closest<HTMLElement>('[role="dialog"]')!);
+  fireEvent.click(dialog.getByRole('button', { name: editButton }));
+  expect(dialog.queryByRole('button', { name: addButton })).toBeNull();
+  fireEvent.click(dialog.getByRole('button', { name: /^삭\s*제$/ }));
+  const prompt = await screen.findByText(confirmation);
+  const popup = within(prompt.closest<HTMLElement>('.ant-popconfirm-inner-content')!);
+  fireEvent.click(popup.getByText('OK'));
+
+  expect(await dialog.findByRole('button', { name: addButton })).toBeVisible();
+  await waitFor(() => expect(dialog.queryByText(recordLabel)).toBeNull());
+  expect(dialog.getByLabelText(fieldLabel)).toHaveValue('');
+  expect(apiRequest).toHaveBeenCalledWith(deleteUrl, { method: 'DELETE' });
+});
+
 it('shows Seoul session times and assignments to a user with read access', async () => {
+  vi.mocked(apiRequest).mockClear();
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
     hasPermission: (resource, action) => resource === 'COURSE_RUN' && action === 'READ',
   });
