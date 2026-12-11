@@ -218,6 +218,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     finally { setSessionLoading(false); }
   }
   function editSession(row: SessionRow) {
+    if (sessionSaving) return;
     setEditingSession(row);
     sessionForm.setFieldsValue({ startAt: seoulTime(row.startAt), endAt: seoulTime(row.endAt), title: row.title ?? '' });
   }
@@ -240,6 +241,10 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     setSessionError('');
     try {
       await apiRequest<void>(`${endpoint}/${sessionRun.id}/sessions/${row.id}?version=${row.version}`, { method: 'DELETE' });
+      if (editingSession?.id === row.id) {
+        setEditingSession(undefined);
+        sessionForm.resetFields();
+      }
       await loadSessions(sessionRun.id);
     } catch (cause) { setSessionError(cause instanceof ApiClientError ? cause.message : '회차를 삭제하지 못했습니다.'); }
     finally { setSessionSaving(false); }
@@ -263,6 +268,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     finally { setAssignmentLoading(false); }
   }
   function editAssignment(row: AssignmentRow) {
+    if (assignmentSaving) return;
     setEditingAssignment(row); setAssignmentKey('');
     assignmentForm.setFieldsValue({ instructorId: row.instructorId, sessionIds: row.sessionIds });
   }
@@ -291,6 +297,11 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     setAssignmentError('');
     try {
       await apiRequest<void>(`${endpoint}/${assignmentRun.id}/assignments/${row.id}?version=${row.version}`, { method: 'DELETE' });
+      if (editingAssignment?.id === row.id) {
+        setEditingAssignment(undefined);
+        setAssignmentKey('');
+        assignmentForm.resetFields();
+      }
       await loadAssignments(assignmentRun.id);
     } catch (cause) { setAssignmentError(cause instanceof ApiClientError ? cause.message : '강사 배정을 삭제하지 못했습니다.'); }
     finally { setAssignmentSaving(false); }
