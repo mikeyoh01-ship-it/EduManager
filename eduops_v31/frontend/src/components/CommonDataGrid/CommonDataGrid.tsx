@@ -61,6 +61,11 @@ export interface CommonDataGridProps<T extends { id?: string | number }> {
   onSearchSubmit?: () => void;
 }
 
+// Common grid menus use the actions key for screen-only management controls.
+const isPrintable = (key: string) => key !== 'actions';
+const cellClass = (key: string, align: GridAlign) =>
+  `edu-align-${align}${isPrintable(key) ? '' : ' edu-no-print'}`;
+
 const PAGE_SIZE_OPTIONS = [
   { value: 20, label: '20행' },
   { value: 30, label: '30행' },
@@ -185,6 +190,8 @@ export function CommonDataGrid<T extends { id?: string | number }>({
 
   const visibleColumns = table.getVisibleLeafColumns();
   const visibleKeys = visibleColumns.map((c) => c.id);
+  const printCount = visibleKeys.filter(isPrintable).length;
+  const printLayout = printCount >= 16 ? 'wide compact' : printCount >= 9 ? 'wide' : undefined;
 
   const handleToggleColumn = (key: string, checked: boolean) => {
     const next = { ...columnVisibility, [key]: checked };
@@ -213,6 +220,19 @@ export function CommonDataGrid<T extends { id?: string | number }>({
     onSortChange(`${col.key},${nextDir}`);
   };
 
+  const changePageSize = (size: number) => {
+    onPageSizeChange(size);
+    onPageChange(1);
+    persistPreferences(columnVisibility, size);
+  };
+  const partialResult = pageSize === 0 && !loading && !loadFailed && rows.length < totalCount;
+  const resultCount = `검색 결과 ${totalCount.toLocaleString('ko-KR')}건`;
+  const offset = (page - 1) * pageSize;
+  const end = offset + rows.length;
+  const showRange = pageSize > 0 && !loading && !loadFailed && rows.length > 0
+    && rows.length < totalCount && end <= totalCount;
+  const rangeStart = rows.length > 1 ? `${(offset + 1).toLocaleString('ko-KR')}~` : '';
+  const resultSummary = showRange ? `${resultCount} 중 ${rangeStart}${end.toLocaleString('ko-KR')}번째` : resultCount;
   const effectiveSize = pageSize === 0 ? Math.max(totalCount, 1) : pageSize;
   const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(totalCount / effectiveSize));
   const missingEntries = Object.entries(missingCounts).filter(([, cnt]) => cnt > 0);
@@ -246,7 +266,8 @@ export function CommonDataGrid<T extends { id?: string | number }>({
               CSV 다운로드
             </Button>
           )}
-          <Button icon={<PrinterOutlined />} disabled={loading || loadFailed} onClick={() => window.print()}>
+          <Button icon={<PrinterOutlined />} disabled={loading || loadFailed || printCount === 0}
+            title={printCount === 0 ? '인쇄할 데이터 열을 선택하세요.' : undefined} onClick={() => window.print()}>
             인쇄
           </Button>
         </div>
@@ -288,26 +309,39 @@ export function CommonDataGrid<T extends { id?: string | number }>({
         </div>
       </details>
 
-      {pageSize === 0 && totalCount > 1000 && (
-        <div className="edu-notice edu-no-print">
-          전체 조회 결과({totalCount.toLocaleString('ko-KR')}건)가 브라우저 표시 상한(1,000행)을 초과했습니다. 페이지 조회 또는 CSV 다운로드를 이용해 주세요.
+      {partialResult && (
+        <div className="edu-notice">
+          <span>검색 결과 {totalCount.toLocaleString('ko-KR')}건 중 {rows.length.toLocaleString('ko-KR')}건만 표시합니다.</span>{' '}
+          <span className="edu-no-print">
+            <Button size="small" onClick={() => changePageSize(100)}>100행씩 보기</Button>
+            {canDownload && onExportCsv && ' 전체 자료가 필요하면 CSV 다운로드를 이용하세요.'}
+          </span>
         </div>
       )}
 
       <div className="edu-table-wrap">
-        <table className="edu-table" aria-busy={loading}>
+        <table className="edu-table" data-print-layout={printLayout} aria-busy={loading}>
           <colgroup>
             {visibleColumns.map((col) => {
               const meta = col.columnDef.meta as GridColumnMeta<T>;
               return (
                 <col
                   key={col.id}
+                  className={isPrintable(col.id) ? undefined : 'edu-no-print'}
                   style={meta.width ? { width: `${meta.width}px`, minWidth: `${meta.width}px` } : undefined}
                 />
               );
             })}
           </colgroup>
           <thead>
+            {showRange && printCount > 0 && (
+              <tr className="edu-print-range">
+                <td colSpan={printCount}>
+                  {resultSummary} 행을 인쇄합니다.
+                  {Object.keys(totals).length > 0 && ' 합계는 검색 결과 전체 기준입니다.'}
+                </td>
+              </tr>
+            )}
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -316,18 +350,23 @@ export function CommonDataGrid<T extends { id?: string | number }>({
                   const isSorted = meta.sortable && sortField === meta.key;
                   const direction = sortDir === 'asc' ? 'ascending' : 'descending';
                   return (
-                    <th key={header.id} className={`edu-align-${meta.align}`} aria-sort={isSorted ? direction : undefined}>
+                    <th key={header.id} className={cellClass(header.column.id, meta.align)} aria-sort={isSorted ? direction : undefined}>
                       {meta.sortable ? (
-                        <button
-                          type="button"
-                          className="edu-th-sort-btn"
-                          onClick={() => handleSortClick(meta)}
-                        >
-                          <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-                          <span aria-hidden="true">
-                            {isSorted ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+                        <>
+                          <button
+                            type="button"
+                            className="edu-th-sort-btn edu-no-print"
+                            onClick={() => handleSortClick(meta)}
+                          >
+                            <span>{meta.title}</span>
+                            <span aria-hidden="true">
+                              {isSorted ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+                            </span>
+                          </button>
+                          <span className="edu-print-heading" aria-hidden="true">
+                            {meta.title}{isSorted && (sortDir === 'asc' ? ' ▲' : ' ▼')}
                           </span>
-                        </button>
+                        </>
                       ) : (
                         flexRender(header.column.columnDef.header, header.getContext())
                       )}
@@ -358,7 +397,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
                     {row.getVisibleCells().map((cell) => {
                       const meta = cell.column.columnDef.meta as GridColumnMeta<T>;
                       return (
-                        <td key={cell.id} className={`edu-align-${meta.align}`}>
+                        <td key={cell.id} className={cellClass(cell.column.id, meta.align)}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       );
@@ -379,7 +418,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
                   content = `합계 (${totalCount.toLocaleString('ko-KR')}건)`;
                 }
                 return (
-                  <td key={col.id} className={`edu-align-${meta.align}`}>
+                  <td key={col.id} className={cellClass(col.id, meta.align)}>
                     {content}
                   </td>
                 );
@@ -392,7 +431,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
       <div className="edu-grid-foot edu-no-print">
         <Space wrap size="small">
           <Typography.Text strong role="status">
-            {loading ? '조회 중입니다...' : loadFailed ? '검색 결과를 확인할 수 없습니다.' : `검색 결과 ${totalCount.toLocaleString('ko-KR')}건`}
+            {loading ? '조회 중입니다...' : loadFailed ? '검색 결과를 확인할 수 없습니다.' : resultSummary}
           </Typography.Text>
           {excludedCount > 0 && (
             <Tag color="orange">합계 제외 {excludedCount.toLocaleString('ko-KR')}건</Tag>
@@ -408,11 +447,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
             value={pageSize}
             options={PAGE_SIZE_OPTIONS}
             style={{ width: 155 }}
-            onChange={(val) => {
-              onPageSizeChange(val);
-              onPageChange(1);
-              persistPreferences(columnVisibility, val);
-            }}
+            onChange={changePageSize}
           />
           <Button
             disabled={page <= 1}

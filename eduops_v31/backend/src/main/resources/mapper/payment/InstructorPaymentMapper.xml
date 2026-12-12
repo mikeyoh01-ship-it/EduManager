@@ -75,6 +75,7 @@
     </sql>
     <sql id="paymentFilter">
         FROM edu.instructor_payment ip
+        LEFT JOIN edu.education_season season ON season.business_year = ip.business_year AND season.season_code = ip.season_code
         JOIN edu.organization org ON org.id = ip.organization_id
         JOIN edu.payee payee ON payee.id = ip.payee_id
         LEFT JOIN edu.course_run run ON run.id = ip.run_id AND run.organization_id = ip.organization_id
@@ -112,7 +113,9 @@
         <if test="filter.keyword != ''">
             AND (STRPOS(LOWER(org.name), LOWER(#{filter.keyword})) > 0
                 OR STRPOS(LOWER(payee.legal_name), LOWER(#{filter.keyword})) > 0
+                OR STRPOS(LOWER(ip.payment_kind), LOWER(#{filter.keyword})) > 0
                 OR STRPOS(LOWER(ip.purpose), LOWER(#{filter.keyword})) > 0
+                OR STRPOS(LOWER(ip.note), LOWER(#{filter.keyword})) > 0
                 OR STRPOS(LOWER(COALESCE(ip.course_name_snapshot, run.course_name)), LOWER(#{filter.keyword})) > 0)
         </if>
     </sql>
@@ -138,6 +141,13 @@
         <include refid="paymentFilter"/>
         ORDER BY
         <choose>
+            <when test="sortField == 'seasonCode'">season.sort_order</when>
+            <when test="sortField == 'status'">
+                array_position(ARRAY['DRAFT','SUBMITTED','REVIEWED','APPROVED','PARTIAL','PAID','REVERSED','REVIEW_REQUIRED'], ip.status)
+            </when>
+            <when test="sortField == 'taxMode'">
+                array_position(ARRAY['PERSON_33','PERSON_88','VAT_EXTRA','VAT_INCLUDED','EXEMPT','REVIEW'], ip.tax_mode)
+            </when>
             <when test="sortField == 'organizationName'">organization_name</when>
             <when test="sortField == 'paymentKind'">payment_kind</when>
             <when test="sortField == 'purpose'">purpose</when>

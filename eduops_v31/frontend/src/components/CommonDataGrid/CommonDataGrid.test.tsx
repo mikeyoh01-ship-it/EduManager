@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { apiRequest } from '../../api/client';
 import { CommonDataGrid, type GridColumnMeta } from './CommonDataGrid';
 
 interface SampleRow {
@@ -81,6 +82,10 @@ describe('CommonDataGrid', () => {
     expect(ths[0]).toHaveClass('edu-align-left');
     expect(ths[1]).toHaveClass('edu-align-center');
     expect(ths[2]).toHaveClass('edu-align-right');
+    expect(ths[0].querySelector('.edu-print-heading')).toHaveTextContent(/^과정명$/);
+    expect(ths[1].querySelector('.edu-print-heading')).toHaveTextContent('시작일 ▼');
+    expect(ths[1].querySelector('button')).toHaveClass('edu-no-print');
+    expect(ths[2].querySelector('.edu-print-heading')).toBeNull();
     expect(screen.getByRole('columnheader', { name: '시작일' })).toHaveAttribute('aria-sort', 'descending');
     expect(screen.getByRole('columnheader', { name: '과정명' })).not.toHaveAttribute('aria-sort');
     expect(screen.getByRole('columnheader', { name: '매출액' })).not.toHaveAttribute('aria-sort');
@@ -96,6 +101,105 @@ describe('CommonDataGrid', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /CSV 다운로드/ }));
     expect(onExportCsv).toHaveBeenCalledWith(['name', 'startDate', 'revenue']);
+  });
+
+  it('keeps management controls on screen but excludes the entire actions column from print', async () => {
+    vi.mocked(apiRequest).mockResolvedValueOnce({ visibleColumns: ['name', 'actions'], pageSize: 20 });
+    const actions: GridColumnMeta<SampleRow> = {
+      key: 'actions', title: '관리', align: 'center', renderCell: () => <button>수정</button>,
+    };
+    const { container } = render(<CommonDataGrid
+      menuKey="course-runs" columns={[...columns, actions]} rows={rows} totalCount={2}
+      page={1} pageSize={20} sort="name,asc" keyword="" onKeywordChange={vi.fn()}
+      onPageChange={vi.fn()} onPageSizeChange={vi.fn()} onSortChange={vi.fn()}
+    />);
+    await waitFor(() => expect(container.querySelectorAll('col')).toHaveLength(2));
+    expect(screen.getAllByRole('button', { name: '수정' })).toHaveLength(2);
+    for (const selector of ['colgroup col', 'thead th', 'tbody tr:first-child td', 'tfoot td']) {
+      const cells = container.querySelectorAll(selector);
+      expect(cells[0]).not.toHaveClass('edu-no-print');
+      expect(cells[1]).toHaveClass('edu-no-print');
+    }
+    const print = screen.getByRole('button', { name: /인쇄/ });
+    expect(print).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: '과정명' }));
+    expect(print).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: '과정명' }));
+    expect(print).toBeEnabled();
+  });
+
+  it.each([8, 9, 15, 16])('counts only the %i data columns when choosing the print layout', async (count) => {
+    const keys = [...Array.from({ length: count }, (_, i) => 'data' + i), 'actions'];
+    vi.mocked(apiRequest).mockResolvedValueOnce({ visibleColumns: keys, pageSize: 20 });
+    render(<CommonDataGrid<SampleRow>
+      menuKey="course-runs" columns={keys.map(key => ({ key, title: key, align: 'left' }))}
+      rows={[]} totalCount={0} page={1} pageSize={20} sort="data0,asc" keyword=""
+      onKeywordChange={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} onSortChange={vi.fn()}
+    />);
+    const table = await screen.findByRole('table');
+    const layout = table.getAttribute('data-print-layout') ?? '';
+    expect(layout.includes('wide')).toBe(count >= 9);
+    expect(layout.includes('compact')).toBe(count >= 16);
+  });
+
+  it('distinguishes the displayed range from full totals on paged printouts', async () => {
+    const props = {
+      menuKey: 'course-runs', columns, rows, totalCount: 1022, page: 52, pageSize: 20,
+      sort: 'startDate,desc', keyword: '', totals: { revenue: 7000000 },
+      onKeywordChange: vi.fn(), onPageChange: vi.fn(), onPageSizeChange: vi.fn(), onSortChange: vi.fn(),
+    };
+    const { container, rerender } = render(<CommonDataGrid {...props} />);
+    const range = '검색 결과 1,022건 중 1,021~1,022번째';
+    expect(await screen.findByRole('status')).toHaveTextContent(range);
+    const printRange = () => container.querySelector('thead .edu-print-range td');
+    expect(printRange()).toHaveTextContent(range);
+    expect(printRange()).toHaveTextContent('합계는 검색 결과 전체 기준입니다.');
+    expect(printRange()).toHaveAttribute('colspan', '3');
+    expect(container.querySelector('tfoot')).toHaveTextContent('7,000,000원');
+    rerender(<CommonDataGrid {...props} page={1} totals={{}} />);
+    expect(printRange()).toHaveTextContent('검색 결과 1,022건 중 1~2번째');
+    expect(printRange()).not.toHaveTextContent('합계는');
+    rerender(<CommonDataGrid {...props} rows={rows.slice(0, 1)} totalCount={1021} />);
+    expect(printRange()).toHaveTextContent('검색 결과 1,021건 중 1,021번째');
+    for (const overrides of [{ loading: true }, { loadFailed: true }, { rows: [] },
+      { page: 1, totalCount: 2 }, { pageSize: 0 }]) {
+      rerender(<CommonDataGrid {...props} {...overrides} />);
+      expect(printRange()).toBeNull();
+      expect(screen.getByRole('status')).not.toHaveTextContent('번째');
+    }
+  });
+
+  it('marks partial all-row results for print and offers paging with only available download options', async () => {
+    const props = {
+      menuKey: 'course-runs', columns, rows, totalCount: 1001, page: 1, pageSize: 0, sort: 'startDate,desc', keyword: '',
+      onKeywordChange: vi.fn(), onPageChange: vi.fn(), onPageSizeChange: vi.fn(), onSortChange: vi.fn(),
+    };
+    const { rerender } = render(<CommonDataGrid {...props} />);
+    await waitFor(() => expect(props.onPageSizeChange).toHaveBeenCalledWith(20));
+    props.onPageSizeChange.mockClear();
+    const notice = screen.getByText(/검색 결과 1,001건 중 2건만 표시/);
+    expect(notice.closest('.edu-no-print')).toBeNull();
+    expect(screen.queryByText(/CSV 다운로드/)).toBeNull();
+    const paginate = screen.getByRole('button', { name: '100행씩 보기' });
+    expect(paginate.closest('.edu-no-print')).not.toBeNull();
+    fireEvent.click(paginate);
+    expect(props.onPageSizeChange).toHaveBeenCalledWith(100);
+    expect(props.onPageChange).toHaveBeenCalledWith(1);
+    expect(apiRequest).toHaveBeenLastCalledWith('/api/preferences/course-runs', {
+      method: 'PUT', body: JSON.stringify({ visibleColumns: ['name', 'startDate', 'revenue'], pageSize: 100 }),
+    });
+
+    rerender(<CommonDataGrid {...props} canDownload />);
+    expect(screen.queryByText(/CSV 다운로드/)).toBeNull();
+    rerender(<CommonDataGrid {...props} onExportCsv={vi.fn()} />);
+    expect(screen.queryByText(/CSV 다운로드/)).toBeNull();
+    rerender(<CommonDataGrid {...props} canDownload onExportCsv={vi.fn()} />);
+    expect(screen.getByText(/CSV 다운로드를 이용/)).toBeVisible();
+    for (const overrides of [{ loading: true }, { loadFailed: true }, { pageSize: 100 }, { totalCount: 2 }]) {
+      rerender(<CommonDataGrid {...props} {...overrides} />);
+      expect(screen.queryByText(/건만 표시/)).toBeNull();
+      expect(screen.queryByRole('button', { name: '100행씩 보기' })).toBeNull();
+    }
   });
 
   it('announces loading and then the latest result count while keeping the table available', () => {

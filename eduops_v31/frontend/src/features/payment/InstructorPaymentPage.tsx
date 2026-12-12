@@ -69,6 +69,18 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   const [creating, setCreating] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
+  function resetFilters(businessYear: number | null, seasonCode: string | undefined) {
+    setYear(businessYear);
+    setSeason(seasonCode);
+    setStatus('all');
+    setTaxMode('all');
+    setMismatchOnly(false);
+    setMissingAmount(undefined);
+    setKeyword('');
+    setSearch('');
+    setPage(1);
+  }
+
   useEffect(() => {
     const abort = new AbortController();
     const params = new URLSearchParams({ page: String(page), size: String(size), keyword: search });
@@ -102,7 +114,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
 
   const columns: GridColumnMeta<PaymentRow>[] = [
     { key: 'businessYear', title: '연도', align: 'center', sortable: true, width: 95 },
-    { key: 'seasonCode', title: '분기', align: 'center', width: 95, renderCell: (row) => seasons[row.seasonCode] ?? row.seasonCode },
+    { key: 'seasonCode', title: '분기', align: 'center', sortable: true, width: 95, renderCell: (row) => seasons[row.seasonCode] ?? row.seasonCode },
     { key: 'paymentKind', title: '지급구분', align: 'left', sortable: true, width: 110 },
     { key: 'organizationName', title: '기관', align: 'left', sortable: true, width: 160 },
     { key: 'purpose', title: '지급사유', align: 'left', sortable: true, width: 180 },
@@ -110,7 +122,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     { key: 'courseName', title: '교육', align: 'left', sortable: true, width: 160 },
     { key: 'originalPeriod', title: '강의기간', align: 'center', width: 205, renderCell: (row) =>
       row.originalPeriod || [row.lectureStartDate, row.lectureEndDate].filter(Boolean).join(' ~ ') || '미확인' },
-    { key: 'taxMode', title: '세무구분', align: 'center', width: 125, renderCell: (row) => taxes[row.taxMode] ?? row.taxMode },
+    { key: 'taxMode', title: '세무구분', align: 'center', sortable: true, width: 125, renderCell: (row) => taxes[row.taxMode] ?? row.taxMode },
   ];
   if (canReadFinance) {
     for (const [key, title] of amounts) {
@@ -131,7 +143,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
       });
     }
   }
-  columns.push({ key: 'status', title: '상태', align: 'center', width: 105, renderCell: (row) => statuses[row.status] ?? row.status });
+  columns.push({ key: 'status', title: '상태', align: 'center', sortable: true, width: 105, renderCell: (row) => statuses[row.status] ?? row.status });
   if (canReadFinance) columns.push({ key: 'paidDate', title: '지급일', align: 'center', sortable: true, width: 120 });
   columns.push({ key: 'note', title: '비고', align: 'left', width: 160 });
   const canEdit = hasPermission('INSTRUCTOR_PAYMENT', 'UPDATE');
@@ -162,8 +174,19 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     <CommonDataGrid menuKey="instructor-payments" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []}
       totalCount={result?.totalCount ?? 0} totals={result?.totals} page={page} pageSize={size} sort={sort}
-      keyword={keyword} loading={loading} loadFailed={!!error} onKeywordChange={setKeyword}
-      onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); }}
+      keyword={keyword} loading={loading} loadFailed={!!error}
+      onKeywordChange={(value) => {
+        setKeyword(value);
+        if (search && !value.trim()) {
+          setSearch('');
+          setPage(1);
+        }
+      }}
+      onSearchSubmit={() => {
+        setSearch(keyword.trim());
+        setPage(1);
+        setRefresh((value) => value + 1);
+      }}
       onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(1); }}
       onSortChange={(value) => { setSort(value); setPage(1); }}
       filters={<Space wrap>
@@ -184,6 +207,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
           onChange={(event) => { setMismatchOnly(event.target.checked); setPage(1); }}>금액 불일치만</Checkbox>}
         {canReadFinance && missingTitle && <Button size="small" aria-label={`${missingTitle} 미확인 필터 해제`}
           onClick={() => { setMissingAmount(undefined); setPage(1); }}>{missingTitle} 미확인 ×</Button>}
+        <Button onClick={() => resetFilters(user?.businessYear ?? null, user?.seasonCode)}>조회 조건 초기화</Button>
       </Space>}
       actions={!organizationId && hasPermission('INSTRUCTOR_PAYMENT', 'CREATE') &&
         <Button type="primary" onClick={() => setCreating(true)}>지급 초안 등록</Button>}
@@ -197,15 +221,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     {creating && <InstructorPaymentDraftModal canReadFinance={canReadFinance} onClose={() => setCreating(false)}
       onSaved={(businessYear, seasonCode) => {
         setCreating(false);
-        setYear(businessYear);
-        setSeason(seasonCode);
-        setStatus('all');
-        setTaxMode('all');
-        setMismatchOnly(false);
-        setMissingAmount(undefined);
-        setKeyword('');
-        setSearch('');
-        setPage(1);
+        resetFilters(businessYear, seasonCode);
         setRefresh((value) => value + 1);
       }} />}
   </>;

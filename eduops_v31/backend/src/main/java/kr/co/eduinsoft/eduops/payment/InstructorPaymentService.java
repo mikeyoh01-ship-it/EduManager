@@ -68,7 +68,8 @@ public class InstructorPaymentService {
         String[] order = sort.split(",", -1);
         if (order.length != 2 || !("asc".equals(order[1]) || "desc".equals(order[1]))) throw invalidSort();
         boolean financialSort = switch (order[0]) {
-            case "businessYear", "organizationName", "paymentKind", "purpose", "payeeName", "courseName" -> false;
+            case "businessYear", "seasonCode", "organizationName", "paymentKind", "purpose", "payeeName",
+                    "courseName", "taxMode", "status" -> false;
             case "paidDate" -> true;
             default -> {
                 if (!AMOUNT_FIELDS.contains(order[0])) throw invalidSort();

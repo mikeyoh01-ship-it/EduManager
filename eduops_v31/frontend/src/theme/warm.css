@@ -372,7 +372,61 @@ summary:focus-visible {
   }
 }
 
+.edu-print-range,
+.edu-print-heading {
+  display: none;
+}
+
+@page grid-wide {
+  size: landscape;
+  margin: 8mm;
+}
+
 @media print {
+  .edu-print-range {
+    display: table-row;
+  }
+  .edu-table thead .edu-print-range td {
+    white-space: normal;
+    text-align: left;
+    font-size: 9pt;
+    padding: 4px 0;
+  }
+  body:has(.edu-table[data-print-layout~="wide"]) {
+    page: grid-wide;
+  }
+  .edu-table[data-print-layout~="wide"] {
+    font-size: 10pt;
+  }
+  .edu-table[data-print-layout~="compact"] {
+    font-size: 7.5pt;
+  }
+  .edu-table[data-print-layout~="wide"] col {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .edu-table[data-print-layout~="wide"] :is(th, td) {
+    padding: 4px 2px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .edu-table[data-print-layout~="wide"] th {
+    min-width: 2.6em;
+    overflow-wrap: normal;
+  }
+  .edu-table[data-print-layout~="wide"] td.edu-align-right {
+    overflow-wrap: normal;
+  }
+  .edu-table[data-print-layout~="wide"] .ant-btn {
+    height: auto;
+    padding: 0;
+    font: inherit;
+    white-space: normal;
+  }
+  .edu-print-heading {
+    display: inline;
+  }
   .edu-sidebar,
   .edu-no-print {
     display: none !important;
@@ -388,5 +442,12 @@ summary:focus-visible {
   .edu-table {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+  .edu-table thead th,
+  .edu-table tfoot td {
+    position: static;
+  }
+  .edu-table tr {
+    break-inside: avoid;
   }
 }
