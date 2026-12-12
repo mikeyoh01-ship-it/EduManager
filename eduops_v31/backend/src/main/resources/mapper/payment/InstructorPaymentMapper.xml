@@ -69,6 +69,10 @@
                 WHERE access.user_id = #{scope.userId} AND access.organization_id = org.id)
         </if>
     </sql>
+    <sql id="eligibleForTotals">
+        AND ip.reverse_of IS NULL AND ip.status &lt;&gt; 'REVERSED'
+        AND NOT EXISTS (SELECT 1 FROM edu.instructor_payment reversal WHERE reversal.reverse_of = ip.id AND reversal.status = 'REVERSED')
+    </sql>
     <sql id="paymentFilter">
         FROM edu.instructor_payment ip
         JOIN edu.organization org ON org.id = ip.organization_id
@@ -82,6 +86,29 @@
         <if test="filter.organizationId != null">AND ip.organization_id = #{filter.organizationId}</if>
         <if test="filter.year != null">AND ip.business_year = #{filter.year}</if>
         <if test="filter.season != null">AND ip.season_code = #{filter.season}</if>
+        <if test="filter.status != null">AND ip.status = #{filter.status}</if>
+        <if test="filter.taxMode != null">AND ip.tax_mode = #{filter.taxMode}</if>
+        <if test="filter.missingAmount != null">
+            <include refid="eligibleForTotals"/>
+            AND <choose>
+                <when test="filter.missingAmount == 'baseFee'">ip.base_fee IS NULL</when>
+                <when test="filter.missingAmount == 'materialFee'">ip.material_fee IS NULL</when>
+                <when test="filter.missingAmount == 'otherAmount'">ip.other_amount IS NULL</when>
+                <when test="filter.missingAmount == 'reimbursedAmount'">ip.reimbursed_amount IS NULL</when>
+                <when test="filter.missingAmount == 'withholdingBase'">ip.withholding_base IS NULL</when>
+                <when test="filter.missingAmount == 'vatAmount'">ip.vat_amount IS NULL</when>
+                <when test="filter.missingAmount == 'withholdingTax'">(ip.income_tax IS NULL OR ip.local_tax IS NULL)</when>
+                <when test="filter.missingAmount == 'netExpected'">ip.net_expected IS NULL</when>
+                <when test="filter.missingAmount == 'sourceNet'">ip.source_net IS NULL</when>
+                <when test="filter.missingAmount == 'actualPaid'">ip.actual_paid IS NULL</when>
+                <otherwise>FALSE</otherwise>
+            </choose>
+        </if>
+        <if test="filter.mismatchOnly">
+            AND ip.net_expected IS NOT NULL
+            AND (ip.source_net &lt;&gt; ip.net_expected
+                OR (ip.status = 'PAID' AND ip.actual_paid &lt;&gt; ip.net_expected))
+        </if>
         <if test="filter.keyword != ''">
             AND (STRPOS(LOWER(org.name), LOWER(#{filter.keyword})) > 0
                 OR STRPOS(LOWER(payee.legal_name), LOWER(#{filter.keyword})) > 0
@@ -150,8 +177,7 @@
                 SUM(ip.source_net) AS source_net, COUNT(ip.source_net) AS known_source_net,
                 SUM(ip.actual_paid) AS actual_paid, COUNT(ip.actual_paid) AS known_actual_paid
             <include refid="paymentFilter"/>
-            AND ip.reverse_of IS NULL AND ip.status &lt;&gt; 'REVERSED'
-            AND NOT EXISTS (SELECT 1 FROM edu.instructor_payment reversal WHERE reversal.reverse_of = ip.id AND reversal.status = 'REVERSED')
+            <if test="filter.missingAmount == null"><include refid="eligibleForTotals"/></if>
         )
         SELECT item.field, item.amount, sums.eligible - item.known AS missing
         FROM sums CROSS JOIN LATERAL (VALUES

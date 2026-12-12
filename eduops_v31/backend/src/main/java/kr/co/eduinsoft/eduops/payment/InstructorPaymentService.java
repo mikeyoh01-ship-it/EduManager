@@ -22,10 +22,17 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class InstructorPaymentService {
+    private static final Set<String> STATUSES = Set.of("DRAFT", "SUBMITTED", "REVIEWED", "APPROVED",
+            "PARTIAL", "PAID", "REVERSED", "REVIEW_REQUIRED");
+    private static final Set<String> TAX_MODES = Set.of("PERSON_33", "PERSON_88", "VAT_EXTRA",
+            "VAT_INCLUDED", "EXEMPT", "REVIEW");
+    private static final Set<String> AMOUNT_FIELDS = Set.of("baseFee", "materialFee", "otherAmount",
+            "reimbursedAmount", "withholdingBase", "vatAmount", "withholdingTax", "netExpected", "sourceNet", "actualPaid");
     private final InstructorPaymentMapper mapper;
     private final AuditService audit;
     private final ObjectMapper json;
@@ -38,22 +45,39 @@ public class InstructorPaymentService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<Row> list(EduUserPrincipal actor, Integer year, String season, String keyword,
-                                    int page, int size, UUID organizationId, String sort) {
+                                    int page, int size, UUID organizationId, String sort, String status,
+                                    String taxMode, boolean mismatchOnly, String missingAmount) {
         if (organizationId != null && !actor.hasPermission("ORGANIZATION_HISTORY", "READ")) {
             throw new AccessDeniedException("Missing permission ORGANIZATION_HISTORY:READ");
         }
         boolean finance = canReadFinance(actor);
-        var filter = new InstructorPaymentMapper.Filter(scope(actor), year, season, keyword.strip(), organizationId);
+        if (status != null && !STATUSES.contains(status)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INSTRUCTOR_PAYMENT_INVALID_STATUS", "지원하지 않는 지급 상태입니다.");
+        }
+        if (taxMode != null && !TAX_MODES.contains(taxMode)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INSTRUCTOR_PAYMENT_INVALID_TAX_MODE",
+                    "지원하지 않는 세무구분입니다.");
+        }
+        if (missingAmount != null && !AMOUNT_FIELDS.contains(missingAmount)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INSTRUCTOR_PAYMENT_INVALID_AMOUNT_FIELD",
+                    "지원하지 않는 지급 금액 항목입니다.");
+        }
+        var filter = new InstructorPaymentMapper.Filter(scope(actor), year, season, keyword.strip(), organizationId,
+                status, taxMode, mismatchOnly, missingAmount);
         int effectivePage = size == 0 ? 1 : page;
         String[] order = sort.split(",", -1);
         if (order.length != 2 || !("asc".equals(order[1]) || "desc".equals(order[1]))) throw invalidSort();
         boolean financialSort = switch (order[0]) {
             case "businessYear", "organizationName", "paymentKind", "purpose", "payeeName", "courseName" -> false;
-            case "baseFee", "materialFee", "otherAmount", "reimbursedAmount", "withholdingBase", "vatAmount",
-                    "withholdingTax", "netExpected", "sourceNet", "actualPaid", "paidDate" -> true;
-            default -> throw invalidSort();
+            case "paidDate" -> true;
+            default -> {
+                if (!AMOUNT_FIELDS.contains(order[0])) throw invalidSort();
+                yield true;
+            }
         };
-        if (financialSort && !finance) throw new AccessDeniedException("Missing permission INSTRUCTOR_PAYMENT:READ_FINANCE");
+        if ((financialSort || mismatchOnly || missingAmount != null) && !finance) {
+            throw new AccessDeniedException("Missing permission INSTRUCTOR_PAYMENT:READ_FINANCE");
+        }
         var rows = mapper.findPage(filter, finance, order[0], "asc".equals(order[1]),
                 size == 0 ? 1000 : size, (effectivePage - 1L) * size);
         long count = mapper.count(filter);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { comparedAmount, formatAmount } from './paymentAmounts';
-import { Alert, Button, InputNumber, Select, Space } from 'antd';
+import { Alert, Button, Checkbox, InputNumber, Select, Space } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
@@ -51,6 +51,11 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   const canReadFinance = hasPermission('INSTRUCTOR_PAYMENT', 'READ_FINANCE');
   const [year, setYear] = useState<number | null>(user?.businessYear ?? null);
   const [season, setSeason] = useState<string | undefined>(user?.seasonCode);
+  const [status, setStatus] = useState('all');
+  const [taxMode, setTaxMode] = useState('all');
+  const [mismatchOnly, setMismatchOnly] = useState(false);
+  const [missingAmount, setMissingAmount] = useState<typeof amounts[number][0]>();
+  const missingTitle = amounts.find(([key]) => key === missingAmount)?.[1];
   const [keyword, setKeyword] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -70,6 +75,10 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     if (year !== null) params.set('year', String(year));
     if (season) params.set('season', season);
     if (organizationId) params.set('organizationId', organizationId);
+    if (status !== 'all') params.set('status', status);
+    if (taxMode !== 'all') params.set('taxMode', taxMode);
+    if (canReadFinance && mismatchOnly) params.set('mismatchOnly', 'true');
+    if (canReadFinance && missingAmount) params.set('missingAmount', missingAmount);
     if (sort !== defaultSort) params.set('sort', sort);
     setLoading(true);
     setResult(undefined);
@@ -89,7 +98,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
       })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [page, size, search, year, season, refresh, organizationId, sort]);
+  }, [page, size, search, year, season, status, taxMode, mismatchOnly, missingAmount, canReadFinance, refresh, organizationId, sort]);
 
   const columns: GridColumnMeta<PaymentRow>[] = [
     { key: 'businessYear', title: '연도', align: 'center', sortable: true, width: 95 },
@@ -110,8 +119,13 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
           ? comparedAmount(row[key], row.netExpected) : formatAmount(row[key]),
         footerValue: (totals) => {
           const missing = result?.missingCounts?.[key] ?? 0;
+          const label = `미확인 ${missing.toLocaleString('ko-KR')}건`;
           return <><span>{formatAmount(totals[key])}</span>
-            {missing > 0 && <div className="edu-unconfirmed">미확인 {missing.toLocaleString('ko-KR')}건</div>}
+            {missing > 0 && <div className="edu-unconfirmed">
+              {missingAmount ? label : <Button type="link" size="small" disabled={loading}
+                aria-label={`${title} ${label} 보기`}
+                onClick={() => { setMissingAmount(key); setPage(1); }}>{label}</Button>}
+            </div>}
           </>;
         },
       });
@@ -158,6 +172,18 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
         <Select aria-label="분기" placeholder="전체 분기" allowClear value={season} style={{ width: 115 }}
           options={Object.entries(seasons).map(([value, label]) => ({ value, label }))}
           onChange={(value) => { setSeason(value); setPage(1); }} />
+        <Select aria-label="지급 상태" value={status} style={{ width: 130 }}
+          options={[{ value: 'all', label: '전체 상태' },
+            ...Object.entries(statuses).map(([value, label]) => ({ value, label }))]}
+          onChange={(value) => { setStatus(value); setPage(1); }} />
+        <Select aria-label="세무구분" value={taxMode} style={{ width: 150 }}
+          options={[{ value: 'all', label: '전체 세무구분' },
+            ...Object.entries(taxes).map(([value, label]) => ({ value, label: value === 'REVIEW' ? '세무 검토 필요' : label }))]}
+          onChange={(value) => { setTaxMode(value); setPage(1); }} />
+        {canReadFinance && <Checkbox checked={mismatchOnly}
+          onChange={(event) => { setMismatchOnly(event.target.checked); setPage(1); }}>금액 불일치만</Checkbox>}
+        {canReadFinance && missingTitle && <Button size="small" aria-label={`${missingTitle} 미확인 필터 해제`}
+          onClick={() => { setMissingAmount(undefined); setPage(1); }}>{missingTitle} 미확인 ×</Button>}
       </Space>}
       actions={!organizationId && hasPermission('INSTRUCTOR_PAYMENT', 'CREATE') &&
         <Button type="primary" onClick={() => setCreating(true)}>지급 초안 등록</Button>}
@@ -173,6 +199,10 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
         setCreating(false);
         setYear(businessYear);
         setSeason(seasonCode);
+        setStatus('all');
+        setTaxMode('all');
+        setMismatchOnly(false);
+        setMissingAmount(undefined);
         setKeyword('');
         setSearch('');
         setPage(1);

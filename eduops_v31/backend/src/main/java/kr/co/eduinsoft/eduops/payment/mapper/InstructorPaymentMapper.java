@@ -42,5 +42,6 @@ public interface InstructorPaymentMapper {
             @Param("account") UUID account);
 
     record Scope(UUID userId, boolean globalAccess) { }
-    record Filter(Scope scope, Integer year, String season, String keyword, UUID organizationId) { }
+    record Filter(Scope scope, Integer year, String season, String keyword, UUID organizationId, String status,
+                  String taxMode, boolean mismatchOnly, String missingAmount) { }
 }

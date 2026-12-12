@@ -11,7 +11,8 @@ vi.mock('../../api/client', async (importOriginal) => ({
 }));
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
-  CommonDataGrid: ({ columns, rows, actions, loadFailed, onPageChange, totals = {}, sort, onSortChange }: {
+  CommonDataGrid: ({ columns, rows, actions, filters, loadFailed, onPageChange, totals = {}, sort, onSortChange }: {
+    filters: ReactNode;
     sort: string;
     onSortChange: (value: string) => void;
     columns: { key: string; title: string; sortable?: boolean; renderCell?: (row: object) => ReactNode;
@@ -21,7 +22,7 @@ vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
     actions: ReactNode;
     loadFailed?: boolean;
     onPageChange: (page: number) => void;
-  }) => <>{actions}<button onClick={() => onPageChange(2)}>2페이지</button><table data-load-failed={loadFailed}><thead><tr>{columns.map((column) => (
+  }) => <>{filters}{actions}<button onClick={() => onPageChange(2)}>2페이지</button><table data-load-failed={loadFailed}><thead><tr>{columns.map((column) => (
     <th key={column.key}>{column.sortable
       ? <button onClick={() => onSortChange(column.key + (sort === column.key + ',asc' ? ',desc' : ',asc'))}>{column.title}</button>
       : column.title}</th>
@@ -35,6 +36,88 @@ vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
 }));
 
 afterEach(() => vi.resetAllMocks());
+
+it('applies the mismatch filter to the whole organization list and keeps it on retry', async () => {
+  vi.mocked(useAuth, { partial: true, deep: true }).mockReturnValue({
+    user: { businessYear: 2026, seasonCode: 'WINTER' },
+    hasPermission: (_, action) => action === 'READ_FINANCE',
+  });
+  const all = { rows: [{ id: 'a', status: 'DRAFT' }], totalCount: 25 };
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce(all).mockResolvedValueOnce(all)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ rows: [{ id: 'b', status: 'PAID', netExpected: '20', actualPaid: '0' }], totalCount: 1 })
+    .mockResolvedValueOnce(all);
+  render(<InstructorPaymentPage organizationId="fixture-organization" />);
+  await screen.findByText('초안');
+  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
+  await screen.findByText('초안');
+  const filter = screen.getByRole('checkbox', { name: '금액 불일치만' });
+  fireEvent.click(filter);
+  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+  expect(await screen.findByText('예정 대비 -20원')).toBeVisible();
+  expect(filter).toBeChecked();
+  fireEvent.click(filter);
+  await screen.findByText('초안');
+  const first = '/api/instructor-payments?page=1&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';
+  const filtered = first + '&mismatchOnly=true';
+  expect(request.mock.calls.map(([url]) => url)).toEqual([first, first.replace('page=1', 'page=2'), filtered, filtered, first]);
+});
+
+it('filters organization payments by tax mode while preserving status across retries and reset', async () => {
+  vi.mocked(useAuth, { partial: true, deep: true }).mockReturnValue({
+    user: { businessYear: 2026, seasonCode: 'WINTER' }, hasPermission: () => false,
+  });
+  const all = { rows: [{ id: 'a', status: 'DRAFT' }], totalCount: 25 };
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [{ id: 'c', status: 'PAID' }], totalCount: 26 })
+    .mockResolvedValueOnce(all).mockResolvedValueOnce(all).mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ rows: [{ id: 'b', status: 'DRAFT', taxMode: 'VAT_INCLUDED' }], totalCount: 1 })
+    .mockResolvedValueOnce(all);
+  render(<InstructorPaymentPage organizationId="fixture-organization" />);
+  await screen.findByRole('cell', { name: '지급 완료' });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '지급 상태' }));
+  fireEvent.click(await screen.findByText('초안'));
+  await screen.findByRole('cell', { name: '초안' });
+  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
+  await screen.findByRole('cell', { name: '초안' });
+  const select = screen.getByRole('combobox', { name: '세무구분' });
+  fireEvent.mouseDown(select);
+  fireEvent.click(await screen.findByText('VAT 포함'));
+  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+  expect(await screen.findByRole('cell', { name: 'VAT 포함' })).toBeVisible();
+  fireEvent.mouseDown(select);
+  fireEvent.click(await screen.findByText('전체 세무구분'));
+  await screen.findByRole('cell', { name: '초안' });
+  const first = '/api/instructor-payments?page=1&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';
+  const draft = first + '&status=DRAFT';
+  const filtered = draft + '&taxMode=VAT_INCLUDED';
+  expect(request.mock.calls.map(([url]) => url)).toEqual([first, draft, draft.replace('page=1', 'page=2'), filtered, filtered, draft]);
+});
+
+it('filters organization payments by status from page one, retries and restores all statuses', async () => {
+  vi.mocked(useAuth, { partial: true, deep: true }).mockReturnValue({
+    user: { businessYear: 2026, seasonCode: 'WINTER' }, hasPermission: () => false,
+  });
+  const all = { rows: [{ id: 'a', status: 'DRAFT' }], totalCount: 25 };
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce(all).mockResolvedValueOnce(all)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ rows: [{ id: 'b', status: 'REVIEW_REQUIRED' }], totalCount: 1 })
+    .mockResolvedValueOnce(all);
+  render(<InstructorPaymentPage organizationId="fixture-organization" />);
+  await screen.findByText('초안');
+  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
+  await screen.findByText('초안');
+  const select = screen.getByRole('combobox', { name: '지급 상태' });
+  fireEvent.mouseDown(select);
+  fireEvent.click(await screen.findByText('검토 필요'));
+  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+  expect(await screen.findByRole('cell', { name: '검토 필요' })).toBeVisible();
+  fireEvent.mouseDown(select);
+  fireEvent.click(await screen.findByText('전체 상태'));
+  await screen.findByText('초안');
+  const first = '/api/instructor-payments?page=1&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';
+  const filtered = first + '&status=REVIEW_REQUIRED';
+  expect(request.mock.calls.map(([url]) => url)).toEqual([first, first.replace('page=1', 'page=2'), filtered, filtered, first]);
+});
 
 it('returns to page one on a payment sort and retains the order across pages and retries', async () => {
   vi.mocked(useAuth, { partial: true, deep: true }).mockReturnValue({
@@ -60,6 +143,32 @@ it('returns to page one on a payment sort and retains the order across pages and
   expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([
     [1, 'asc'], [1, 'asc'], [2, 'asc'], [1, 'desc'],
   ].map(([page, direction]) => `/api/instructor-payments?page=${page}${filters}&sort=baseFee%2C${direction}`));
+});
+
+it('opens the missing amount count on page one and keeps the organization and mismatch filters', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => action === 'READ_FINANCE',
+  });
+  const data = { rows: [{ id: 'a', status: 'DRAFT' }], totalCount: 25, missingCounts: { actualPaid: 3 } };
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce(data).mockResolvedValueOnce(data)
+    .mockResolvedValueOnce(data).mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ rows: [{ id: 'b', status: 'REVIEWED' }], totalCount: 3, missingCounts: { actualPaid: 3 } })
+    .mockResolvedValueOnce(data);
+  render(<InstructorPaymentPage organizationId="fixture-organization" />);
+  await screen.findByText('초안');
+  fireEvent.click(screen.getByRole('checkbox', { name: '금액 불일치만' }));
+  await screen.findByText('초안');
+  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
+  fireEvent.click(await screen.findByRole('button', { name: '실제 지급액 미확인 3건 보기' }));
+  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+  expect(await screen.findByRole('cell', { name: '검토' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '실제 지급액 미확인 필터 해제' }));
+  await screen.findByText('초안');
+  const first = '/api/instructor-payments?page=1&size=20&keyword=&organizationId=fixture-organization&mismatchOnly=true';
+  const missing = first + '&missingAmount=actualPaid';
+  expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([
+    first.replace('page=1', 'page=2'), missing, missing, first,
+  ]);
 });
 
 it('shows filtered totals and missing counts separately from the current page', async () => {
@@ -171,6 +280,7 @@ it.each([true, false])('uses the Korean work period and gates financial columns 
     expect(screen.getByRole('columnheader', { name: '원본 실지급액' })).toBeInTheDocument();
     expect(screen.getByText('99,999,999,999,999.1234')).toBeInTheDocument();
   } else {
+    expect(screen.queryByRole('checkbox', { name: '금액 불일치만' })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: '기타비용' })).not.toBeInTheDocument();
     expect(screen.queryByText('12,345')).not.toBeInTheDocument();
     expect(screen.queryByText(/^예정 대비/)).not.toBeInTheDocument();

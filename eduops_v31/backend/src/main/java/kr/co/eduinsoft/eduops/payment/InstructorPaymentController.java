@@ -45,8 +45,13 @@ public class InstructorPaymentController {
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(0) @Max(100) int size,
             @RequestParam(required = false) UUID organizationId,
-            @RequestParam(defaultValue = "businessYear,desc") String sort) {
-        return service.list(actor, year, season == null ? null : season.name(), keyword, page, size, organizationId, sort);
+            @RequestParam(defaultValue = "businessYear,desc") String sort,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String taxMode,
+            @RequestParam(defaultValue = "false") boolean mismatchOnly,
+            @RequestParam(required = false) String missingAmount) {
+        return service.list(actor, year, season == null ? null : season.name(), keyword, page, size,
+                organizationId, sort, status, taxMode, mismatchOnly, missingAmount);
     }
 
     @GetMapping("/options/runs")
