@@ -13,6 +13,54 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+async function openTaxReview(overrides: Record<string, string | null>) {
+  const result = {
+    taxMode: 'PERSON_33', taxRuleVersion: 'fixture-rule', evidenceRef: 'fixture-evidence',
+    withholdingBase: '100000', grossAmount: '100000', incomeTax: '3000', localTax: '300',
+    netExpected: '96700', ...overrides,
+  };
+  vi.mocked(apiRequest).mockResolvedValueOnce({ version: 7, approvedRuleVersions: ['fixture-rule'], result })
+    .mockResolvedValueOnce(undefined);
+  const onSaved = vi.fn();
+  render(<InstructorPaymentReviewModal paymentId="fixture-payment" mode="tax"
+    onClose={vi.fn()} onSaved={onSaved} onStale={vi.fn()} />);
+  await screen.findByDisplayValue('fixture-evidence');
+  const save = screen.getByRole('button', { name: '저장' });
+  await waitFor(() => expect(save).toBeEnabled());
+  return { save, onSaved };
+}
+
+it('rejects a one-won difference in an 18-digit payment and accepts the corrected tax', async () => {
+  const { save, onSaved } = await openTaxReview({
+    grossAmount: '999999999999999999', netExpected: '999999999999996698',
+  });
+  fireEvent.click(save);
+  const error = await screen.findByText('총지급액에서 소득세와 지방소득세를 뺀 금액은 999,999,999,999,996,699원입니다.',
+    {}, { timeout: 5000 });
+  expect(apiRequest).toHaveBeenCalledTimes(1);
+  fireEvent.change(screen.getByLabelText('지방소득세 (원)'), { target: { value: '301' } });
+  await waitFor(() => expect(error).not.toBeInTheDocument(), { timeout: 5000 });
+  fireEvent.click(save);
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  expect(JSON.parse(String(vi.mocked(apiRequest).mock.calls[1][1]?.body))).toMatchObject({
+    localTax: '301', netExpected: '999999999999996698', version: 7,
+  });
+});
+
+it.each(['VAT_EXTRA', 'VAT_INCLUDED'])('requires both amounts for %s and accepts explicit zero VAT', async (taxMode) => {
+  const { save, onSaved } = await openTaxReview({ taxMode, supplyAmount: null, vatAmount: null });
+  fireEvent.click(save);
+  await waitFor(() => {
+    expect(screen.getByText('공급가액을 입력하세요.')).toBeVisible();
+    expect(screen.getByText('VAT 금액을 입력하세요.')).toBeVisible();
+  }, { timeout: 5000 });
+  expect(apiRequest).toHaveBeenCalledTimes(1);
+  fireEvent.change(screen.getByLabelText('공급가액 (원)'), { target: { value: '100000' } });
+  fireEvent.change(screen.getByLabelText('VAT (원)'), { target: { value: '0' } });
+  fireEvent.click(save);
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+});
+
 it('loads the current linked account after a conflict and waits for a new save', async () => {
   const request = vi.mocked(apiRequest);
   const first = { id: 'account-1', revisionNo: 1 };

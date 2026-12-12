@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CourseRunPage } from './CourseRunPage';
+import { currentEducationPeriod } from './educationPeriod';
 import { TaskChecklistPage } from '../task/TaskChecklistPage';
 
 vi.mock('../../api/client', async (importOriginal) => ({
@@ -308,6 +309,42 @@ it('reloads the session list after a failed request without closing the dialog',
   expect(await dialog.findByText('오전 회차')).toBeVisible();
   expect(error).not.toBeInTheDocument();
   expect(sessionRequests).toBe(2);
+});
+
+it('copies teaching details into a new run with the latest revision and no financial or schedule history', async () => {
+  const { year, season } = currentEducationPeriod();
+  const source = { id: 'old', organizationId: 'org', courseId: 'course', revisionId: 'old-rev',
+    courseName: '기존 과정', businessYear: year - 1, seasonCode: 'UNCLASSIFIED', status: 'CLOSED',
+    timeSlot: '오전', lectureHours: 6, headcount: 25, scheduleStatus: 'CONFIRMED',
+    startDate: '2024-01-01', endDate: '2024-01-02', revenue: 50000, contractedInstructorFee: 10000,
+    plannedBookCost: 2000, settlementDelayed: true };
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' && action !== 'UPDATE',
+  });
+  const submissions: unknown[] = [];
+  vi.mocked(apiRequest).mockImplementation(async (url, init) => {
+    if (url === '/api/course-runs/options') return {
+      seasons: [{ businessYear: year, seasonCode: season, name: '현재 분기' }],
+      organizations: [{ id: 'org', name: '교육기관' }],
+      courses: [{ id: 'course', name: '새 과정', code: 'A', revisionId: 'latest', defaultHours: 3 }],
+    };
+    if (url.startsWith('/api/course-runs?')) return { rows: [source], totalCount: 1 };
+    if (url === '/api/course-runs' && init?.method === 'POST') {
+      submissions.push(JSON.parse(String(init.body)));
+      return {};
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: /^복\s*제$/ }));
+  const dialog = await screen.findByRole('dialog', { name: '교육 개설 복제' });
+  expect(await within(dialog).findByText('새 과정 (A)')).toBeVisible();
+  expect(submissions).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole('button', { name: /^등\s*록$/ }));
+  await waitFor(() => expect(submissions).toEqual([{
+    organizationId: 'org', courseId: 'course', revisionId: 'latest', businessYear: year, seasonCode: season,
+    timeSlot: '오전', lectureHours: 6, headcount: 25, scheduleStatus: 'UNCONFIRMED',
+  }]));
 });
 
 it('retries registration options without closing the education dialog', async () => {

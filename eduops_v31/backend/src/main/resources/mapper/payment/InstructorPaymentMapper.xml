@@ -32,14 +32,11 @@
             <arg column="actual_paid" javaType="java.math.BigDecimal"/>
         </constructor>
     </resultMap>
-    <resultMap id="totals" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$Totals">
+    <resultMap id="totals" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$AmountTotal">
         <constructor>
-            <arg column="base_fee" javaType="java.math.BigDecimal"/>
-            <arg column="material_fee" javaType="java.math.BigDecimal"/>
-            <arg column="reimbursed_amount" javaType="java.math.BigDecimal"/>
-            <arg column="missing_base_fee" javaType="_long"/>
-            <arg column="missing_material_fee" javaType="_long"/>
-            <arg column="missing_reimbursed_amount" javaType="_long"/>
+            <arg column="field" javaType="string"/>
+            <arg column="amount" javaType="java.math.BigDecimal"/>
+            <arg column="missing" javaType="_long"/>
         </constructor>
     </resultMap>
     <resultMap id="runOption" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$RunOption">
@@ -112,21 +109,63 @@
                 </otherwise>
             </choose>
         <include refid="paymentFilter"/>
-        ORDER BY ip.business_year DESC, ip.created_at DESC NULLS LAST, ip.id
+        ORDER BY
+        <choose>
+            <when test="sortField == 'organizationName'">organization_name</when>
+            <when test="sortField == 'paymentKind'">payment_kind</when>
+            <when test="sortField == 'purpose'">purpose</when>
+            <when test="sortField == 'payeeName'">payee_name</when>
+            <when test="sortField == 'courseName'">course_name</when>
+            <when test="sortField == 'baseFee'">base_fee</when>
+            <when test="sortField == 'materialFee'">material_fee</when>
+            <when test="sortField == 'otherAmount'">other_amount</when>
+            <when test="sortField == 'reimbursedAmount'">reimbursed_amount</when>
+            <when test="sortField == 'withholdingBase'">withholding_base</when>
+            <when test="sortField == 'vatAmount'">vat_amount</when>
+            <when test="sortField == 'withholdingTax'">withholding_tax</when>
+            <when test="sortField == 'netExpected'">net_expected</when>
+            <when test="sortField == 'sourceNet'">source_net</when>
+            <when test="sortField == 'actualPaid'">actual_paid</when>
+            <when test="sortField == 'paidDate'">paid_date</when>
+            <otherwise>ip.business_year</otherwise>
+        </choose>
+        <choose><when test="ascending">ASC</when><otherwise>DESC</otherwise></choose>
+        NULLS LAST, ip.created_at DESC NULLS LAST, ip.id
         LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="count" resultType="long">
         SELECT COUNT(*) <include refid="paymentFilter"/>
     </select>
     <select id="totals" resultMap="totals">
-        SELECT SUM(ip.base_fee) AS base_fee, SUM(ip.material_fee) AS material_fee,
-            SUM(ip.reimbursed_amount) AS reimbursed_amount,
-            COUNT(*) FILTER (WHERE ip.base_fee IS NULL) AS missing_base_fee,
-            COUNT(*) FILTER (WHERE ip.material_fee IS NULL) AS missing_material_fee,
-            COUNT(*) FILTER (WHERE ip.reimbursed_amount IS NULL) AS missing_reimbursed_amount
-        <include refid="paymentFilter"/>
-        AND ip.reverse_of IS NULL AND ip.status &lt;&gt; 'REVERSED'
-        AND NOT EXISTS (SELECT 1 FROM edu.instructor_payment reversal WHERE reversal.reverse_of = ip.id AND reversal.status = 'REVERSED')
+        WITH sums AS (
+            SELECT COUNT(*) AS eligible,
+                SUM(ip.base_fee) AS base_fee, COUNT(ip.base_fee) AS known_base_fee,
+                SUM(ip.material_fee) AS material_fee, COUNT(ip.material_fee) AS known_material_fee,
+                SUM(ip.other_amount) AS other_amount, COUNT(ip.other_amount) AS known_other_amount,
+                SUM(ip.reimbursed_amount) AS reimbursed_amount, COUNT(ip.reimbursed_amount) AS known_reimbursed_amount,
+                SUM(ip.withholding_base) AS withholding_base, COUNT(ip.withholding_base) AS known_withholding_base,
+                SUM(ip.vat_amount) AS vat_amount, COUNT(ip.vat_amount) AS known_vat_amount,
+                SUM(ip.income_tax + ip.local_tax) AS withholding_tax, COUNT(ip.income_tax + ip.local_tax) AS known_withholding_tax,
+                SUM(ip.net_expected) AS net_expected, COUNT(ip.net_expected) AS known_net_expected,
+                SUM(ip.source_net) AS source_net, COUNT(ip.source_net) AS known_source_net,
+                SUM(ip.actual_paid) AS actual_paid, COUNT(ip.actual_paid) AS known_actual_paid
+            <include refid="paymentFilter"/>
+            AND ip.reverse_of IS NULL AND ip.status &lt;&gt; 'REVERSED'
+            AND NOT EXISTS (SELECT 1 FROM edu.instructor_payment reversal WHERE reversal.reverse_of = ip.id AND reversal.status = 'REVERSED')
+        )
+        SELECT item.field, item.amount, sums.eligible - item.known AS missing
+        FROM sums CROSS JOIN LATERAL (VALUES
+            ('baseFee', sums.base_fee, sums.known_base_fee),
+            ('materialFee', sums.material_fee, sums.known_material_fee),
+            ('otherAmount', sums.other_amount, sums.known_other_amount),
+            ('reimbursedAmount', sums.reimbursed_amount, sums.known_reimbursed_amount),
+            ('withholdingBase', sums.withholding_base, sums.known_withholding_base),
+            ('vatAmount', sums.vat_amount, sums.known_vat_amount),
+            ('withholdingTax', sums.withholding_tax, sums.known_withholding_tax),
+            ('netExpected', sums.net_expected, sums.known_net_expected),
+            ('sourceNet', sums.source_net, sums.known_source_net),
+            ('actualPaid', sums.actual_paid, sums.known_actual_paid)
+        ) AS item(field, amount, known)
     </select>
     <sql id="eligibleRun">
         FROM edu.course_run run JOIN edu.organization org ON org.id = run.organization_id
@@ -217,6 +256,8 @@
             <arg column="material_fee" javaType="java.math.BigDecimal"/>
             <arg column="other_amount" javaType="java.math.BigDecimal"/>
             <arg column="reimbursed_amount" javaType="java.math.BigDecimal"/>
+            <arg column="source_net" javaType="java.math.BigDecimal"/>
+            <arg column="actual_paid" javaType="java.math.BigDecimal"/>
         </constructor>
     </resultMap>
     <resultMap id="transition" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentWorkflow$SavedTransition">
@@ -241,7 +282,7 @@
                 ORDER BY review.payment_version DESC LIMIT 1
             ), FALSE) AS has_tax_review, ip.account_version_id, ip.payee_id, ip.tax_mode, ip.tax_rule_version,
             ip.gross_amount, ip.income_tax, ip.local_tax, ip.net_expected, ip.base_fee, ip.material_fee,
-            ip.other_amount, ip.reimbursed_amount
+            ip.other_amount, ip.reimbursed_amount, ip.source_net, ip.actual_paid
         FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
         JOIN edu.payee payee ON payee.id = ip.payee_id
         WHERE ip.id = #{id} <include refid="editableOrganization"/>

@@ -38,27 +38,39 @@ public class InstructorPaymentService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<Row> list(EduUserPrincipal actor, Integer year, String season, String keyword,
-                                    int page, int size, UUID organizationId) {
+                                    int page, int size, UUID organizationId, String sort) {
         if (organizationId != null && !actor.hasPermission("ORGANIZATION_HISTORY", "READ")) {
             throw new AccessDeniedException("Missing permission ORGANIZATION_HISTORY:READ");
         }
         boolean finance = canReadFinance(actor);
         var filter = new InstructorPaymentMapper.Filter(scope(actor), year, season, keyword.strip(), organizationId);
         int effectivePage = size == 0 ? 1 : page;
-        var rows = mapper.findPage(filter, finance, size == 0 ? 1000 : size, (effectivePage - 1L) * size);
+        String[] order = sort.split(",", -1);
+        if (order.length != 2 || !("asc".equals(order[1]) || "desc".equals(order[1]))) throw invalidSort();
+        boolean financialSort = switch (order[0]) {
+            case "businessYear", "organizationName", "paymentKind", "purpose", "payeeName", "courseName" -> false;
+            case "baseFee", "materialFee", "otherAmount", "reimbursedAmount", "withholdingBase", "vatAmount",
+                    "withholdingTax", "netExpected", "sourceNet", "actualPaid", "paidDate" -> true;
+            default -> throw invalidSort();
+        };
+        if (financialSort && !finance) throw new AccessDeniedException("Missing permission INSTRUCTOR_PAYMENT:READ_FINANCE");
+        var rows = mapper.findPage(filter, finance, order[0], "asc".equals(order[1]),
+                size == 0 ? 1000 : size, (effectivePage - 1L) * size);
         long count = mapper.count(filter);
         Map<String, Object> totals = new HashMap<>();
-        Map<String, Long> missing = Map.of();
+        Map<String, Long> missing = new HashMap<>();
         if (finance) {
-            var sums = mapper.totals(filter);
-            addAmount(totals, "baseFee", sums.baseFee());
-            addAmount(totals, "materialFee", sums.materialFee());
-            addAmount(totals, "reimbursedAmount", sums.reimbursedAmount());
-            missing = Map.of("baseFee", sums.missingBaseFee(), "materialFee", sums.missingMaterialFee(),
-                    "reimbursedAmount", sums.missingReimbursedAmount());
+            for (var sum : mapper.totals(filter)) {
+                addAmount(totals, sum.field(), sum.amount());
+                missing.put(sum.field(), sum.missing());
+            }
         }
         return new ApiPageResponse<>(rows, count, totals, missing, effectivePage, size,
                 OffsetDateTime.now(KoreanBusinessDate.SEOUL_ZONE));
+    }
+
+    private static BusinessException invalidSort() {
+        return new BusinessException(HttpStatus.BAD_REQUEST, "INSTRUCTOR_PAYMENT_INVALID_SORT", "지원하지 않는 지급 정렬 조건입니다.");
     }
 
     public List<RunOption> runs(EduUserPrincipal actor) {

@@ -1,23 +1,28 @@
 import React, { useState } from 'react';
 import { Alert, Button, Form, Input, Typography } from 'antd';
-import { ApiClientError } from '../../api/client';
+import { ApiClientError, LoginPreparationError } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, sessionState } = useAuth();
+  const [form] = Form.useForm<{ loginId: string; password: string }>();
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const errorMessage = loginError ?? (!submitting && sessionState === 'loginMissing'
+    ? '로그인 상태를 확인했지만 활성 세션이 없습니다. 다시 로그인해 주세요.' : null);
 
   const handleFinish = async (values: { loginId: string; password: string }) => {
-    setErrorMessage(null);
+    setLoginError(null);
     setSubmitting(true);
     try {
-      await login(values.loginId, values.password);
+      const session = await login(values.loginId, values.password);
+      if (!session) form.resetFields(['password']);
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setErrorMessage(err.message);
+      if (err instanceof LoginPreparationError) form.resetFields(['password']);
+      if (err instanceof ApiClientError || err instanceof LoginPreparationError) {
+        setLoginError(err.message);
       } else {
-        setErrorMessage('로그인 요청 중 오류가 발생했습니다.');
+        setLoginError('로그인 요청 중 오류가 발생했습니다.');
       }
     } finally {
       setSubmitting(false);
@@ -47,7 +52,7 @@ export const LoginPage: React.FC = () => {
           />
         )}
 
-        <Form layout="vertical" onFinish={handleFinish} autoComplete="on">
+        <Form form={form} layout="vertical" onFinish={handleFinish} autoComplete="on">
           <Form.Item
             label="아이디"
             name="loginId"

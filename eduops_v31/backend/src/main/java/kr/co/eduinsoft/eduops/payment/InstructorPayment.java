@@ -29,8 +29,7 @@ public final class InstructorPayment {
     public record PayeeOption(UUID id, String name) { }
     public record Creation(UUID id, String fingerprint) { }
 
-    public record Totals(BigDecimal baseFee, BigDecimal materialFee, BigDecimal reimbursedAmount,
-            long missingBaseFee, long missingMaterialFee, long missingReimbursedAmount) { }
+    public record AmountTotal(String field, BigDecimal amount, long missing) { }
 
     public record Row(UUID id, int businessYear, String seasonCode, String organizationName, String paymentKind,
             String purpose, String payeeName, String courseName, String originalPeriod,

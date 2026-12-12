@@ -44,8 +44,9 @@ public class InstructorPaymentController {
             @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(0) @Max(100) int size,
-            @RequestParam(required = false) UUID organizationId) {
-        return service.list(actor, year, season == null ? null : season.name(), keyword, page, size, organizationId);
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam(defaultValue = "businessYear,desc") String sort) {
+        return service.list(actor, year, season == null ? null : season.name(), keyword, page, size, organizationId, sort);
     }
 
     @GetMapping("/options/runs")

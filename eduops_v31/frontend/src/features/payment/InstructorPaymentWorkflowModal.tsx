@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Alert, Form, Input, InputNumber, Modal } from 'antd';
+import { Alert, Descriptions, Form, Input, InputNumber, Modal } from 'antd';
+import { amountsDiffer, comparedAmount, formatAmount } from './paymentAmounts';
 import { ApiClientError, apiRequest } from '../../api/client';
 
 export interface EditablePayment {
@@ -13,6 +14,9 @@ export interface EditablePayment {
   materialFee: string | null;
   otherAmount: string | null;
   reimbursedAmount: string | null;
+  netExpected: string | null;
+  sourceNet: string | null;
+  actualPaid: string | null;
 }
 
 interface Fields {
@@ -31,6 +35,15 @@ const amountFields = [
   ['otherAmount', '기타비용 (원)'], ['reimbursedAmount', '실비 (원)'],
 ] as const;
 
+function approvalIssue(payment: EditablePayment, canReadFinance: boolean) {
+  if (!canReadFinance) return '지급 승인에는 재무 조회 권한이 필요합니다.';
+  const { netExpected, sourceNet, actualPaid } = payment;
+  if (netExpected == null || BigInt(netExpected) <= 0n) return '세무 검토에서 실지급 예정액을 먼저 확정해 주세요.';
+  if (amountsDiffer(sourceNet, netExpected) || amountsDiffer(actualPaid, netExpected)) {
+    return '실지급 예정액과 다른 금액이 있어 승인할 수 없습니다. 원본 자료와 이체 증빙을 확인해 주세요.';
+  }
+}
+
 export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance, onClose, onSaved, onStale }: {
   payment: EditablePayment;
   action: PaymentAction;
@@ -45,10 +58,11 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
   const [error, setError] = useState('');
   const inFlight = useRef(false);
   const key = useRef<string | undefined>(undefined);
+  const issue = action === 'approve' ? approvalIssue(payment, canReadFinance) : undefined;
   const endpoint = `/api/instructor-payments/${payment.id}`;
 
   async function save(values?: Fields) {
-    if (inFlight.current || stale) return;
+    if (inFlight.current || stale || issue) return;
     inFlight.current = true;
     setSaving(true);
     setError('');
@@ -69,7 +83,8 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
       onSaved();
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : '지급 상태를 변경하지 못했습니다.');
-      if (cause instanceof ApiClientError && (cause.code === 'INSTRUCTOR_PAYMENT_STALE' || cause.status === 404)) {
+      if (cause instanceof ApiClientError && (cause.status === 404 || cause.code === 'INSTRUCTOR_PAYMENT_STALE'
+        || cause.code === 'INSTRUCTOR_PAYMENT_SOURCE_NET_MISMATCH' || cause.code === 'INSTRUCTOR_PAYMENT_ACTUAL_PAID_MISMATCH')) {
         setStale(true);
         onStale();
       }
@@ -81,10 +96,11 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
 
   return (
     <Modal open title={titles[action]} okText={action === 'edit' ? '저장' : titles[action]} cancelText="닫기"
-      confirmLoading={saving} okButtonProps={{ disabled: stale }}
+      confirmLoading={saving} okButtonProps={{ disabled: stale || Boolean(issue) }}
       onOk={() => { if (action === 'edit') form.submit(); else void save(); }}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
-      {error && <Alert type="error" showIcon message={error} />}
+      {error && <Alert type="error" showIcon message={error}
+        description={stale ? '창을 닫고 새로 조회된 목록에서 지급 건을 다시 확인해 주세요.' : undefined} />}
       {action === 'edit' ? <Form form={form} layout="vertical" disabled={saving || stale} onFinish={save}
         initialValues={{
           purpose: payment.purpose, paymentKind: payment.paymentKind ?? '', note: payment.note ?? '',
@@ -100,6 +116,12 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
         ))}
         <Form.Item name="note" label="비고"><Input.TextArea maxLength={2000} /></Form.Item>
       </Form> : <p>{payment.payeeName} · {payment.purpose}</p>}
+      {action === 'approve' && canReadFinance && !stale && <Descriptions column={1} size="small" bordered>
+        <Descriptions.Item label="실지급 예정액 (원)">{formatAmount(payment.netExpected)}</Descriptions.Item>
+        <Descriptions.Item label="원본 실지급액 (원)">{comparedAmount(payment.sourceNet, payment.netExpected)}</Descriptions.Item>
+        <Descriptions.Item label="실제 지급액 (원)">{comparedAmount(payment.actualPaid, payment.netExpected)}</Descriptions.Item>
+      </Descriptions>}
+      {issue && <Alert type="warning" showIcon message={issue} />}
     </Modal>
   );
 }

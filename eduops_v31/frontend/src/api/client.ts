@@ -15,6 +15,12 @@ export class ApiClientError extends Error {
   }
 }
 
+export class LoginPreparationError extends Error {
+  constructor() {
+    super('로그인 준비에 실패했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
+  }
+}
+
 interface CsrfTokenInfo {
   token: string;
   headerName: string;
@@ -38,11 +44,12 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match.split('=')[1]) : null;
 }
 
-export async function ensureCsrfToken(): Promise<CsrfTokenInfo> {
+export async function ensureCsrfToken(signal?: AbortSignal | null): Promise<CsrfTokenInfo> {
   if (cachedCsrf?.token) {
     return cachedCsrf;
   }
   const resp = await fetch('/api/auth/csrf', {
+    signal,
     method: 'GET',
     credentials: 'include',
   });
@@ -50,6 +57,9 @@ export async function ensureCsrfToken(): Promise<CsrfTokenInfo> {
     throw new Error('보안 토큰(CSRF)을 가져오지 못했습니다.');
   }
   const data = (await resp.json()) as { token: string; headerName: string };
+  if (typeof data?.token !== 'string' || !data.token.trim()) {
+    throw new Error('보안 토큰(CSRF)이 비어 있습니다.');
+  }
   cachedCsrf = {
     token: readCookie('XSRF-TOKEN') || data.token,
     headerName: data.headerName || 'X-XSRF-TOKEN',
@@ -67,8 +77,14 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   if (MUTATING_METHODS.has(method)) {
-    const csrf = await ensureCsrfToken();
-    headers.set(csrf.headerName, readCookie('XSRF-TOKEN') || csrf.token);
+    try {
+      const csrf = await ensureCsrfToken(init.signal);
+      headers.set(csrf.headerName, readCookie('XSRF-TOKEN') || csrf.token);
+    } catch (cause) {
+      // The login POST has not been sent, so there is no login result to recover.
+      if (path === '/api/auth/login') throw new LoginPreparationError();
+      throw cause;
+    }
   }
 
   const resp = await fetch(path, {
@@ -78,7 +94,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     credentials: 'include',
   });
 
-  if (resp.status === 401 && !path.startsWith('/api/auth/login') && onUnauthorizedHandler) {
+  if (resp.status === 401 && !init.signal?.aborted && !path.startsWith('/api/auth/login') && onUnauthorizedHandler) {
     cachedCsrf = null;
     onUnauthorizedHandler();
   }

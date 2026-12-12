@@ -1,11 +1,16 @@
 import React, { lazy, Suspense, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import dayjs from 'dayjs';
+import 'dayjs/locale/ko';
 import { Result, Tabs } from 'antd';
 import { AppLayout, MENU_ENTRIES } from '../app/AppLayout';
 import { useAuth } from '../app/AuthContext';
-import { ForcePasswordChangeModal } from '../features/auth/ForcePasswordChangeModal';
 import type { AuthMeResponse } from '../types/api';
 
+dayjs.locale('ko');
+
+const ForcePasswordChangeModal = lazy(() => import('../features/auth/ForcePasswordChangeModal')
+  .then((module) => ({ default: module.ForcePasswordChangeModal })));
 const AdminRolesPage = lazy(() => import('../features/admin/AdminRolesPage').then((module) => ({ default: module.AdminRolesPage })));
 const AdminUsersPage = lazy(() => import('../features/admin/AdminUsersPage').then((module) => ({ default: module.AdminUsersPage })));
 const AuditLogPage = lazy(() => import('../features/admin/AuditLogPage').then((module) => ({ default: module.AuditLogPage })));
@@ -61,9 +66,20 @@ const PermissionGate: React.FC<{
 };
 
 export default function AuthenticatedRoutes({ user }: { user: AuthMeResponse }) {
+  return <BrowserRouter><WorkspaceRoutes user={user} /></BrowserRouter>;
+}
+
+function WorkspaceRoutes({ user }: { user: AuthMeResponse }) {
   const { hasPermission } = useAuth();
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const location = useLocation();
+
+  const passwordDialog = (user.mustChangePassword || passwordModalOpen) && (
+    <Suspense fallback={<div className="edu-panel" role="status">비밀번호 변경 화면을 불러오는 중입니다.</div>}>
+      <ForcePasswordChangeModal open forced={user.mustChangePassword} onClose={() => setPasswordModalOpen(false)} />
+    </Suspense>
+  );
+  if (user.mustChangePassword) return passwordDialog;
 
   const firstAllowed =
     MENU_ENTRIES.find((m) => !m.resource || !m.action || hasPermission(m.resource, m.action))?.path ?? '/dashboard';
@@ -196,11 +212,7 @@ export default function AuthenticatedRoutes({ user }: { user: AuthMeResponse }) 
         <Route path="*" element={<Navigate to={firstAllowed} replace />} />
       </Routes>
 
-      <ForcePasswordChangeModal
-        open={user.mustChangePassword || passwordModalOpen}
-        forced={user.mustChangePassword}
-        onClose={() => setPasswordModalOpen(false)}
-      />
+      {passwordDialog}
     </AppLayout>
   );
 }

@@ -92,6 +92,14 @@ public class InstructorPaymentWorkflowService {
                 || !approvedTaxVersions.contains(current.taxRuleVersion()) || !current.hasTaxReview() || !hasVerifiedAmounts(current)) {
             throw conflict("INSTRUCTOR_PAYMENT_TAX_NOT_VERIFIED", "승인된 세무 규칙과 일치하는 확정 금액이 필요합니다.");
         }
+        if (current.sourceNet() != null && !sameAmount(current.sourceNet(), current.netExpected())) {
+            throw conflict("INSTRUCTOR_PAYMENT_SOURCE_NET_MISMATCH",
+                    "원본 실지급액과 실지급 예정액이 달라 승인할 수 없습니다. 원본 자료와 세무 검토 결과를 확인하세요.");
+        }
+        if (current.actualPaid() != null && !sameAmount(current.actualPaid(), current.netExpected())) {
+            throw conflict("INSTRUCTOR_PAYMENT_ACTUAL_PAID_MISMATCH",
+                    "실제 지급액과 실지급 예정액이 달라 승인할 수 없습니다. 이체 증빙과 세무 검토 결과를 확인하세요.");
+        }
         if (!current.hasAccountVersion()) {
             throw conflict("INSTRUCTOR_PAYMENT_ACCOUNT_REQUIRED", "지급대상과 연결된 계좌 버전이 필요합니다.");
         }

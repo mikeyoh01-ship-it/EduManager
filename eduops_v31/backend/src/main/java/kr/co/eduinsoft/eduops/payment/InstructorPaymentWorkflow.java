@@ -40,5 +40,5 @@ public final class InstructorPaymentWorkflow {
     public record State(String status, long version, UUID requestedBy, boolean payeeActive, boolean hasAccountVersion,
             boolean hasTaxReview, UUID accountVersionId, UUID payeeId, String taxMode, String taxRuleVersion, BigDecimal grossAmount, BigDecimal incomeTax, BigDecimal localTax,
             BigDecimal netExpected, BigDecimal baseFee, BigDecimal materialFee, BigDecimal otherAmount,
-            BigDecimal reimbursedAmount) { }
+            BigDecimal reimbursedAmount, BigDecimal sourceNet, BigDecimal actualPaid) { }
 }

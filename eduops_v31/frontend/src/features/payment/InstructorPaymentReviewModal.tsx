@@ -22,6 +22,7 @@ const taxOptions = [
   ['PERSON_33', '개인 3.3%'], ['PERSON_88', '개인 8.8%'], ['VAT_EXTRA', 'VAT 별도'],
   ['VAT_INCLUDED', 'VAT 포함'], ['EXEMPT', '면세'],
 ].map(([value, label]) => ({ value, label }));
+const wonPattern = /^\d{1,18}$/;
 const monetaryFields = [
   ['withholdingBase', '과세대상 (원)', true, '0'],
   ['incomeTax', '소득세 (원)', true, '0'],
@@ -40,6 +41,15 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
   onStale: () => void;
 }) {
   const [form] = Form.useForm<Fields>();
+  async function validateNetExpected() {
+    const { grossAmount, incomeTax, localTax, netExpected } = form.getFieldsValue();
+    if (![grossAmount, incomeTax, localTax, netExpected].every((value) => wonPattern.test(value))) return;
+    const expected = BigInt(grossAmount) - BigInt(incomeTax) - BigInt(localTax);
+    if (expected !== BigInt(netExpected)) {
+      throw new Error(`총지급액에서 소득세와 지방소득세를 뺀 금액은 ${expected.toLocaleString('ko-KR')}원입니다.`);
+    }
+  }
+
   const [editor, setEditor] = useState<ReviewEditor | AccountEditor>();
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -127,7 +137,18 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
           <Space wrap align="start">
             {monetaryFields.map(([key, label, required, min]) => (
               <Form.Item key={key} name={key} label={label}
-                rules={[{ required }, { pattern: /^\d{1,18}$/, message: '원 단위 금액을 입력하세요.' }]}>
+                dependencies={key === 'netExpected' ? ['grossAmount', 'incomeTax', 'localTax'] : required ? undefined : ['taxMode']}
+                rules={[
+                  required ? { required: true } : ({ getFieldValue }) => {
+                    const mode = getFieldValue('taxMode');
+                    return {
+                      required: mode === 'VAT_EXTRA' || mode === 'VAT_INCLUDED',
+                      message: key === 'supplyAmount' ? '공급가액을 입력하세요.' : 'VAT 금액을 입력하세요.',
+                    };
+                  },
+                  { pattern: wonPattern, message: '원 단위 금액을 입력하세요.' },
+                  ...(key === 'netExpected' ? [{ validator: validateNetExpected }] : []),
+                ]}>
                 <InputNumber stringMode min={min} max="999999999999999999" precision={0} />
               </Form.Item>
             ))}

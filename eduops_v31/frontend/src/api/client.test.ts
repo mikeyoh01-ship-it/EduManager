@@ -1,9 +1,36 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest, clearCachedCsrf } from './client';
+import { apiRequest, clearCachedCsrf, setUnauthorizedHandler } from './client';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   clearCachedCsrf();
+  setUnauthorizedHandler(null);
+});
+
+it('cancels a pending logout token request before the POST is sent', async () => {
+  const controller = new AbortController();
+  const fetchRequest = vi.fn((_path: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+    init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+  }));
+  vi.stubGlobal('fetch', fetchRequest);
+  const result = apiRequest('/api/auth/logout', { method: 'POST', signal: controller.signal });
+  controller.abort();
+  await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+  expect(fetchRequest).toHaveBeenCalledOnce();
+  expect(fetchRequest.mock.calls[0][0]).toBe('/api/auth/csrf');
+});
+
+it('ignores a cancelled session response but handles a current 401', async () => {
+  const onUnauthorized = vi.fn();
+  setUnauthorizedHandler(onUnauthorized);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+  const controller = new AbortController();
+  const previous = apiRequest('/api/auth/me', { signal: controller.signal });
+  controller.abort();
+  await expect(previous).rejects.toMatchObject({ status: 401 });
+  expect(onUnauthorized).not.toHaveBeenCalled();
+  await expect(apiRequest('/api/auth/me')).rejects.toMatchObject({ status: 401 });
+  expect(onUnauthorized).toHaveBeenCalledOnce();
 });
 
 describe('apiRequest DELETE', () => {

@@ -972,6 +972,23 @@ class AuthAndRbacIntegrationTest {
                     .isEqualTo("INSTRUCTOR_PAYMENT_TAX_NOT_VERIFIED");
             jdbcTemplate.update("UPDATE edu.instructor_payment SET gross_amount = 120000, net_expected = 117000 WHERE id = ?", id);
 
+            jdbcTemplate.update("UPDATE edu.instructor_payment SET source_net = 117000.0001 WHERE id = ?", id);
+            var sourceMismatch = postBookPayment(path + "/approve", approver, UUID.randomUUID(), "{\"version\":5}");
+            assertThat(sourceMismatch.getResponse().getStatus()).isEqualTo(409);
+            assertThat(objectMapper.readTree(sourceMismatch.getResponse().getContentAsString()).get("code").asString())
+                    .isEqualTo("INSTRUCTOR_PAYMENT_SOURCE_NET_MISMATCH");
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT status = 'REVIEWED' AND version = 5 AND approved_by IS NULL AND source_net = 117000.0001
+                    FROM edu.instructor_payment WHERE id = ?
+                    """, Boolean.class, id)).isTrue();
+
+            jdbcTemplate.update("UPDATE edu.instructor_payment SET source_net = 117000.0000, actual_paid = 0 WHERE id = ?", id);
+            var paidMismatch = postBookPayment(path + "/approve", approver, UUID.randomUUID(), "{\"version\":5}");
+            assertThat(paidMismatch.getResponse().getStatus()).isEqualTo(409);
+            assertThat(objectMapper.readTree(paidMismatch.getResponse().getContentAsString()).get("code").asString())
+                    .isEqualTo("INSTRUCTOR_PAYMENT_ACTUAL_PAID_MISMATCH");
+            jdbcTemplate.update("UPDATE edu.instructor_payment SET actual_paid = NULL WHERE id = ?", id);
+
             var start = new CyclicBarrier(2);
             UUID firstKey = UUID.randomUUID();
             UUID secondKey = UUID.randomUUID();
@@ -1047,8 +1064,10 @@ class AuthAndRbacIntegrationTest {
                 """, payee, otherPayee, otherInstructor);
         jdbcTemplate.update("""
                 INSERT INTO edu.instructor_payment (organization_id, payee_id, business_year, season_code, purpose,
-                    tax_mode, original_period, base_fee, source_net, reimbursed_amount)
-                VALUES (?, ?, 2026, 'WINTER', '가상 이관 이력', 'REVIEW', '가상 원본 기간', 5, 4.2500, 0)
+                    tax_mode, original_period, base_fee, source_net, reimbursed_amount, other_amount,
+                    withholding_base, income_tax, local_tax, vat_amount, net_expected, actual_paid)
+                VALUES (?, ?, 2026, 'WINTER', '가상 이관 이력', 'REVIEW', '가상 원본 기간', 5, 4.2500, 0, 7,
+                    12, 2, 1, 0, 9, 8)
                 """, org, payee);
         UUID staff = createSeedUser("payment.staff", "가상 초안 요청자", "TestPass!2026#", false, "STAFF");
         UUID finance = createSeedUser("payment.finance", "가상 지급 재무", "TestPass!2026#", false, "FINANCE");
@@ -1113,13 +1132,37 @@ class AuthAndRbacIntegrationTest {
             mockMvc.perform(get(api).session(requester).param("year", "2026").param("season", "WINTER"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(3))
                     .andExpect(jsonPath("$.rows[0].baseFee").doesNotExist())
-                    .andExpect(jsonPath("$.totals.baseFee").doesNotExist());
+                    .andExpect(jsonPath("$.totals").isEmpty()).andExpect(jsonPath("$.missingCounts").isEmpty());
             mockMvc.perform(get(api).session(financial).param("year", "2026").param("season", "WINTER").param("size", "1"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(1))
                     .andExpect(jsonPath("$.totals.baseFee").value("1000000000000000004"))
                     .andExpect(jsonPath("$.totals.reimbursedAmount").value("0"))
+                    .andExpect(jsonPath("$.totals.otherAmount").value("7"))
+                    .andExpect(jsonPath("$.totals.withholdingBase").value("12"))
+                    .andExpect(jsonPath("$.totals.withholdingTax").value("3"))
+                    .andExpect(jsonPath("$.totals.vatAmount").value("0"))
+                    .andExpect(jsonPath("$.totals.netExpected").value("9"))
+                    .andExpect(jsonPath("$.totals.sourceNet").value("4.2500"))
+                    .andExpect(jsonPath("$.totals.actualPaid").value("8"))
+                    .andExpect(jsonPath("$.missingCounts.sourceNet").value(2))
+                    .andExpect(jsonPath("$.missingCounts.withholdingTax").value(2))
                     .andExpect(jsonPath("$.missingCounts.reimbursedAmount").value(1));
+            mockMvc.perform(get(api).session(financial).param("size", "1").param("sort", "baseFee,asc"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].baseFee").value("5"))
+                    .andExpect(jsonPath("$.totals.baseFee").value("1000000000000000004"));
+            mockMvc.perform(get(api).session(financial).param("size", "1").param("page", "2").param("sort", "baseFee,asc"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].baseFee").value("999999999999999999"));
+            mockMvc.perform(get(api).session(financial).param("size", "1").param("sort", "baseFee,desc"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].baseFee").value("999999999999999999"));
+            mockMvc.perform(get(api).session(requester).param("sort", "actualPaid,desc"))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get(api).session(requester).param("sort", "purpose,desc"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].purpose").value("가상 이관 이력"));
+            mockMvc.perform(get(api).session(financial).param("sort", "unknown,asc"))
+                    .andExpect(status().isBadRequest());
             mockMvc.perform(get(api).session(financial).param("keyword", "이관 이력"))
+                    .andExpect(jsonPath("$.totals.sourceNet").value("4.2500"))
+                    .andExpect(jsonPath("$.missingCounts.sourceNet").value(0))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].originalPeriod").value("가상 원본 기간"))
                     .andExpect(jsonPath("$.rows[0].sourceNet").value("4.2500"));
             mockMvc.perform(get(api).session(financial).param("organizationId", org.toString()).param("size", "1"))
@@ -1129,6 +1172,7 @@ class AuthAndRbacIntegrationTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(3))
                     .andExpect(jsonPath("$.totals.baseFee").doesNotExist());
             mockMvc.perform(get(api).session(financial).param("organizationId", otherOrg.toString()))
+                    .andExpect(jsonPath("$.totals").isEmpty()).andExpect(jsonPath("$.missingCounts.actualPaid").value(0))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(0));
             mockMvc.perform(get(api).session(loginAs("auditor.tester", "TestPass!2026#"))
                             .param("organizationId", org.toString()))

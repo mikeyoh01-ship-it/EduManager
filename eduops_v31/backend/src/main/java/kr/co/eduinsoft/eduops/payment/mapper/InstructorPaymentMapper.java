@@ -11,9 +11,10 @@ import java.util.UUID;
 public interface InstructorPaymentMapper {
     boolean hasMatchingDraft(@Param("scope") Scope scope, @Param("draft") Draft draft);
     List<Row> findPage(@Param("filter") Filter filter, @Param("finance") boolean finance,
+            @Param("sortField") String sortField, @Param("ascending") boolean ascending,
             @Param("limit") int limit, @Param("offset") long offset);
     long count(@Param("filter") Filter filter);
-    Totals totals(@Param("filter") Filter filter);
+    List<AmountTotal> totals(@Param("filter") Filter filter);
     List<RunOption> runs(@Param("scope") Scope scope);
     List<PayeeOption> payees(@Param("scope") Scope scope, @Param("runId") UUID runId);
     Creation findCreation(@Param("scope") Scope scope, @Param("key") UUID key);

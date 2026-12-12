@@ -96,6 +96,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [refresh, setRefresh] = useState(0);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CourseRun>();
+  const [copySource, setCopySource] = useState<CourseRun>();
   const [statusEditor, setStatusEditor] = useState<CourseRun>();
   const [nextStatus, setNextStatus] = useState('');
   const [saving, setSaving] = useState(false);
@@ -160,22 +161,34 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     return () => request.abort();
   }, [filterOptionsRefresh]);
 
-  function openCreate() {
+  function openCreate(source?: CourseRun) {
+    setCopySource(source);
     setError('');
     setOpen(true); setEditing(undefined); setSaveError(''); setCreateKey('');
     form.resetFields();
-    void loadEditorOptions(true);
+    void loadEditorOptions(true, source);
   }
 
-  async function loadEditorOptions(forCreation: boolean) {
+  async function loadEditorOptions(forCreation: boolean, source?: CourseRun) {
     setOptionsError('');
     setOptionsLoading(true);
     try {
-      const data = options ?? await apiRequest<Options>(`${endpoint}/options`);
+      const data = (!source && options) || await apiRequest<Options>(`${endpoint}/options`);
       setOptions(data);
       if (forCreation) {
-        const firstSeason = data.seasons.find((item) => item.businessYear === currentYear);
-        form.setFieldsValue({ businessYear: currentYear, seasonCode: firstSeason?.seasonCode, scheduleStatus: 'UNCONFIRMED' });
+        const seasons = data.seasons.filter((item) => item.businessYear === currentYear);
+        const currentSeason = currentEducationPeriod().season;
+        const selected = seasons.find((item) => item.seasonCode === currentSeason) ?? seasons[0];
+        form.setFieldsValue({ businessYear: currentYear, seasonCode: selected?.seasonCode, scheduleStatus: 'UNCONFIRMED' });
+        if (source) {
+          const course = data.courses.find((item) => item.id === source.courseId);
+          const organization = data.organizations.find((item) => item.id === source.organizationId);
+          form.setFieldsValue({
+            organizationId: organization?.id, courseId: course?.id, revisionId: course?.revisionId,
+            timeSlot: source.timeSlot ?? undefined, lectureHours: source.lectureHours ?? course?.defaultHours ?? undefined,
+            headcount: source.headcount ?? undefined,
+          });
+        }
       }
     } catch (cause) {
       setOptionsError(cause instanceof ApiClientError ? cause.message : forCreation
@@ -184,6 +197,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   }
 
   function openEdit(row: CourseRun) {
+    setCopySource(undefined);
     setError('');
     setEditing(row); setSaveError(''); setCreateKey(''); setOpen(true);
     form.setFieldsValue({ organizationId: row.organizationId, businessYear: row.businessYear, seasonCode: row.seasonCode,
@@ -390,8 +404,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       renderCell: (row) => row.startDate && row.endDate ? `${row.startDate} ~ ${row.endDate}` : '미정' },
     { key: 'status', title: '진행상태', align: 'center', width: 110, renderCell: (row) => <Tag>{statusLabels[row.status] ?? row.status}</Tag> },
   ];
-  if (canUpdateRun || canReadSchedule || canReadDeadlines) columns.push({ key: 'actions', title: '관리', align: 'center', width: 440,
+  if (canCreate || canUpdateRun || canReadSchedule || canReadDeadlines) columns.push({ key: 'actions', title: '관리', align: 'center', width: canCreate ? 500 : 440,
     renderCell: (row) => <>
+      {canCreate && <Button size="small" disabled={loading} onClick={() => openCreate(row)}>복제</Button>}
       {canUpdateRun && <>
       <Button size="small" disabled={loading} onClick={() => openEdit(row)}>수정</Button>
       <Button size="small" disabled={loading} onClick={() => { setError(''); setSaveError(''); setStatusEditor(row); setNextStatus(''); }}>상태변경</Button>
@@ -449,12 +464,13 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
           setPage(1);
         }}>정산 지연만</Checkbox>}
       </>}
-      actions={canCreate && <Button type="primary" onClick={openCreate}>교육 개설 등록</Button>} />
-    <Modal title={editing ? '교육 개설 수정' : '교육 개설 등록'} open={open} forceRender okText={editing ? '저장' : '등록'} cancelText="취소" confirmLoading={saving || optionsLoading}
+      actions={canCreate && <Button type="primary" onClick={() => openCreate()}>교육 개설 등록</Button>} />
+    <Modal title={editing ? '교육 개설 수정' : copySource ? '교육 개설 복제' : '교육 개설 등록'} open={open} forceRender okText={editing ? '저장' : '등록'} cancelText="취소" confirmLoading={saving || optionsLoading}
       okButtonProps={{ disabled: optionsLoading || Boolean(optionsError) }}
       onOk={() => form.submit()} onCancel={() => { if (!saving && !optionsLoading) setOpen(false); }}>
       {optionsError && <Alert type="error" showIcon message={optionsError}
-        action={<Button size="small" onClick={() => void loadEditorOptions(!editing)}>다시 시도</Button>} />}
+        action={<Button size="small" onClick={() => void loadEditorOptions(!editing, copySource)}>다시 시도</Button>} />}
+      {copySource && <Alert type="info" showIcon message="최신 표준 과정을 기준으로 개설합니다. 비어 있는 기관과 과정은 다시 선택해 주세요. 일정·강사 배정·금액·정산 내역은 복사되지 않습니다." />}
       {saveError && <Alert type="error" showIcon message={saveError} />}
       <Form form={form} layout="vertical" disabled={saving || optionsLoading || Boolean(optionsError)} onFinish={(values) => editing ? updateDetails(values) : create(values)}
         onValuesChange={() => { if (createKey) setCreateKey(''); }}>

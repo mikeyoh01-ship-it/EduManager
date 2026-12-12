@@ -10,10 +10,27 @@
 npm ci
 npm run typecheck
 npm run test:ci -- --maxWorkers=2 --testTimeout=25000
+npm run check:bundles
 npm run build
 ```
 
+`npm run check:bundles`는 디스크에 결과를 쓰지 않고 배포용 번들을 분석한다. 세션 확인, 로그인, 인증 후 공통 화면에 필요한 자바스크립트의 누적 크기와 gzip 크기를 바이트 단위로 출력한다. 로그인과 인증 후 공통 화면의 수치는 각각 세션 확인 코드를 포함하므로 서로 더하지 않는다. 개별 업무 화면은 별도로 로드한다.
+
+이 명령은 세션 확인 단계에서 로그인·업무 화면과 차트 라이브러리를 불러오지 않는지 검사한다. 로그인 단계에서는 업무용 라우터와 날짜 라이브러리도 로딩 대상에서 제외한다. 비밀번호 변경 창을 미리 불러오거나 개별 자바스크립트 파일이 500KB를 넘으면 검사에 실패한다.
+
 백엔드는 Java 21과 별도의 PostgreSQL 17 테스트 DB를 준비한 후 `backend/`에서 Maven Wrapper의 `verify`를 실행한다. 테스트 DB 준비와 환경 변수는 [CI 템플릿](ops/github/ci.yml.example)을 참고한다.
+
+### ClamAV를 포함한 백엔드 전체 검증
+
+PowerShell에서 이 README가 있는 디렉터리를 열고 실행한다.
+
+```powershell
+./ops/docker/verify-backend.ps1
+```
+
+Docker의 로컬 이미지 `postgres:17-bookworm`, `maven:3.9-eclipse-temurin-21`, `clamav/clamav-debian:latest`와 Maven 의존성이 채워진 Docker 볼륨 `eduops-m2`가 필요하다. 다른 로컬 ClamAV 이미지나 캐시 볼륨을 사용하려면 `-ClamImage`, `-MavenCache`로 지정한다. 캐시 볼륨의 루트에는 `repository` 디렉터리가 있어야 한다.
+
+스크립트는 소스와 캐시를 읽기 전용으로 연결하고 외부 네트워크 없이 임시 PostgreSQL과 ClamAV에서 Maven `verify`를 실행한다. ClamAV에는 테스트용 합성 서명만 넣는다. 이 검증은 엑셀 업로드 차단과 장애 복구 동작을 확인하며 운영 서명의 최신 여부는 별도로 점검한다. 실연동 테스트가 보고서에 없거나 건너뛴 테스트가 있으면 실패로 처리한다. 종료 시 임시 컨테이너를 정리하며 빌드 결과는 보관하지 않는다.
 
 ## 프로젝트 문서
 

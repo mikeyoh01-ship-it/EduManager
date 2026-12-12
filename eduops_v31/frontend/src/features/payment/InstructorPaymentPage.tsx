@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { comparedAmount, formatAmount } from './paymentAmounts';
 import { Alert, Button, InputNumber, Select, Space } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
@@ -7,6 +8,8 @@ import type { ApiPageResponse } from '../../types/api';
 import { InstructorPaymentDraftModal } from './InstructorPaymentDraftModal';
 import { InstructorPaymentReviewModal } from './InstructorPaymentReviewModal';
 import { InstructorPaymentWorkflowModal, type EditablePayment, type PaymentAction } from './InstructorPaymentWorkflowModal';
+
+const defaultSort = 'businessYear,desc';
 
 interface PaymentRow extends EditablePayment {
   ownRequest: boolean;
@@ -23,9 +26,6 @@ interface PaymentRow extends EditablePayment {
   withholdingBase: string | null;
   vatAmount: string | null;
   withholdingTax: string | null;
-  netExpected: string | null;
-  sourceNet: string | null;
-  actualPaid: string | null;
 }
 
 const seasons: Record<string, string> = {
@@ -40,18 +40,11 @@ const statuses: Record<string, string> = {
   PARTIAL: '부분 지급', PAID: '지급 완료', REVERSED: '취소·정정', REVIEW_REQUIRED: '검토 필요',
 };
 const amounts = [
-  ['baseFee', '기본금액'], ['materialFee', '교안비'], ['reimbursedAmount', '실비'], ['withholdingBase', '과세대상'],
+  ['baseFee', '기본금액'], ['materialFee', '교안비'], ['otherAmount', '기타비용'],
+  ['reimbursedAmount', '실비'], ['withholdingBase', '과세대상'],
   ['vatAmount', 'VAT'], ['withholdingTax', '원천징수액'], ['netExpected', '실지급 예정액'],
   ['sourceNet', '원본 실지급액'], ['actualPaid', '실제 지급액'],
 ] as const;
-const subtotalKeys = ['baseFee', 'materialFee', 'reimbursedAmount'] as const;
-
-function formatAmount(value: unknown) {
-  if (typeof value !== 'string') return '미확인';
-  const [integer, fraction] = value.replace(/^-/, '').split('.');
-  const sign = value.startsWith('-') ? '-' : '';
-  return `${sign}${BigInt(integer).toLocaleString('ko-KR')}${fraction === undefined ? '' : `.${fraction}`}`;
-}
 
 export function InstructorPaymentPage({ organizationId }: { organizationId?: string }) {
   const { user, hasPermission } = useAuth();
@@ -61,6 +54,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   const [keyword, setKeyword] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState(defaultSort);
   const [size, setSize] = useState(20);
   const [result, setResult] = useState<ApiPageResponse<PaymentRow>>();
   const [loading, setLoading] = useState(true);
@@ -76,6 +70,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     if (year !== null) params.set('year', String(year));
     if (season) params.set('season', season);
     if (organizationId) params.set('organizationId', organizationId);
+    if (sort !== defaultSort) params.set('sort', sort);
     setLoading(true);
     setResult(undefined);
     setError('');
@@ -94,31 +89,36 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
       })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [page, size, search, year, season, refresh, organizationId]);
+  }, [page, size, search, year, season, refresh, organizationId, sort]);
 
   const columns: GridColumnMeta<PaymentRow>[] = [
-    { key: 'businessYear', title: '연도', align: 'center', width: 95 },
+    { key: 'businessYear', title: '연도', align: 'center', sortable: true, width: 95 },
     { key: 'seasonCode', title: '분기', align: 'center', width: 95, renderCell: (row) => seasons[row.seasonCode] ?? row.seasonCode },
-    { key: 'paymentKind', title: '지급구분', align: 'left', width: 110 },
-    { key: 'organizationName', title: '기관', align: 'left', width: 160 },
-    { key: 'purpose', title: '지급사유', align: 'left', width: 180 },
-    { key: 'payeeName', title: '지급대상', align: 'left', width: 140 },
-    { key: 'courseName', title: '교육', align: 'left', width: 160 },
+    { key: 'paymentKind', title: '지급구분', align: 'left', sortable: true, width: 110 },
+    { key: 'organizationName', title: '기관', align: 'left', sortable: true, width: 160 },
+    { key: 'purpose', title: '지급사유', align: 'left', sortable: true, width: 180 },
+    { key: 'payeeName', title: '지급대상', align: 'left', sortable: true, width: 140 },
+    { key: 'courseName', title: '교육', align: 'left', sortable: true, width: 160 },
     { key: 'originalPeriod', title: '강의기간', align: 'center', width: 205, renderCell: (row) =>
       row.originalPeriod || [row.lectureStartDate, row.lectureEndDate].filter(Boolean).join(' ~ ') || '미확인' },
     { key: 'taxMode', title: '세무구분', align: 'center', width: 125, renderCell: (row) => taxes[row.taxMode] ?? row.taxMode },
   ];
   if (canReadFinance) {
     for (const [key, title] of amounts) {
-      columns.push({ key, title, align: 'right', width: 130, renderCell: (row) => formatAmount(row[key]),
-        ...(subtotalKeys.some((field) => field === key) ? { footerValue: (totals: Record<string, unknown>) => (
-          <span title={`미확인 ${result?.missingCounts[key] ?? 0}건`}>{formatAmount(totals[key])}</span>
-        ) } : {}),
+      columns.push({ key, title, align: 'right', sortable: true, width: key === 'sourceNet' || key === 'actualPaid' ? 190 : 130,
+        renderCell: (row) => key === 'sourceNet' || (key === 'actualPaid' && row.status === 'PAID')
+          ? comparedAmount(row[key], row.netExpected) : formatAmount(row[key]),
+        footerValue: (totals) => {
+          const missing = result?.missingCounts?.[key] ?? 0;
+          return <><span>{formatAmount(totals[key])}</span>
+            {missing > 0 && <div className="edu-unconfirmed">미확인 {missing.toLocaleString('ko-KR')}건</div>}
+          </>;
+        },
       });
     }
   }
   columns.push({ key: 'status', title: '상태', align: 'center', width: 105, renderCell: (row) => statuses[row.status] ?? row.status });
-  if (canReadFinance) columns.push({ key: 'paidDate', title: '지급일', align: 'center', width: 120 });
+  if (canReadFinance) columns.push({ key: 'paidDate', title: '지급일', align: 'center', sortable: true, width: 120 });
   columns.push({ key: 'note', title: '비고', align: 'left', width: 160 });
   const canEdit = hasPermission('INSTRUCTOR_PAYMENT', 'UPDATE');
   const canSubmit = hasPermission('INSTRUCTOR_PAYMENT', 'SUBMIT');
@@ -147,10 +147,11 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="instructor-payments" historyType={organizationId ? 'organization-history' : undefined}
       columns={columns} rows={result?.rows ?? []}
-      totalCount={result?.totalCount ?? 0} totals={result?.totals} page={page} pageSize={size} sort="businessYear,desc"
+      totalCount={result?.totalCount ?? 0} totals={result?.totals} page={page} pageSize={size} sort={sort}
       keyword={keyword} loading={loading} loadFailed={!!error} onKeywordChange={setKeyword}
       onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); }}
-      onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(1); }} onSortChange={() => undefined}
+      onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(1); }}
+      onSortChange={(value) => { setSort(value); setPage(1); }}
       filters={<Space wrap>
         <InputNumber aria-label="업무연도" placeholder="전체 연도" value={year} min={2000} max={2200}
           precision={0} onChange={(value) => { setYear(value); setPage(1); }} />
