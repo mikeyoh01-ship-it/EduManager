@@ -11,6 +11,7 @@ import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
 import type { ApiPageResponse } from '../../types/api';
 import { ContractDeadlineModal } from './ContractDeadlineModal';
+import { CourseEvidenceModal } from './CourseEvidenceModal';
 import { TaskChecklistPage } from '../task/TaskChecklistPage';
 
 interface CourseRun {
@@ -67,6 +68,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const canReadSchedule = !organizationId && hasPermission('COURSE_RUN', 'READ');
   const canReadDeadlines = !organizationId && hasPermission('TASK', 'READ');
   const [deadlineRun, setDeadlineRun] = useState<CourseRun>();
+  const canReadEvidence = !organizationId && hasPermission('ATTACHMENT', 'READ');
+  const [evidenceRun, setEvidenceRun] = useState<CourseRun>();
   const [checklistRun, setChecklistRun] = useState<CourseRun>();
   const [result, setResult] = useState<ApiPageResponse<CourseRun>>();
   const [listError, setListError] = useState('');
@@ -404,7 +407,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       renderCell: (row) => row.startDate && row.endDate ? `${row.startDate} ~ ${row.endDate}` : '미정' },
     { key: 'status', title: '진행상태', align: 'center', width: 110, renderCell: (row) => <Tag>{statusLabels[row.status] ?? row.status}</Tag> },
   ];
-  if (canCreate || canUpdateRun || canReadSchedule || canReadDeadlines) columns.push({ key: 'actions', title: '관리', align: 'center', width: canCreate ? 500 : 440,
+  if (canCreate || canUpdateRun || canReadSchedule || canReadDeadlines || canReadEvidence) columns.push({
+    key: 'actions', title: '관리', align: 'center', width: (canCreate ? 500 : 440) + (canReadEvidence ? 60 : 0),
     renderCell: (row) => <>
       {canCreate && <Button size="small" disabled={loading} onClick={() => openCreate(row)}>복제</Button>}
       {canUpdateRun && <>
@@ -417,6 +421,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       </>}
       {canReadDeadlines && <Button size="small" onClick={() => setDeadlineRun(row)}>계약 기한</Button>}
       {canReadDeadlines && <Button size="small" onClick={() => setChecklistRun(row)}>체크리스트</Button>}
+      {canReadEvidence && <Button size="small" onClick={() => setEvidenceRun(row)}>증빙</Button>}
     </> });
   if (canFinance) columns.push(
     { key: 'settlementDelayed', title: '정산 지연', align: 'center', width: 110,
@@ -440,6 +445,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       footer={null} onCancel={() => setChecklistRun(undefined)}>
       <TaskChecklistPage runId={checklistRun.id} />
     </Modal>}
+    {canReadEvidence && evidenceRun && <CourseEvidenceModal runId={evidenceRun.id} courseName={evidenceRun.courseName}
+      canUpload={hasPermission('ATTACHMENT', 'CREATE')} canDownload={hasPermission('ATTACHMENT', 'DOWNLOAD')}
+      onClose={() => setEvidenceRun(undefined)} />}
     {deadlineRun && <ContractDeadlineModal runId={deadlineRun.id} courseName={deadlineRun.courseName}
       canUpdate={hasPermission('TASK', 'UPDATE')} onClose={() => setDeadlineRun(undefined)} />}
     {error && <Alert type="error" showIcon message={error} />}

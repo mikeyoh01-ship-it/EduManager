@@ -44,5 +44,5 @@ public final class InstructorPayment {
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal withholdingTax,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal netExpected,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal sourceNet,
-            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal actualPaid) { }
+            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal actualPaid, Integer batchNo) { }
 }

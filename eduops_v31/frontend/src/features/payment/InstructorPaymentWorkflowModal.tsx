@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Alert, Descriptions, Form, Input, InputNumber, Modal } from 'antd';
-import { amountsDiffer, comparedAmount, formatAmount } from './paymentAmounts';
+import { Alert, Checkbox, Descriptions, Form, Input, InputNumber, Modal } from 'antd';
+import { amountsDiffer, comparedAmount, formatAmount, transferBalance } from './paymentAmounts';
 import { ApiClientError, apiRequest } from '../../api/client';
 
 export interface EditablePayment {
@@ -26,16 +26,17 @@ interface Fields {
   amounts?: Record<string, string | null>;
 }
 
-export type PaymentAction = 'edit' | 'submit' | 'review' | 'approve';
+export type PaymentAction = 'edit' | 'submit' | 'review' | 'approve' | 'confirm-transfer';
 const titles: Record<PaymentAction, string> = {
   edit: '지급 초안 수정', submit: '지급요청 제출', review: '지급 검토 완료', approve: '지급 승인',
+  'confirm-transfer': '이체 확인',
 };
 const amountFields = [
   ['baseFee', '기본금액 (원)'], ['materialFee', '교안비 (원)'],
   ['otherAmount', '기타비용 (원)'], ['reimbursedAmount', '실비 (원)'],
 ] as const;
 
-function approvalIssue(payment: EditablePayment, canReadFinance: boolean) {
+export function approvalIssue(payment: EditablePayment, canReadFinance: boolean) {
   if (!canReadFinance) return '지급 승인에는 재무 조회 권한이 필요합니다.';
   const { netExpected, sourceNet, actualPaid } = payment;
   if (netExpected == null || BigInt(netExpected) <= 0n) return '세무 검토에서 실지급 예정액을 먼저 확정해 주세요.';
@@ -58,11 +59,25 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
   const [error, setError] = useState('');
   const inFlight = useRef(false);
   const key = useRef<string | undefined>(undefined);
+  const confirming = action === 'confirm-transfer';
+  const [amount, setAmount] = useState('');
+  const [paidDate, setPaidDate] = useState('');
+  const [transferRef, setTransferRef] = useState('');
+  const [evidenceChecked, setEvidenceChecked] = useState(false);
+  const [partial, setPartial] = useState(false);
+  const remaining = confirming ? transferBalance(payment.netExpected, payment.actualPaid) : null;
+  const entered = /^[1-9]\d{0,17}$/.test(amount) ? BigInt(amount) : null;
+  const matches = remaining != null && entered != null && (partial ? entered < remaining : entered === remaining);
+  const validRef = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/.test(transferRef);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+  const invalidTransfer = confirming && (!canReadFinance || !matches || !paidDate || paidDate > today ||
+    !validRef || !evidenceChecked || amountsDiffer(payment.sourceNet, payment.netExpected));
+  const confirmLabel = partial ? '부분 지급 기록' : '지급 완료 기록';
   const issue = action === 'approve' ? approvalIssue(payment, canReadFinance) : undefined;
   const endpoint = `/api/instructor-payments/${payment.id}`;
 
   async function save(values?: Fields) {
-    if (inFlight.current || stale || issue) return;
+    if (inFlight.current || stale || issue || invalidTransfer) return;
     inFlight.current = true;
     setSaving(true);
     setError('');
@@ -77,7 +92,8 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
         key.current ??= crypto.randomUUID();
         await apiRequest(`${endpoint}/${action}`, {
           method: 'POST', headers: { 'Idempotency-Key': key.current },
-          body: JSON.stringify({ version: payment.version }),
+          body: JSON.stringify({ version: payment.version,
+            ...(confirming ? { amount, paidDate, transferRef, evidenceChecked, partial: partial || undefined } : {}) }),
         });
       }
       onSaved();
@@ -95,8 +111,8 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
   }
 
   return (
-    <Modal open title={titles[action]} okText={action === 'edit' ? '저장' : titles[action]} cancelText="닫기"
-      confirmLoading={saving} okButtonProps={{ disabled: stale || Boolean(issue) }}
+    <Modal open title={titles[action]} okText={confirming ? confirmLabel : action === 'edit' ? '저장' : titles[action]} cancelText="닫기"
+      confirmLoading={saving} okButtonProps={{ disabled: stale || Boolean(issue) || invalidTransfer }}
       onOk={() => { if (action === 'edit') form.submit(); else void save(); }}
       onCancel={() => { if (!inFlight.current) onClose(); }}>
       {error && <Alert type="error" showIcon message={error}
@@ -116,11 +132,38 @@ export function InstructorPaymentWorkflowModal({ payment, action, canReadFinance
         ))}
         <Form.Item name="note" label="비고"><Input.TextArea maxLength={2000} /></Form.Item>
       </Form> : <p>{payment.payeeName} · {payment.purpose}</p>}
-      {action === 'approve' && canReadFinance && !stale && <Descriptions column={1} size="small" bordered>
+      {(action === 'approve' || confirming) && canReadFinance && !stale && <Descriptions column={1} size="small" bordered>
         <Descriptions.Item label="실지급 예정액 (원)">{formatAmount(payment.netExpected)}</Descriptions.Item>
         <Descriptions.Item label="원본 실지급액 (원)">{comparedAmount(payment.sourceNet, payment.netExpected)}</Descriptions.Item>
-        <Descriptions.Item label="실제 지급액 (원)">{comparedAmount(payment.actualPaid, payment.netExpected)}</Descriptions.Item>
+        <Descriptions.Item label="실제 지급액 (원)">{confirming ? formatAmount(payment.actualPaid) :
+          comparedAmount(payment.actualPaid, payment.netExpected)}</Descriptions.Item>
+        {confirming && <Descriptions.Item label="지급 잔액 (원)">{formatAmount(remaining?.toString())}</Descriptions.Item>}
       </Descriptions>}
+      {confirming && canReadFinance && !stale && <Form layout="vertical" disabled={saving} component={false}>
+        <p>은행에서 이체한 내역을 기록합니다. 이 화면에서는 송금되지 않습니다.</p>
+        {amountsDiffer(payment.sourceNet, payment.netExpected) &&
+          <Alert type="warning" message="원본 실지급액과 예정액이 달라 지급을 완료할 수 없습니다." />}
+        <Checkbox checked={partial} disabled={saving || remaining == null || remaining <= 1n}
+          onChange={event => { setPartial(event.target.checked); setEvidenceChecked(false); }}>부분 지급</Checkbox>
+        <Form.Item label="실제 이체액 (원)" htmlFor="transfer-amount"
+          extra={<span aria-live="polite">{matches ? `이체 후 잔액 ${formatAmount((remaining - entered).toString())}원` :
+            partial ? '잔액보다 작은 금액을 원 단위로 입력하세요.' : '지급 잔액 전액을 입력하세요.'}</span>}>
+          <Input id="transfer-amount" inputMode="numeric" value={amount}
+            onChange={event => { setAmount(event.target.value); setEvidenceChecked(false); }} />
+        </Form.Item>
+        <Form.Item label="이체일" htmlFor="transfer-date" help="승인일과 직전 이체일보다 이르지 않은 날짜를 오늘까지 선택하세요.">
+          <Input id="transfer-date" type="date" max={today} value={paidDate}
+            onChange={event => { setPaidDate(event.target.value); setEvidenceChecked(false); }} />
+        </Form.Item>
+        <Form.Item label="이체 참조번호" htmlFor="transfer-ref"
+          help={transferRef && !validRef ? '영문 또는 숫자로 시작하고 영문, 숫자, . _ : / - 만 사용하세요.' : undefined}>
+          <Input id="transfer-ref" value={transferRef} maxLength={100}
+            onChange={event => { setTransferRef(event.target.value); setEvidenceChecked(false); }} />
+        </Form.Item>
+        <Checkbox checked={evidenceChecked} onChange={event => setEvidenceChecked(event.target.checked)}>
+          이체 증빙에서 지급대상, 금액, 이체일과 참조번호를 확인했습니다.
+        </Checkbox>
+      </Form>}
       {issue && <Alert type="warning" showIcon message={issue} />}
     </Modal>
   );

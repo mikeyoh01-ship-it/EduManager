@@ -94,11 +94,6 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     credentials: 'include',
   });
 
-  if (resp.status === 401 && !init.signal?.aborted && !path.startsWith('/api/auth/login') && onUnauthorizedHandler) {
-    cachedCsrf = null;
-    onUnauthorizedHandler();
-  }
-
   if (!resp.ok) {
     let payload: ApiErrorResponse = {
       code: 'HTTP_' + resp.status,
@@ -107,15 +102,26 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       requestId: resp.headers.get('X-Request-Id') || '',
     };
     try {
-      payload = (await resp.json()) as ApiErrorResponse;
+      payload = (await resp.json()) ?? payload;
     } catch {
       // keep fallback payload
+    }
+    if (resp.status === 401 && payload.code !== 'REAUTHENTICATION_FAILED' &&
+        !init.signal?.aborted && !path.startsWith('/api/auth/login') && onUnauthorizedHandler) {
+      cachedCsrf = null;
+      onUnauthorizedHandler();
     }
     throw new ApiClientError(resp.status, payload);
   }
 
   if (resp.status === 204) {
     return undefined as T;
+  }
+  if (resp.headers.get('Content-Type')?.split(';')[0] === 'application/octet-stream') {
+    return await resp.blob() as T;
+  }
+  if (resp.headers.get('Content-Type')?.split(';')[0] === 'application/octet-stream') {
+    return await resp.blob() as T;
   }
   if (method === 'DELETE') {
     const body = await resp.text();

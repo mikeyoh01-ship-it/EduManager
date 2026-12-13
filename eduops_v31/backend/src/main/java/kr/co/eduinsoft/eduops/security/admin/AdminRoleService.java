@@ -67,6 +67,7 @@ public class AdminRoleService {
             new PermissionCatalogItem("INSTRUCTOR_PAYMENT", "APPROVE", "지급 승인"),
             new PermissionCatalogItem("INSTRUCTOR_PAYMENT", "CONFIRM_TRANSFER", "이체 확인"),
             new PermissionCatalogItem("INSTRUCTOR_PAYMENT", "REVERSE", "지급 정정/취소"),
+            new PermissionCatalogItem("INSTRUCTOR_PAYMENT", "RECORD_TAX", "강사료 세금 신고·납부 기록"),
             new PermissionCatalogItem("INSTRUCTOR_PAYMENT", "DOWNLOAD", "지급내역 출력/CSV"),
             new PermissionCatalogItem("INSTRUCTOR_PAYMENT", "READ_FINANCE", "지급 금액 조회"),
             new PermissionCatalogItem("PAYEE_SECURE", "WRITE", "지급대상 민감정보 암호화 저장"),

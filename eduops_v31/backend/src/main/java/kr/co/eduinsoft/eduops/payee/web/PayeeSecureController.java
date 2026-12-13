@@ -16,6 +16,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -38,6 +41,19 @@ public class PayeeSecureController {
         this.auditService = auditService;
     }
 
+    @GetMapping("/registration")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequirePermission(resource = "PAYEE_SECURE", action = "WRITE")
+    public void checkRegistration(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID payeeId) {
+        service.checkRegistration(actor, payeeId);
+    }
+
+    @GetMapping("/revisions")
+    @RequirePermission(resource = "PAYEE_SECURE", action = "REVEAL")
+    public List<PayeeSecureRevision> revisions(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID payeeId) {
+        return service.revisions(actor, payeeId);
+    }
+
     @PutMapping("/{secureRecordId}")
     @RequirePermission(resource = "PAYEE_SECURE", action = "WRITE")
     public PayeeSecureRevision saveAccount(
@@ -51,7 +67,7 @@ public class PayeeSecureController {
                     request.bankName(), request.reasonCode());
         } catch (OpenBaoTransitClient.OpenBaoUnavailableException ex) {
             auditService.record(actor.getId(), actor.getLoginId(), "PAYEE_SECURE_WRITE", "PAYEE_SECURE",
-                    payeeId.toString(), "FAILURE",
+                    secureRecordId.toString(), "FAILURE",
                     Map.of("payeeId", payeeId.toString(), "reasonCode", request.reasonCode(), "reason", "CRYPTO_UNAVAILABLE"));
             throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "CRYPTO_UNAVAILABLE",
                     "민감정보 암호화 서비스를 사용할 수 없습니다.");
@@ -74,10 +90,14 @@ public class PayeeSecureController {
             @NotBlank @Size(max = 100) String accountHolder,
             @NotBlank @Size(max = 100) String bankName,
             @NotBlank @Pattern(regexp = "PAYMENT_PREPARATION|PAYMENT_CORRECTION|SETTLEMENT_RECONCILIATION") String reasonCode
-    ) { }
+    ) {
+        @Override public String toString() { return "SaveAccountRequest[REDACTED]"; }
+    }
 
     public record RevealRequest(
             @NotBlank @Size(max = 1024) String currentPassword,
             @NotBlank @Pattern(regexp = "PAYMENT_PREPARATION|PAYMENT_CORRECTION|SETTLEMENT_RECONCILIATION") String reasonCode
-    ) { }
+    ) {
+        @Override public String toString() { return "RevealRequest[REDACTED]"; }
+    }
 }

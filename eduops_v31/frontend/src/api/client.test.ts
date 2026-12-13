@@ -33,6 +33,25 @@ it('ignores a cancelled session response but handles a current 401', async () =>
   expect(onUnauthorized).toHaveBeenCalledOnce();
 });
 
+it('keeps the session when account reauthentication fails', async () => {
+  const expired = vi.fn();
+  setUnauthorizedHandler(expired);
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(Response.json({ token: 'token', headerName: 'X-XSRF-TOKEN' }))
+    .mockResolvedValueOnce(Response.json({ code: 'REAUTHENTICATION_FAILED' }, { status: 401 })));
+  await expect(apiRequest('/api/payees/p/secure-info/r/reveal', { method: 'POST' }))
+    .rejects.toMatchObject({ code: 'REAUTHENTICATION_FAILED' });
+  expect(expired).not.toHaveBeenCalled();
+});
+
+it('passes binary attachment responses through as blobs', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('test', {
+    headers: { 'Content-Type': 'application/octet-stream' },
+  })));
+  const result = await apiRequest<Blob>('/api/attachments/fixture/download');
+  expect(result.size).toBe(4);
+});
+
 describe('apiRequest DELETE', () => {
   const path = '/api/course-runs/run-id/assignments/assignment-id?version=1';
 

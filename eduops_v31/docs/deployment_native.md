@@ -93,6 +93,7 @@ bao secrets enable transit
 bao write -f transit/keys/payee-rrn type=aes256-gcm96
 bao write -f transit/keys/payee-account type=aes256-gcm96
 bao write -f transit/keys/payee-holder type=aes256-gcm96
+bao write -f transit/keys/attachment-dek type=aes256-gcm96
 bao auth enable approle
 ```
 암호화 역할 정책 예시 `edu-encrypt.hcl`:
@@ -100,8 +101,15 @@ bao auth enable approle
 path "transit/encrypt/payee-rrn" { capabilities = ["update"] }
 path "transit/encrypt/payee-account" { capabilities = ["update"] }
 path "transit/encrypt/payee-holder" { capabilities = ["update"] }
+path "transit/encrypt/attachment-dek" { capabilities = ["update"] }
 ```
 Create separate encrypt-only and decrypt-only policies and AppRoles. Grant only the matching `transit/encrypt/<key>` or `transit/decrypt/<key>` paths plus `auth/token/renew-self` (update). Keep token TTL at or below 24 hours; the service renews and re-authenticates using protected config-tree files. SecretID issuance/expiry and rotation must support application restart and re-login. The API uses the key names above for account and account-holder data; resident-ID support remains disabled pending lawful-basis approval.
+
+### 교육 증빙 파일 (V47)
+
+복호화 역할에는 `transit/decrypt/attachment-dek`의 update 권한을 추가한다. 앱 계정만 접근할 수 있는 `/var/lib/eduops/files/course-evidence`에 암호문이 저장된다. 파일 이름은 증빙 UUID이며 실제 파일명은 권한이 있는 사용자의 목록에 표시하기 위해 DB에 보존한다. 이 디렉터리를 Apache 정적 경로에 연결하지 않는다.
+
+운영 전 합성 파일로 등록, 다운로드, ClamAV 중단 시 차단, 백업 복구 후 원본 해시 일치를 확인한다. DB, 파일, 키 버전을 함께 대조한다. `retention_until`이 지난 파일은 목록과 다운로드에서 제외된다. 신규 증빙의 보존기간 자동 지정과 영구 파기는 별도 정책이 필요하다.
 
 ## 4. 로컬 개발 및 빌드
 Windows/WSL에서 IntelliJ Java21 SDK, Maven Runner JDK21, Node24 LTS, PostgreSQL17 개발 DB, 격리된 OpenBao dev 환경(가상자료만). Git checkout 후 backend 및 frontend 개별 실행. Spring Initializr에서 Java21/Maven/JAR, Spring Boot 지원 4.x 및 MyBatis 대응 버전 선택. Boot 4.0.x baseline은 Web MVC starter(`spring-boot-starter-webmvc`), security, validation, actuator, micrometer-registry-prometheus, JDBC driver, mybatis-spring-boot-starter 4.0.x, poi-ooxml, flyway-core 및 flyway-database-postgresql. Boot BOM 관리 버전은 중복 지정 금지. POI 및 MyBatis는 버전 명시. Maven wrapper 생성 및 커밋, Node/npm 버전 기록. `npm create vite@latest frontend -- --template react-ts`는 새 프로젝트 초기화 시에만; 생성 결과 버전 검토 및 lockfile 확정. `npm install antd @tanstack/react-table echarts dayjs` 후 lockfile 커밋.

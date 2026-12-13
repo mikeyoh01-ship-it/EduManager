@@ -48,6 +48,17 @@ public class PayeeSecureService {
     }
 
     @Transactional
+    public void checkRegistration(EduUserPrincipal actor, UUID payeeId) {
+        requireScope(actor, payeeId, "WRITE", payeeId);
+    }
+
+    @Transactional
+    public List<PayeeSecureRevision> revisions(EduUserPrincipal actor, UUID payeeId) {
+        requireScope(actor, payeeId, "REVEAL", payeeId);
+        return mapper.listAccountRevisions(payeeId);
+    }
+
+    @Transactional
     public PayeeSecureRevision saveAccount(
             EduUserPrincipal actor,
             UUID payeeId,
@@ -66,13 +77,8 @@ public class PayeeSecureService {
         if (priorRevision != null) {
             return priorRevision;
         }
-        mapper.lockPayeeWrites(payeeId);
         if (mapper.findActivePayee(payeeId) == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "PAYEE_NOT_FOUND", "지급대상을 찾을 수 없습니다.");
-        }
-        priorRevision = mapper.findRevisionSummary(payeeId, secureRecordId);
-        if (priorRevision != null) {
-            return priorRevision;
         }
 
         int revisionNo = mapper.nextRevisionNo(payeeId);
@@ -137,6 +143,8 @@ public class PayeeSecureService {
     }
 
     private void requireScope(EduUserPrincipal actor, UUID payeeId, String action, UUID targetId) {
+        // Serialize with scope replacement before reading grants, without requiring UPDATE privileges.
+        mapper.lockPayeeWrites(payeeId);
         if (Integer.valueOf(1).equals(mapper.lockPayeeSecureAccess(payeeId, actor.getId(), action))) return;
         auditService.recordIndependent(actor.getId(), actor.getLoginId(), "PAYEE_SECURE_" + action,
                 "PAYEE_SECURE", targetId.toString(), "DENIED",
@@ -170,7 +178,7 @@ public class PayeeSecureService {
     }
 
     private static void requireReason(String reasonCode) {
-        if (!ALLOWED_REASONS.contains(reasonCode)) {
+        if (reasonCode == null || !ALLOWED_REASONS.contains(reasonCode)) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_REASON_CODE", "허용된 업무 목적 코드를 선택해 주세요.");
         }
     }

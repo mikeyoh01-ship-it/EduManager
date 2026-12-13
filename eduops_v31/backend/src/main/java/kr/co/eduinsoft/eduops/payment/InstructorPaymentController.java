@@ -49,9 +49,10 @@ public class InstructorPaymentController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String taxMode,
             @RequestParam(defaultValue = "false") boolean mismatchOnly,
-            @RequestParam(required = false) String missingAmount) {
+            @RequestParam(required = false) String missingAmount,
+            @RequestParam(required = false) @Min(1) Integer batchNo) {
         return service.list(actor, year, season == null ? null : season.name(), keyword, page, size,
-                organizationId, sort, status, taxMode, mismatchOnly, missingAmount);
+                organizationId, sort, status, taxMode, mismatchOnly, missingAmount, batchNo);
     }
 
     @GetMapping("/options/runs")
@@ -97,11 +98,56 @@ public class InstructorPaymentController {
         return workflow.advance(actor, id, key, InstructorPaymentWorkflow.Step.REVIEW, request);
     }
 
+    @PostMapping("/batches/approve")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "APPROVE")
+    public InstructorPaymentWorkflow.BatchResult approveBatch(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody InstructorPaymentWorkflow.BatchRequest request) {
+        return workflow.approveBatch(actor, key, request);
+    }
+
     @PostMapping("/{id}/approve")
     @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "APPROVE")
     public InstructorPaymentWorkflow.Result approve(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
             @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody InstructorPaymentWorkflow.Advance request) {
         return workflow.advance(actor, id, key, InstructorPaymentWorkflow.Step.APPROVE, request);
+    }
+
+    @PostMapping("/{id}/confirm-transfer")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "CONFIRM_TRANSFER")
+    public InstructorPaymentWorkflow.Result confirmTransfer(@AuthenticationPrincipal EduUserPrincipal actor,
+            @PathVariable UUID id, @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody InstructorPaymentWorkflow.Transfer request) {
+        return workflow.confirmTransfer(actor, id, key, request);
+    }
+
+    @GetMapping("/{id}/transfers")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "READ")
+    public List<InstructorPaymentWorkflow.TransferEntry> transfers(@AuthenticationPrincipal EduUserPrincipal actor,
+            @PathVariable UUID id) {
+        return workflow.transfers(actor, id);
+    }
+
+    @PostMapping("/{id}/reverse-transfer")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "REVERSE")
+    public InstructorPaymentWorkflow.Result reverseTransfer(@AuthenticationPrincipal EduUserPrincipal actor,
+            @PathVariable UUID id, @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody InstructorPaymentWorkflow.Reversal request) {
+        return workflow.reverseTransfer(actor, id, key, request);
+    }
+
+    @GetMapping("/{id}/tax-remittance")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "READ")
+    public InstructorPaymentWorkflow.Remittance remittance(@AuthenticationPrincipal EduUserPrincipal actor,
+            @PathVariable UUID id) {
+        return workflow.remittance(actor, id);
+    }
+
+    @PostMapping("/{id}/tax-remittance")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "RECORD_TAX")
+    public InstructorPaymentWorkflow.Result recordRemittance(@AuthenticationPrincipal EduUserPrincipal actor,
+            @PathVariable UUID id, @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody InstructorPaymentWorkflow.RemittanceRequest request) {
+        return workflow.recordRemittance(actor, id, key, request);
     }
 
     public enum Season { WINTER, FIRST_HALF, SUMMER, SECOND_HALF, UNCLASSIFIED }

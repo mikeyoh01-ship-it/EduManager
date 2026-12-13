@@ -46,7 +46,7 @@ public class InstructorPaymentService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<Row> list(EduUserPrincipal actor, Integer year, String season, String keyword,
                                     int page, int size, UUID organizationId, String sort, String status,
-                                    String taxMode, boolean mismatchOnly, String missingAmount) {
+                                    String taxMode, boolean mismatchOnly, String missingAmount, Integer batchNo) {
         if (organizationId != null && !actor.hasPermission("ORGANIZATION_HISTORY", "READ")) {
             throw new AccessDeniedException("Missing permission ORGANIZATION_HISTORY:READ");
         }
@@ -63,7 +63,8 @@ public class InstructorPaymentService {
                     "지원하지 않는 지급 금액 항목입니다.");
         }
         var filter = new InstructorPaymentMapper.Filter(scope(actor), year, season, keyword.strip(), organizationId,
-                status, taxMode, mismatchOnly, missingAmount);
+                status, taxMode, mismatchOnly, missingAmount, batchNo);
+        if (batchNo != null && !finance) throw new AccessDeniedException("Missing permission INSTRUCTOR_PAYMENT:READ_FINANCE");
         int effectivePage = size == 0 ? 1 : page;
         String[] order = sort.split(",", -1);
         if (order.length != 2 || !("asc".equals(order[1]) || "desc".equals(order[1]))) throw invalidSort();

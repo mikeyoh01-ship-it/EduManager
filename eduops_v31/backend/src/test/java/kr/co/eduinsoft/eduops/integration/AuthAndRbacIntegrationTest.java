@@ -51,10 +51,123 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "eduops.payment.tax.approved.versions=fixture-v27")
+@SpringBootTest(properties = {"eduops.payment.tax.approved.versions=fixture-v27", "eduops.payee.secure.enabled=true"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AuthAndRbacIntegrationTest {
+    @MockitoBean
+    private kr.co.eduinsoft.eduops.common.integration.OpenBaoTransitClient transit;
+
+    @Test
+    void courseEvidenceIsEncryptedScopedAndScannedInBothDirections() throws Exception {
+        UUID run = UUID.randomUUID(), org = UUID.randomUUID(), id = UUID.randomUUID();
+        var admin = loginAs("admin.tester", "TestPass!2026#");
+        var viewer = loginAs("viewer.tester", "TestPass!2026#");
+        String path = "/api/attachments", download = path + "/" + id + "/download";
+        var stored = java.nio.file.Path.of("target/test-files/course-evidence", id.toString());
+        byte[] key = new byte[32];
+        when(transit.wrapFileKey(any(), any())).thenAnswer(invocation -> {
+            if (!java.nio.file.Files.exists(stored))
+                System.arraycopy(invocation.getArgument(1, byte[].class), 0, key, 0, 32);
+            return "vault:v1:YWJj";
+        });
+        when(transit.unwrapFileKey(id, "vault:v1:YWJj")).thenAnswer(invocation -> key.clone());
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, 1), "png", out);
+        byte[] image = out.toByteArray();
+        var file = new MockMultipartFile("file", "교육증빙.png", "image/png", image);
+        jdbcTemplate.update("INSERT INTO edu.organization(id,name) VALUES (?,?)", org, "Evidence " + org);
+        try {
+            jdbcTemplate.update("INSERT INTO edu.education_year(business_year) VALUES (2110) ON CONFLICT DO NOTHING");
+            jdbcTemplate.update("""
+                    INSERT INTO edu.education_season(business_year,season_code,start_date,end_date,sort_order)
+                    VALUES (2110,'WINTER',DATE '2110-01-01',DATE '2110-02-28',1) ON CONFLICT DO NOTHING
+                    """);
+            jdbcTemplate.update("""
+                    INSERT INTO edu.course_run(id,organization_id,course_name,business_year,season_code)
+                    VALUES (?,?,'Synthetic evidence',2110,'WINTER')
+                    """, run, org);
+            when(clamAv.scan(any())).thenReturn(ClamAvScanner.ScanResult.INFECTED, ClamAvScanner.ScanResult.CLEAN);
+            mockMvc.perform(multipart(path).file(file).param("courseRunId", run.toString()).session(admin)
+                    .header("Idempotency-Key", id).with(csrf())).andExpect(status().isUnprocessableEntity());
+            mockMvc.perform(multipart(path).file(new MockMultipartFile("file","fake.png","image/png",new byte[]{1}))
+                    .param("courseRunId", run.toString()).session(admin).header("Idempotency-Key", id).with(csrf()))
+                    .andExpect(status().isBadRequest());
+            assertThat(stored).doesNotExist();
+            for (int attempt = 0; attempt < 2; attempt++)
+                mockMvc.perform(multipart(path).file(file).param("courseRunId", run.toString()).session(admin)
+                        .header("Idempotency-Key", id).with(csrf())).andExpect(status().isNoContent());
+            assertThat(java.nio.file.Files.readAllBytes(stored)).hasSize(image.length + 16);
+            mockMvc.perform(get(path).param("courseRunId", run.toString()).session(viewer)).andExpect(status().isNotFound());
+            mockMvc.perform(get(download).session(viewer)).andExpect(status().isForbidden());
+            mockMvc.perform(get(path).param("courseRunId", run.toString()).session(admin)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].wrappedDek").doesNotExist())
+                    .andExpect(jsonPath("$[0].originalName").value("교육증빙.png"));
+            when(clamAv.scan(any())).thenReturn(ClamAvScanner.ScanResult.INFECTED, ClamAvScanner.ScanResult.CLEAN);
+            mockMvc.perform(get(download).session(admin)).andExpect(status().isUnprocessableEntity());
+            assertThat(mockMvc.perform(get(download).session(admin)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsByteArray()).isEqualTo(image);
+            var bytes = java.nio.file.Files.readAllBytes(stored);
+            bytes[0] ^= 1;
+            java.nio.file.Files.write(stored, bytes);
+            mockMvc.perform(get(download).session(admin)).andExpect(status().isServiceUnavailable());
+        } finally {
+            java.nio.file.Files.deleteIfExists(stored);
+            jdbcTemplate.update("DELETE FROM edu.attachment WHERE id=?", id);
+            jdbcTemplate.update("DELETE FROM edu.course_run WHERE id=?", run);
+            jdbcTemplate.update("DELETE FROM edu.organization WHERE id=?", org);
+        }
+    }
+
+    @Test
+    void accountRegistrationAndRevealRequireSeparateGrantsAndReauthentication() throws Exception {
+        UUID payee = UUID.randomUUID(), revision = UUID.randomUUID();
+        String path = "/api/payees/" + payee + "/secure-info";
+        String account = path + "/" + revision;
+        String body = """
+                {"bankName":"Demo","accountNumber":"0000-0000","accountHolder":"Synthetic","reasonCode":"PAYMENT_PREPARATION"}
+                """;
+        jdbcTemplate.update("INSERT INTO edu.payee(id,type,legal_name) VALUES (?, 'PERSON','Synthetic')", payee);
+        try {
+            jdbcTemplate.update("INSERT INTO edu.role_permission(role_code,resource,action) VALUES ('FINANCE','PAYEE_SECURE','WRITE'),('FINANCE','PAYEE_SECURE','REVEAL')");
+            UUID actor = createSeedUser("secure.tester", "Synthetic", "TestPass!2026#", false, "FINANCE");
+            var session = loginAs("secure.tester", "TestPass!2026#");
+            mockMvc.perform(get(path + "/registration").session(session)).andExpect(status().isForbidden());
+            String grant = "INSERT INTO edu.payee_secure_access(payee_id,user_id,action,granted_by) VALUES (?,?,?,?)";
+            jdbcTemplate.update(grant, payee, actor, "WRITE", superAdminId);
+            mockMvc.perform(get(path + "/registration").session(session)).andExpect(status().isNoContent());
+            when(transit.encrypt(any(), any(), any(), any())).thenReturn("vault:v1:YQ==", "vault:v1:Yg==");
+            for (int retry = 0; retry < 2; retry++) {
+                mockMvc.perform(put(account).session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.revisionNo").value(1));
+            }
+            mockMvc.perform(get(path + "/revisions").session(session)).andExpect(status().isForbidden());
+            jdbcTemplate.update(grant, payee, actor, "REVEAL", superAdminId);
+            var listing = mockMvc.perform(get(path + "/revisions").session(session)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(revision.toString()))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(listing).doesNotContain("vault:", "Synthetic", "00000000", "Demo");
+            String credentials = """
+                    {"currentPassword":"TestPass!2026#","reasonCode":"SETTLEMENT_RECONCILIATION"}
+                    """;
+            mockMvc.perform(post(account + "/reveal").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(credentials.replace("TestPass!2026#", "incorrect"))).andExpect(status().isUnauthorized());
+            when(transit.decrypt(any(), any(), any(), any())).thenReturn("00000000", "Synthetic");
+            mockMvc.perform(post(account + "/reveal").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(credentials)).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                    .andExpect(jsonPath("$.accountNumber").value("00000000"))
+                    .andExpect(jsonPath("$.accountHolder").value("Synthetic"));
+            jdbcTemplate.update("DELETE FROM edu.payee_secure_access WHERE payee_id = ?", payee);
+            mockMvc.perform(post(account + "/reveal").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(credentials)).andExpect(status().isForbidden());
+        } finally {
+            jdbcTemplate.update("DELETE FROM edu.payee_secure_access WHERE payee_id = ?", payee);
+            jdbcTemplate.update("DELETE FROM edu.payee_secure WHERE payee_id = ?", payee);
+            jdbcTemplate.update("DELETE FROM edu.payee WHERE id = ?", payee);
+            jdbcTemplate.update("DELETE FROM edu.role_permission WHERE role_code='FINANCE' AND resource='PAYEE_SECURE' AND action IN ('WRITE','REVEAL')");
+        }
+    }
 
     @MockitoBean
     private ClamAvScanner clamAv;
@@ -989,6 +1102,7 @@ class AuthAndRbacIntegrationTest {
                     .isEqualTo("INSTRUCTOR_PAYMENT_ACTUAL_PAID_MISMATCH");
             jdbcTemplate.update("UPDATE edu.instructor_payment SET actual_paid = NULL WHERE id = ?", id);
 
+            verifyPaymentBatch(id, requester, finance, approver, secondApprover);
             var start = new CyclicBarrier(2);
             UUID firstKey = UUID.randomUUID();
             UUID secondKey = UUID.randomUUID();
@@ -1018,7 +1132,27 @@ class AuthAndRbacIntegrationTest {
                     """, Boolean.class, approverId, id)).isTrue();
             mockMvc.perform(patch(path).session(finance).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(edit.replace("\"version\":0", "\"version\":6"))).andExpect(status().isConflict());
+            verifyTransferConfirmation(id, finance, approver);
+            // The self-approval fixture also grants READ_FINANCE through APPROVER.
+            jdbcTemplate.update("DELETE FROM edu.user_role WHERE user_id = ? AND role_code = 'APPROVER'", requesterId);
+            verifyTransferReversal(id, finance, approver, loginAs("workflow.requester", "TestPass!2026#"));
+            verifyTaxRemittance(id, finance, approver);
         } finally {
+            jdbcTemplate.update("DELETE FROM edu.instructor_remittance_event WHERE instructor_payment_id = ?", id);
+            jdbcTemplate.update("DELETE FROM edu.tax_remittance WHERE instructor_payment_id = ?", id);
+            jdbcTemplate.update("""
+                    DELETE FROM edu.instructor_transfer_reversal WHERE original_id IN
+                    (SELECT payment_id FROM edu.instructor_transfer_confirmation WHERE instructor_payment_id = ?)
+                    """, id);
+            jdbcTemplate.update("""
+                    DELETE FROM edu.payment WHERE reversed_payment_id IN
+                    (SELECT payment_id FROM edu.instructor_transfer_confirmation WHERE instructor_payment_id = ?)
+                    """, id);
+            jdbcTemplate.update("DELETE FROM edu.instructor_transfer_confirmation WHERE instructor_payment_id = ?", id);
+            jdbcTemplate.update("DELETE FROM edu.payment_allocation WHERE payable_id IN (SELECT id FROM edu.payable WHERE instructor_payment_id = ?)", id);
+            jdbcTemplate.update("DELETE FROM edu.payable WHERE instructor_payment_id = ?", id);
+            jdbcTemplate.update("DELETE FROM edu.payment WHERE transfer_ref IN (?, ?, ?, ?)",
+                    "TEST-" + id, "FIRST-" + id, "FIX-" + id, "FINAL-" + id);
             jdbcTemplate.update("DELETE FROM edu.instructor_payment_transition WHERE payment_id = ?", id);
             jdbcTemplate.update("DELETE FROM edu.instructor_payment_tax_review WHERE payment_id = ?", id);
             jdbcTemplate.update("DELETE FROM edu.instructor_payment WHERE id = ?", id);
@@ -1029,6 +1163,242 @@ class AuthAndRbacIntegrationTest {
             jdbcTemplate.update("DELETE FROM edu.employee_scope WHERE organization_id = ?", org);
             jdbcTemplate.update("DELETE FROM edu.organization WHERE id = ?", org);
         }
+    }
+
+    private void verifyPaymentBatch(UUID source, MockHttpSession requester, MockHttpSession finance,
+            MockHttpSession approver, MockHttpSession otherSession) throws Exception {
+        UUID first = new UUID(1, 1), last = new UUID(1, 2);
+        UUID key = UUID.randomUUID(), otherKey = UUID.randomUUID();
+        String path = "/api/instructor-payments/batches/approve";
+        String body = """
+                {"businessYear":2026,"seasonCode":"WINTER","items":[{"id":"%s","version":5},{"id":"%s","version":5}]}
+                """.formatted(first, last);
+        try {
+            for (UUID id : java.util.List.of(first, last)) {
+                jdbcTemplate.update("""
+                        INSERT INTO edu.instructor_payment (id, organization_id, payee_id, business_year, season_code,
+                            purpose, tax_mode, tax_rule_version, base_fee, material_fee, other_amount, reimbursed_amount,
+                            withholding_base, income_tax, local_tax, supply_amount, vat_amount, gross_amount, net_expected,
+                            account_version_id, requested_by, status, version)
+                        SELECT ?, organization_id, payee_id, business_year, season_code, 'batch fixture', tax_mode,
+                            tax_rule_version, base_fee, material_fee, other_amount, reimbursed_amount, withholding_base,
+                            income_tax, local_tax, supply_amount, vat_amount, gross_amount, net_expected,
+                            account_version_id, requested_by, status, version FROM edu.instructor_payment WHERE id = ?
+                        """, id, source);
+                jdbcTemplate.update("""
+                        INSERT INTO edu.instructor_payment_tax_review(payment_id,payment_version,reviewer_id,evidence_ref,
+                            tax_rule_version,tax_mode,withholding_base,income_tax,local_tax,supply_amount,vat_amount,gross_amount,net_expected)
+                        SELECT ?,payment_version,reviewer_id,evidence_ref,tax_rule_version,tax_mode,withholding_base,
+                            income_tax,local_tax,supply_amount,vat_amount,gross_amount,net_expected
+                        FROM edu.instructor_payment_tax_review WHERE payment_id=?
+                        """, id, source);
+            }
+            assertThat(postBookPayment(path, finance, key, body).getResponse().getStatus()).isEqualTo(403);
+            assertThat(postBookPayment(path, requester, key, body).getResponse().getStatus()).isEqualTo(403);
+            assertThat(postBookPayment(path, approver, key, body.replace(last.toString(), first.toString()))
+                    .getResponse().getStatus()).isEqualTo(400);
+            assertThat(postBookPayment(path, approver, key, body.replace("WINTER", "SUMMER"))
+                    .getResponse().getStatus()).isEqualTo(409);
+            jdbcTemplate.update("UPDATE edu.instructor_payment SET source_net=1 WHERE id=?", last);
+            assertThat(postBookPayment(path, approver, key, body).getResponse().getStatus()).isEqualTo(409);
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM edu.instructor_payment WHERE id IN (?,?) AND batch_id IS NULL
+                        AND status='REVIEWED' AND version=5
+                    """, Integer.class, first, last)).isEqualTo(2);
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM edu.payment_batch WHERE id=?", Integer.class, key)).isZero();
+            jdbcTemplate.update("UPDATE edu.instructor_payment SET source_net=NULL WHERE id=?", last);
+            var start = new CyclicBarrier(2);
+            UUID winner;
+            try (var workers = Executors.newFixedThreadPool(2)) {
+                var one = workers.submit(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return postBookPayment(path, approver, key, body).getResponse().getStatus();
+                });
+                var two = workers.submit(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return postBookPayment(path, otherSession, otherKey, body).getResponse().getStatus();
+                });
+                int status = one.get(15, TimeUnit.SECONDS);
+                assertThat(java.util.List.of(status, two.get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 409);
+                winner = status == 200 ? key : otherKey;
+            }
+            var replay = postBookPayment(path, approver, winner, body).getResponse();
+            assertThat(replay.getStatus()).isEqualTo(200);
+            var result = objectMapper.readTree(replay.getContentAsString());
+            assertThat(result.get("count").asInt()).isEqualTo(2);
+            int number = result.get("batchNo").asInt();
+            assertThat(number).isPositive();
+            assertThat(postBookPayment(path, approver, winner, body.replace("WINTER", "SUMMER"))
+                    .getResponse().getStatus()).isEqualTo(409);
+            mockMvc.perform(get("/api/instructor-payments").session(approver).param("year","2026")
+                    .param("season","WINTER").param("batchNo",String.valueOf(number)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(2))
+                    .andExpect(jsonPath("$.rows[0].batchNo").value(number))
+                    .andExpect(jsonPath("$.rows[1].status").value("APPROVED"));
+        } finally {
+            jdbcTemplate.update("DELETE FROM edu.instructor_payment_transition WHERE payment_id IN (?,?)", first, last);
+            jdbcTemplate.update("DELETE FROM edu.instructor_payment_tax_review WHERE payment_id IN (?,?)", first, last);
+            jdbcTemplate.update("DELETE FROM edu.instructor_payment WHERE id IN (?,?)", first, last);
+            jdbcTemplate.update("DELETE FROM edu.payment_batch WHERE id IN (?,?)", key, otherKey);
+        }
+    }
+
+    private void verifyTransferConfirmation(UUID id, MockHttpSession finance, MockHttpSession approver) throws Exception {
+        String path = "/api/instructor-payments/" + id + "/confirm-transfer";
+        String date = jdbcTemplate.queryForObject("SELECT (now() AT TIME ZONE 'Asia/Seoul')::date::text", String.class);
+        String ref = "TEST-" + id;
+        String body = """
+                {"version":6,"amount":"117000","paidDate":"%s","transferRef":"%s","evidenceChecked":true}
+                """.formatted(date, ref);
+        assertThat(postBookPayment(path, approver, UUID.randomUUID(), body).getResponse().getStatus()).isEqualTo(403);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), body.replace("117000", "116999"))
+                .getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), body.replace(date, "2099-01-01"))
+                .getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), body.replace("true", "false"))
+                .getResponse().getStatus()).isEqualTo(400);
+        var secondFinance = loginAs("workflow.finance", "TestPass!2026#");
+        jdbcTemplate.update("INSERT INTO edu.payment (amount, paid_at, transfer_ref) VALUES (117000, now(), ?)", ref);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), body).getResponse().getStatus()).isEqualTo(409);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status = 'APPROVED' AND version = 6 AND actual_paid IS NULL AND paid_at IS NULL
+                FROM edu.instructor_payment WHERE id = ?
+                """, Boolean.class, id)).isTrue();
+        jdbcTemplate.update("DELETE FROM edu.payment WHERE transfer_ref = ?", ref);
+        String partial = body.replace("117000", "50000").replace(ref, "FIRST-" + id)
+                .replace("\"evidenceChecked\"", "\"partial\":true,\"evidenceChecked\"");
+        UUID partialKey = UUID.randomUUID();
+        assertThat(postBookPayment(path, finance, partialKey, partial).getResponse().getContentAsString())
+                .contains("\"status\":\"PARTIAL\"");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status = 'PARTIAL' AND version = 7 AND actual_paid = 50000 AND paid_at IS NULL
+                FROM edu.instructor_payment WHERE id = ?
+                """, Boolean.class, id)).isTrue();
+        String balance = body.replace("\"version\":6", "\"version\":7").replace("117000", "67000");
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), balance.replace("67000", "67001")
+                .replace("\"evidenceChecked\"", "\"partial\":true,\"evidenceChecked\""))
+                .getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), balance.replace("67000", "66999"))
+                .getResponse().getStatus()).isEqualTo(409);
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        var gate = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> {
+                gate.await(10, TimeUnit.SECONDS);
+                return postBookPayment(path, finance, first, balance).getResponse().getStatus();
+            });
+            var b = pool.submit(() -> {
+                gate.await(10, TimeUnit.SECONDS);
+                return postBookPayment(path, secondFinance, second, balance).getResponse().getStatus();
+            });
+            int statusA = a.get(15, TimeUnit.SECONDS);
+            assertThat(List.of(statusA, b.get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 409);
+            UUID key = statusA == 200 ? first : second;
+            assertThat(postBookPayment(path, finance, partialKey, partial).getResponse().getContentAsString())
+                    .contains("\"status\":\"PARTIAL\"");
+            assertThat(postBookPayment(path, finance, key, balance).getResponse().getStatus()).isEqualTo(200);
+            assertThat(postBookPayment(path, finance, key, balance.replace(ref, ref + "-X"))
+                    .getResponse().getStatus()).isEqualTo(409);
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM edu.instructor_payment ip
+                    JOIN edu.payable d ON d.instructor_payment_id = ip.id
+                    JOIN edu.payment_allocation a ON a.payable_id = d.id
+                    JOIN edu.payment p ON p.id = a.payment_id
+                    WHERE ip.id = ? AND ip.status = 'PAID' AND ip.version = 8 AND ip.actual_paid = 117000
+                      AND d.amount = ip.net_expected AND p.amount = a.amount AND a.amount = 67000
+                      AND ip.actual_paid = (SELECT sum(amount) FROM edu.payment_allocation WHERE payable_id = d.id)
+                      AND ip.paid_at = p.paid_at AND (p.paid_at AT TIME ZONE 'Asia/Seoul')::date::text = ?
+                      AND p.transfer_ref = ?
+                    """, Integer.class, id, date, ref)).isEqualTo(1);
+        }
+    }
+
+    private void verifyTransferReversal(UUID id, MockHttpSession finance, MockHttpSession approver,
+            MockHttpSession requester) throws Exception {
+        String path = "/api/instructor-payments/" + id;
+        String reverse = path + "/reverse-transfer";
+        String date = jdbcTemplate.queryForObject("SELECT (now() AT TIME ZONE 'Asia/Seoul')::date::text", String.class);
+        UUID first = jdbcTemplate.queryForObject("SELECT id FROM edu.payment WHERE transfer_ref = ?", UUID.class, "FIRST-" + id);
+        UUID last = jdbcTemplate.queryForObject("SELECT id FROM edu.payment WHERE transfer_ref = ?", UUID.class, "TEST-" + id);
+        mockMvc.perform(get(path + "/transfers").session(requester)).andExpect(status().isForbidden());
+        mockMvc.perform(get(path + "/transfers").session(approver)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].amount").value("67000"));
+        String cancel = """
+                {"version":8,"paymentId":"%s","reason":"DUPLICATE","evidenceChecked":true}
+                """.formatted(first);
+        assertThat(postBookPayment(reverse, approver, UUID.randomUUID(), cancel).getResponse().getStatus()).isEqualTo(403);
+        assertThat(postBookPayment(reverse, finance, UUID.randomUUID(), cancel.replace("true", "false"))
+                .getResponse().getStatus()).isEqualTo(400);
+        UUID key = UUID.randomUUID();
+        String fix = """
+                {"version":8,"paymentId":"%s","reason":"ENTRY_ERROR","evidenceChecked":true,
+                 "replacement":{"amount":"50000","paidDate":"%s","transferRef":"FIX-%s"}}
+                """.formatted(first, date, id);
+        assertThat(postBookPayment(reverse, finance, key, fix.replace("FIX-", "TEST-")).getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(reverse, finance, key, fix).getResponse().getStatus()).isEqualTo(200);
+        assertThat(postBookPayment(reverse, finance, key, fix).getResponse().getStatus()).isEqualTo(200);
+        assertThat(postBookPayment(reverse, finance, key, cancel).getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(reverse, finance, UUID.randomUUID(), cancel.replace("\"version\":8", "\"version\":10"))
+                .getResponse().getStatus()).isEqualTo(409);
+        mockMvc.perform(get(path + "/transfers").session(finance)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[2].replacementRef").value("FIX-" + id));
+        String removeLast = cancel.replace(first.toString(), last.toString()).replace("\"version\":8", "\"version\":10");
+        var gate = new CyclicBarrier(2);
+        var secondFinance = loginAs("workflow.finance", "TestPass!2026#");
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> {
+                gate.await(10, TimeUnit.SECONDS);
+                return postBookPayment(reverse, finance, UUID.randomUUID(), removeLast).getResponse().getStatus();
+            });
+            var b = pool.submit(() -> {
+                gate.await(10, TimeUnit.SECONDS);
+                return postBookPayment(reverse, secondFinance, UUID.randomUUID(), removeLast).getResponse().getStatus();
+            });
+            assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 409);
+        }
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT actual_paid = 50000 AND status = 'PARTIAL' AND paid_at IS NULL AND version = 11
+                FROM edu.instructor_payment WHERE id = ?
+                """, Boolean.class, id)).isTrue();
+        UUID fixed = jdbcTemplate.queryForObject("SELECT id FROM edu.payment WHERE transfer_ref = ?", UUID.class, "FIX-" + id);
+        assertThat(postBookPayment(reverse, finance, UUID.randomUUID(),
+                removeLast.replace(last.toString(), fixed.toString()).replace("\"version\":10", "\"version\":11"))
+                .getResponse().getContentAsString()).contains("\"status\":\"APPROVED\"");
+        String settle = """
+                {"version":12,"amount":"117000","paidDate":"%s","transferRef":"FINAL-%s","evidenceChecked":true}
+                """.formatted(date, id);
+        assertThat(postBookPayment(path + "/confirm-transfer", finance, UUID.randomUUID(), settle)
+                .getResponse().getStatus()).isEqualTo(200);
+    }
+
+    private void verifyTaxRemittance(UUID id, MockHttpSession finance, MockHttpSession approver) throws Exception {
+        String path = "/api/instructor-payments/" + id + "/tax-remittance";
+        String date = jdbcTemplate.queryForObject("SELECT (now() AT TIME ZONE 'Asia/Seoul')::date::text", String.class);
+        String filing = """
+                {"version":13,"step":"FILE","taxMonth":"%s","date":"%s","evidenceChecked":true}
+                """.formatted(date.substring(0, 7), date);
+        String payment = filing.replace("FILE", "PAY");
+        mockMvc.perform(get(path).session(finance)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.incomeTax").value("2000")).andExpect(jsonPath("$.localTax").value("1000"))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        assertThat(postBookPayment(path, approver, UUID.randomUUID(), filing).getResponse().getStatus()).isEqualTo(403);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), payment).getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), filing.replace("true", "false"))
+                .getResponse().getStatus()).isEqualTo(400);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), filing.replace(date, "2099-01-01"))
+                .getResponse().getStatus()).isEqualTo(409);
+        UUID key = UUID.randomUUID();
+        assertThat(postBookPayment(path, finance, key, filing).getResponse().getStatus()).isEqualTo(200);
+        assertThat(postBookPayment(path, finance, key, filing).getResponse().getStatus()).isEqualTo(200);
+        assertThat(postBookPayment(path, finance, key, payment).getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), filing).getResponse().getStatus()).isEqualTo(409);
+        assertThat(postBookPayment(path, finance, UUID.randomUUID(), payment).getResponse().getStatus()).isEqualTo(200);
+        mockMvc.perform(get(path).session(approver)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID")).andExpect(jsonPath("$.paidDate").value(date))
+                .andExpect(jsonPath("$.filedDate").value(date));
+        jdbcTemplate.update("UPDATE edu.instructor_payment SET version = version + 1 WHERE id = ?", id);
+        mockMvc.perform(get(path).session(finance)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REVIEW_REQUIRED"));
     }
 
     private void verifyPaymentCategorySort(MockHttpSession requester, String field, String first, String last)

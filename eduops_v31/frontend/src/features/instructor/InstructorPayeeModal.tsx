@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Input, Modal, Popconfirm, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
+import { PayeeAccountModal } from './PayeeAccountModal';
 
 interface Payee {
   id: string;
@@ -22,7 +23,9 @@ const typeLabels: Record<string, string> = {
   CORPORATION: '법인',
 };
 
-export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }: {
+export function InstructorPayeeModal({ id, name, canUpdate, canWriteAccount, canRevealAccount, onClose, onChanged }: {
+  canWriteAccount?: boolean;
+  canRevealAccount?: boolean;
   id: string;
   name: string;
   canUpdate: boolean;
@@ -30,6 +33,8 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
   onChanged: () => void;
 }) {
   const [data, setData] = useState<PayeeLinks>();
+  const [account, setAccount] = useState<{ payee: Payee; mode: 'write' | 'reveal' }>();
+  const closeAccount = useCallback(() => setAccount(undefined), []);
   const [query, setQuery] = useState('');
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -84,6 +89,14 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
       { title: '지급대상 ID', dataIndex: 'id' },
     ];
     if (linked) result.push({ title: '상태', dataIndex: 'active', render: (active: boolean) => active ? '활성' : '중지' });
+    if (linked && (canWriteAccount || canRevealAccount)) result.push({
+      title: '지급계좌', key: 'account', render: (_, payee) => payee.active && <>
+        {canWriteAccount && <Button size="small" disabled={loading || saving}
+          onClick={() => setAccount({ payee, mode: 'write' })}>계좌 등록</Button>}
+        {canRevealAccount && <Button size="small" disabled={loading || saving}
+          onClick={() => setAccount({ payee, mode: 'reveal' })}>계좌 열람</Button>}
+      </>,
+    });
     if (canUpdate) result.push({
       title: '관리', key: 'action', render: (_, payee) => (
         <Popconfirm
@@ -101,6 +114,8 @@ export function InstructorPayeeModal({ id, name, canUpdate, onClose, onChanged }
   return (
     <Modal open title={`${name} · 지급대상`} width={900} footer={null} closable={!saving}
       onCancel={() => { if (!saving) onClose(); }}>
+      {account && (account.mode === 'write' ? canWriteAccount : canRevealAccount) &&
+        <PayeeAccountModal {...account} onClose={closeAccount} />}
       {saveError && <Alert type="error" showIcon message={saveError} />}
       {loadError && <Alert type="error" showIcon message={loadError}
         action={<Button size="small" onClick={() => setRevision((value) => value + 1)}>다시 시도</Button>} />}

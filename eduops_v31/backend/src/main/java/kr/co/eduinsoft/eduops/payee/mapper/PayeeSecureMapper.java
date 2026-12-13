@@ -39,6 +39,8 @@ public interface PayeeSecureMapper {
             @Param("actorId") UUID actorId
     );
 
+    List<PayeeSecureRevision> listAccountRevisions(@Param("payeeId") UUID payeeId);
+
     PayeeSecureRevision findRevisionSummary(@Param("payeeId") UUID payeeId, @Param("secureRecordId") UUID secureRecordId);
 
     PayeeSecureRecord findRevision(@Param("payeeId") UUID payeeId, @Param("secureRecordId") UUID secureRecordId);

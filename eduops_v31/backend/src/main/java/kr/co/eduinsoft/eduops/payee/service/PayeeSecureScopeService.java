@@ -50,6 +50,7 @@ public class PayeeSecureScopeService {
         if (!ACTIONS.containsAll(normalized)) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_SECURE_SCOPE", "허용되지 않은 민감정보 범위입니다.");
         }
+        mapper.lockPayeeWrites(payeeId);
         List<String> previous = mapper.findPayeeSecureAccess(payeeId).stream()
                 .filter(row -> row.userId().equals(userId)).map(PayeeSecureAccess::action).sorted().toList();
         mapper.deletePayeeSecureAccess(payeeId, userId);

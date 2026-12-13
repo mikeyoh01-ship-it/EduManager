@@ -30,6 +30,7 @@
             <arg column="net_expected" javaType="java.math.BigDecimal"/>
             <arg column="source_net" javaType="java.math.BigDecimal"/>
             <arg column="actual_paid" javaType="java.math.BigDecimal"/>
+            <arg column="batch_no" javaType="java.lang.Integer"/>
         </constructor>
     </resultMap>
     <resultMap id="totals" type="kr.co.eduinsoft.eduops.payment.InstructorPayment$AmountTotal">
@@ -75,6 +76,7 @@
     </sql>
     <sql id="paymentFilter">
         FROM edu.instructor_payment ip
+        LEFT JOIN edu.payment_batch pb ON pb.id = ip.batch_id
         LEFT JOIN edu.education_season season ON season.business_year = ip.business_year AND season.season_code = ip.season_code
         JOIN edu.organization org ON org.id = ip.organization_id
         JOIN edu.payee payee ON payee.id = ip.payee_id
@@ -86,6 +88,7 @@
         </if>
         <if test="filter.organizationId != null">AND ip.organization_id = #{filter.organizationId}</if>
         <if test="filter.year != null">AND ip.business_year = #{filter.year}</if>
+        <if test="filter.batchNo != null">AND pb.batch_no = #{filter.batchNo}</if>
         <if test="filter.season != null">AND ip.season_code = #{filter.season}</if>
         <if test="filter.status != null">AND ip.status = #{filter.status}</if>
         <if test="filter.taxMode != null">AND ip.tax_mode = #{filter.taxMode}</if>
@@ -125,6 +128,10 @@
             COALESCE(ip.course_name_snapshot, run.course_name) AS course_name,
             ip.original_period, ip.lecture_start_date, ip.lecture_end_date, ip.tax_mode, ip.status, ip.note, COALESCE(ip.version, 0) AS version,
             (ip.requested_by IS NOT DISTINCT FROM #{filter.scope.userId}) AS own_request,
+            <choose>
+                <when test="finance">pb.batch_no,</when>
+                <otherwise>NULL::integer AS batch_no,</otherwise>
+            </choose>
             <choose>
                 <when test="finance">
                     (ip.paid_at AT TIME ZONE 'Asia/Seoul')::date AS paid_date,
@@ -344,6 +351,219 @@
         SELECT payment_id, action, prior_version FROM edu.instructor_payment_transition
         WHERE actor_id = #{actor} AND request_key = #{key}
     </select>
+    <select id="matchingTransfer" resultType="java.lang.Boolean">
+        SELECT c.instructor_payment_id = #{id} AND c.prior_version = #{transfer.version}
+            AND c.partial = #{transfer.partial}
+            AND p.amount = #{transfer.amount} AND p.transfer_ref = #{transfer.transferRef}
+            AND (p.paid_at AT TIME ZONE 'Asia/Seoul')::date = #{transfer.paidDate}
+        FROM edu.instructor_transfer_confirmation c JOIN edu.payment p ON p.id = c.payment_id
+        WHERE c.actor_id = #{actor} AND c.request_key = #{key}
+    </select>
+    <resultMap id="remittanceRow" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentWorkflow$Remittance">
+        <constructor>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="tax_month" javaType="java.lang.String"/>
+            <arg column="income_tax" javaType="java.lang.String"/>
+            <arg column="local_tax" javaType="java.lang.String"/>
+            <arg column="filed_date" javaType="java.time.LocalDate"/>
+            <arg column="paid_date" javaType="java.time.LocalDate"/>
+            <arg column="version" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <select id="remittance" resultMap="remittanceRow">
+        SELECT CASE WHEN t.id IS NULL THEN
+                    CASE WHEN ip.status = 'PAID' AND ip.income_tax + ip.local_tax > 0 THEN 'PENDING' ELSE 'UNAVAILABLE' END
+                WHEN ip.status != 'PAID' OR e.payment_version IS DISTINCT FROM ip.version
+                    OR ip.income_tax IS DISTINCT FROM t.income_tax OR ip.local_tax IS DISTINCT FROM t.local_tax
+                    THEN 'REVIEW_REQUIRED'
+                ELSE t.status END AS status,
+            to_char(t.tax_month, 'YYYY-MM') AS tax_month,
+            COALESCE(t.income_tax, ip.income_tax)::text AS income_tax,
+            COALESCE(t.local_tax, ip.local_tax)::text AS local_tax,
+            (t.filed_at AT TIME ZONE 'Asia/Seoul')::date AS filed_date,
+            (t.paid_at AT TIME ZONE 'Asia/Seoul')::date AS paid_date, COALESCE(ip.version, 0) AS version
+        FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
+        LEFT JOIN edu.tax_remittance t ON t.instructor_payment_id = ip.id
+        LEFT JOIN edu.instructor_remittance_event e ON e.remittance_id = t.id AND e.step = 'FILE'
+        WHERE ip.id = #{id} <include refid="editableOrganization"/>
+        ORDER BY t.tax_month DESC, t.id LIMIT 1
+    </select>
+    <select id="matchingRemittance" resultType="java.lang.Boolean">
+        SELECT e.instructor_payment_id = #{id} AND e.payment_version = #{request.version} AND e.step = #{request.step}
+            AND to_char(t.tax_month, 'YYYY-MM') = #{request.taxMonth}
+            AND ((CASE WHEN e.step = 'FILE' THEN t.filed_at ELSE t.paid_at END) AT TIME ZONE 'Asia/Seoul')::date = #{request.date}
+        FROM edu.instructor_remittance_event e JOIN edu.tax_remittance t ON t.id = e.remittance_id
+        WHERE e.actor_id = #{actor} AND e.request_key = #{key}
+    </select>
+    <insert id="recordRemittance">
+        WITH eligible AS (
+            SELECT ip.id, ip.income_tax, ip.local_tax,
+                CAST(#{request.date} AS timestamp) AT TIME ZONE 'Asia/Seoul' AS event_time
+            FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
+            WHERE ip.id = #{id} AND ip.status = 'PAID' AND ip.version = #{request.version}
+                AND #{request.date} BETWEEN (ip.paid_at AT TIME ZONE 'Asia/Seoul')::date AND (now() AT TIME ZONE 'Asia/Seoul')::date
+                <include refid="editableOrganization"/>
+        ), recorded AS (
+            <choose>
+                <when test="request.step.name() == 'FILE'">
+                    INSERT INTO edu.tax_remittance (instructor_payment_id, tax_month, income_tax, local_tax, filed_at, status)
+                    SELECT id, (#{request.taxMonth} || '-01')::date, income_tax, local_tax, event_time, 'FILED'
+                    FROM eligible WHERE NOT EXISTS (SELECT 1 FROM edu.tax_remittance WHERE instructor_payment_id = #{id})
+                    RETURNING id
+                </when>
+                <otherwise>
+                    UPDATE edu.tax_remittance t SET status = 'PAID', paid_at = eligible.event_time
+                    FROM eligible, edu.instructor_remittance_event e
+                    WHERE t.instructor_payment_id = eligible.id AND t.status = 'FILED' AND t.paid_at IS NULL
+                      AND e.remittance_id = t.id AND e.step = 'FILE' AND e.payment_version = #{request.version}
+                      AND t.income_tax = eligible.income_tax AND t.local_tax = eligible.local_tax
+                      AND to_char(t.tax_month, 'YYYY-MM') = #{request.taxMonth} AND eligible.event_time >= t.filed_at
+                    RETURNING t.id
+                </otherwise>
+            </choose>
+        )
+        INSERT INTO edu.instructor_remittance_event
+            (instructor_payment_id, remittance_id, payment_version, step, actor_id, request_key)
+        SELECT #{id}, id, #{request.version}, #{request.step}, #{scope.userId}, #{key} FROM recorded
+    </insert>
+    <resultMap id="transferEntry" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentWorkflow$TransferEntry">
+        <constructor>
+            <idArg column="payment_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
+            <arg column="amount" javaType="java.lang.String"/>
+            <arg column="paid_date" javaType="java.time.LocalDate"/>
+            <arg column="transfer_ref" javaType="java.lang.String"/>
+            <arg column="reversed_date" javaType="java.time.LocalDate"/>
+            <arg column="reason" javaType="java.lang.String"/>
+            <arg column="replacement_ref" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <select id="transfers" resultMap="transferEntry">
+        SELECT p.id AS payment_id, p.amount::text AS amount, (p.paid_at AT TIME ZONE 'Asia/Seoul')::date AS paid_date,
+            p.transfer_ref, (r.recorded_at AT TIME ZONE 'Asia/Seoul')::date AS reversed_date, r.reason,
+            replacement.transfer_ref AS replacement_ref
+        FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
+        JOIN edu.instructor_transfer_confirmation c ON c.instructor_payment_id = ip.id
+        JOIN edu.payment p ON p.id = c.payment_id
+        LEFT JOIN edu.instructor_transfer_reversal r ON r.original_id = p.id
+        LEFT JOIN edu.payment replacement ON replacement.id = r.replacement_id
+        WHERE ip.id = #{id} <include refid="editableOrganization"/>
+        ORDER BY c.prior_version DESC
+    </select>
+    <select id="replayReversal" resultType="string">
+        SELECT CASE WHEN c.instructor_payment_id = #{id} AND r.original_id = #{request.paymentId}
+            AND r.prior_version = #{request.version} AND r.reason = #{request.reason}
+            <choose>
+                <when test="request.replacement != null">
+                    AND p.amount = #{request.replacement.amount} AND p.transfer_ref = #{request.replacement.transferRef}
+                    AND (p.paid_at AT TIME ZONE 'Asia/Seoul')::date = #{request.replacement.paidDate}
+                </when>
+                <otherwise>AND r.replacement_id IS NULL</otherwise>
+            </choose>
+            THEN r.result_status ELSE 'CONFLICT' END
+        FROM edu.instructor_transfer_reversal r
+        JOIN edu.instructor_transfer_confirmation c ON c.payment_id = r.original_id
+        LEFT JOIN edu.payment p ON p.id = r.replacement_id
+        WHERE r.actor_id = #{actor} AND r.request_key = #{key}
+    </select>
+    <sql id="transferBalances">
+            SELECT d.id, d.amount, COALESCE(sum(a.amount) FILTER (WHERE r.original_id IS NULL), 0) AS paid,
+                max(p.paid_at) FILTER (WHERE r.original_id IS NULL) AS last_paid_at,
+                bool_and(p.status = 'CONFIRMED' AND p.amount = a.amount AND c.payment_id IS NOT NULL) AS verified
+            FROM edu.payable d
+            JOIN edu.payment_allocation a ON a.payable_id = d.id
+            JOIN edu.payment p ON p.id = a.payment_id
+            LEFT JOIN edu.instructor_transfer_confirmation c
+                ON c.payment_id = p.id AND c.instructor_payment_id = d.instructor_payment_id
+            LEFT JOIN edu.instructor_transfer_reversal r ON r.original_id = c.payment_id
+            WHERE d.instructor_payment_id = #{id}
+            GROUP BY d.id
+    </sql>
+    <insert id="reverseTransfer">
+        WITH prior AS (<include refid="transferBalances"/>), changed AS (
+            UPDATE edu.instructor_payment ip
+            SET actual_paid = NULLIF(prior.paid - a.amount, 0), paid_at = NULL, version = ip.version + 1,
+                status = CASE WHEN prior.paid = a.amount THEN 'APPROVED' ELSE 'PARTIAL' END
+            FROM edu.organization org, prior JOIN edu.payment_allocation a ON a.payable_id = prior.id
+            WHERE ip.id = #{id} AND org.id = ip.organization_id AND ip.version = #{request.version}
+              AND ip.status IN ('PARTIAL','PAID') AND prior.verified AND prior.amount = ip.net_expected
+              AND prior.paid = ip.actual_paid AND prior.paid >= a.amount AND a.payment_id = #{request.paymentId}
+              AND NOT EXISTS (SELECT 1 FROM edu.instructor_transfer_reversal WHERE original_id = a.payment_id)
+              <include refid="editableOrganization"/>
+            RETURNING a.amount, a.payment_id
+        ), reversal AS (
+            INSERT INTO edu.payment (id, amount, paid_at, reversed_payment_id)
+            SELECT gen_random_uuid(), amount, statement_timestamp(), payment_id FROM changed RETURNING id
+        )
+        INSERT INTO edu.instructor_transfer_reversal
+            (original_id, reversal_id, replacement_id, reason, actor_id, request_key, prior_version, result_status)
+        SELECT #{request.paymentId}, id, #{replacementId,jdbcType=OTHER}, #{request.reason}, #{scope.userId},
+            #{key}, #{request.version}, #{resultStatus} FROM reversal
+    </insert>
+    <insert id="confirmTransfer">
+        WITH prior AS (<include refid="transferBalances"/>), settled AS (
+            UPDATE edu.instructor_payment ip
+            SET status = CASE WHEN #{transfer.partial} THEN 'PARTIAL' ELSE 'PAID' END,
+                actual_paid = COALESCE(ip.actual_paid, 0) + #{transfer.amount}, version = ip.version + 1,
+                paid_at = CASE WHEN NOT #{transfer.partial}
+                    THEN CAST(#{transfer.paidDate} AS timestamp) AT TIME ZONE 'Asia/Seoul' END
+            FROM edu.organization org
+            WHERE ip.id = #{id} AND ip.organization_id = org.id
+              AND ip.version = #{transfer.version} AND ip.paid_at IS NULL
+              AND CASE WHEN #{transfer.partial}
+                  THEN COALESCE(ip.actual_paid, 0) + #{transfer.amount} &lt; ip.net_expected
+                  ELSE COALESCE(ip.actual_paid, 0) + #{transfer.amount} = ip.net_expected END
+              AND ip.approved_by IS NOT NULL AND ip.requested_by IS NOT NULL AND ip.approved_by != ip.requested_by
+              AND #{transfer.paidDate} BETWEEN (ip.approved_at AT TIME ZONE 'Asia/Seoul')::date
+                  AND (now() AT TIME ZONE 'Asia/Seoul')::date
+              AND ((ip.status = 'APPROVED' AND ip.actual_paid IS NULL
+                    AND (NOT EXISTS (SELECT 1 FROM edu.payable d WHERE d.instructor_payment_id = ip.id)
+                         OR EXISTS (SELECT 1 FROM prior WHERE verified AND amount = ip.net_expected AND paid = 0)))
+                OR (ip.status = 'PARTIAL' AND EXISTS (
+                    SELECT 1 FROM prior WHERE verified AND amount = ip.net_expected AND paid = ip.actual_paid
+                      AND (last_paid_at AT TIME ZONE 'Asia/Seoul')::date &lt;= #{transfer.paidDate})))
+              <include refid="editableOrganization"/>
+            RETURNING ip.id, ip.net_expected
+        ), ledger AS (
+            INSERT INTO edu.payment (id, amount, paid_at, transfer_ref)
+            SELECT #{paymentId}, #{transfer.amount}, CAST(#{transfer.paidDate} AS timestamp) AT TIME ZONE 'Asia/Seoul',
+                #{transfer.transferRef} FROM settled
+            ON CONFLICT (transfer_ref) DO NOTHING RETURNING id, amount
+        ), debt AS (
+            INSERT INTO edu.payable (id, instructor_payment_id, amount)
+            SELECT #{payableId}, settled.id, settled.net_expected FROM settled CROSS JOIN ledger
+            WHERE NOT EXISTS (SELECT 1 FROM prior) RETURNING id
+        ), allocated AS (
+            INSERT INTO edu.payment_allocation (payment_id, payable_id, amount)
+            SELECT ledger.id, target.id, ledger.amount FROM ledger
+            CROSS JOIN (SELECT id FROM debt UNION ALL SELECT id FROM prior) target RETURNING payment_id
+        )
+        INSERT INTO edu.instructor_transfer_confirmation
+            (payment_id, instructor_payment_id, actor_id, request_key, prior_version, partial)
+        SELECT payment_id, #{id}, #{scope.userId}, #{key}, #{transfer.version}, #{transfer.partial} FROM allocated
+    </insert>
+    <select id="replayBatch" resultType="int" useCache="false" flushCache="true">
+        SELECT CASE WHEN approved_by = #{actor} AND request_fingerprint = #{fingerprint}
+                    THEN batch_no ELSE 0 END
+        FROM edu.payment_batch WHERE id = #{id}
+    </select>
+    <insert id="insertBatch">
+        INSERT INTO edu.payment_batch (id, business_year, season_code, batch_no, status, approved_by, approved_at, request_fingerprint)
+        SELECT #{id}, ip.business_year, ip.season_code,
+            (SELECT COALESCE(MAX(b.batch_no), 0) + 1 FROM edu.payment_batch b
+             WHERE b.business_year = ip.business_year AND b.season_code = ip.season_code),
+            'APPROVED', #{actor}, now(), #{fingerprint}
+        FROM edu.instructor_payment ip
+        WHERE ip.id = #{request.items[0].id} AND ip.business_year = #{request.businessYear}
+            AND ip.season_code = #{request.seasonCode}
+    </insert>
+    <update id="assignBatch">
+        UPDATE edu.instructor_payment ip SET batch_id = b.id
+        FROM edu.payment_batch b
+        WHERE ip.id = #{item.id} AND ip.batch_id IS NULL AND b.id = #{batch}
+          AND ip.business_year = b.business_year AND ip.season_code = b.season_code
+          AND ip.status = 'APPROVED' AND ip.version = #{item.version} + 1
+    </update>
+
     <update id="advance">
         UPDATE edu.instructor_payment ip
         SET status = #{step.status}, version = COALESCE(ip.version, 0) + 1

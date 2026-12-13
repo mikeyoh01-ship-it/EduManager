@@ -167,6 +167,7 @@ export function InstructorPage() {
       onClose={() => setContact(undefined)}
       onSaved={() => { setContact(undefined); setRefresh((value) => value + 1); }} />}
     {payeeInstructor && <InstructorPayeeModal id={payeeInstructor.id} name={payeeInstructor.name}
+      canWriteAccount={hasPermission('PAYEE_SECURE', 'WRITE')} canRevealAccount={hasPermission('PAYEE_SECURE', 'REVEAL')}
       canUpdate={canUpdate} onClose={() => setPayeeInstructor(undefined)}
       onChanged={() => setRefresh((value) => value + 1)} />}
     <Modal title={editing ? '강사 정보 수정' : '강사 등록'} open={!!editor} forceRender

@@ -120,6 +120,10 @@ ProxyPassReverse / http://127.0.0.1:18080/
 mod_proxy/mod_proxy_http/mod_headers 사용, `apachectl configtest` 후 reload, 필요 시 승인된 SELinux httpd_can_network_connect 정책 사용. 80 ACME/리다이렉트, 443 HTTPS. 실제 SSL 갱신 dry-run과 외부 포트 스캔 수행. Grafana는 관리망 SSH 터널에서만 접속: `ssh -L 13000:127.0.0.1:13000 admin@서버` 후 브라우저 localhost:13000. 공개 프록시 금지. node_exporter는 호스트 native 설치 후 내부 수집 경로/ACL 구성; 현재 Compose에는 미포함. Fail2ban은 호스트 Apache 접근 로그 및 앱의 안전한 인증 실패 로그를 연계하고 신뢰 IP 추출을 검증한다.
 
 ## 6. 영속성, 백업, 복구
+
+교육 증빙은 V47 적용 후 `appfiles` 볼륨의 `course-evidence` 디렉터리에 암호문으로 저장한다. 기존 볼륨은 UID 10001의 읽기·쓰기 권한을 확인한다. 웹 컨테이너에는 이 볼륨을 연결하지 않는다. OpenBao에 `attachment-dek` 키를 `aes256-gcm96`으로 생성하고 암호화 역할에는 `transit/encrypt/attachment-dek`, 복호화 역할에는 `transit/decrypt/attachment-dek`에 대한 update 권한만 각각 추가한다.
+
+운영 인수 때 합성 파일을 등록하고 복구한 DB의 `edu.attachment.id`와 파일명을 대조한다. 해당 키 버전도 복구한 뒤 다운로드한 파일의 SHA-256을 원본과 비교한다. 중단 시 남은 파일은 DB 백업과 대조하기 전 삭제하지 않는다. 보존 기한과 파기 절차를 확정하기 전에는 실제 개인정보가 포함된 파일을 등록하지 않는다.
 볼륨 pgdata, baodata, appfiles, grafdata, promdata는 배포와 독립 유지. `docker compose down -v`, `docker volume prune` 운영 금지. 서로 다른 배포 방식 간 DB 데이터 디렉터리를 직접 복사하지 않는다. 백업 마운트가 없으면 작업 중단하고 로컬 디스크에 대체 저장 금지. `compose.backup.yaml`은 pgBackRest overlay로 기본 구성에 추가한다. `BACKUP_DIR`를 실제 독립 마운트로 지정하고 postgres UID 권한 및 SELinux 확인. pgbackrest.conf.example을 secrets/pgbackrest.conf로 복제 후 암호화 패스프레이즈 별도 설정. 최초 기동 전에 overlay를 적용하고 모든 이후 명령에 동일 -f 옵션 사용한다. 새 stanza 초기화 후 WAL 아카이빙 성공 확인 전 운영 데이터 입력 금지.
 ```bash
 # 예시: 별도 백업 장치 마운트 및 권한 확인 후

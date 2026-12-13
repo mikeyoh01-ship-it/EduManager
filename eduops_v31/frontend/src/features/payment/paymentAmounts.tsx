@@ -15,6 +15,12 @@ export function amountsDiffer(value: string | null, expected: string | null) {
   return value != null && expected != null && scaledWon(value) !== scaledWon(expected);
 }
 
+export function transferBalance(expected: string | null, paid: string | null) {
+  if (expected == null || !/^\d+$/.test(expected) || (paid != null && !/^\d+$/.test(paid))) return null;
+  const balance = BigInt(expected) - BigInt(paid ?? '0');
+  return balance > 0n ? balance : null;
+}
+
 export function comparedAmount(value: string | null, expected: string | null) {
   const amount = formatAmount(value);
   if (value == null || expected == null) return amount;

@@ -9,4 +9,6 @@ public record PayeeSecureRecord(
         String accountCipher,
         String holderCipher,
         String bankName
-) { }
+) {
+    @Override public String toString() { return "PayeeSecureRecord[REDACTED]"; }
+}

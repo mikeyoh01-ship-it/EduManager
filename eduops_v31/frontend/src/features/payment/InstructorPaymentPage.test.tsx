@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
@@ -45,6 +45,257 @@ vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
 }));
 
 afterEach(() => vi.resetAllMocks());
+
+const paidRow = { id: 'p1', version: 8, status: 'PAID', payeeName: '가상 강사', purpose: '특강',
+  netExpected: '117000', actualPaid: '117000' };
+const transfer = { paymentId: 't1', amount: '67000', paidDate: '2026-01-01', transferRef: 'TEST-1' };
+
+it('approves only selected reviewed payments of one period and retries the same batch', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => ['READ', 'READ_FINANCE', 'APPROVE'].includes(action),
+  });
+  const first = { ...paidRow, businessYear: 2026, seasonCode: 'WINTER', status: 'REVIEWED',
+    actualPaid: null, ownRequest: false, purpose: '강의 A' };
+  const rows = [first, { ...first, id: 'p2', version: 9, purpose: '강의 B', netExpected: '83000' },
+    { ...first, id: 'p3', purpose: '본인', ownRequest: true },
+    { ...first, id: 'p4', purpose: '다른 분기', seasonCode: 'SUMMER' },
+    { ...first, id: 'p5', purpose: '불일치', sourceNet: '117000.0001' }];
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows, totalCount: rows.length })
+    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ batchNo: 3, count: 2 })
+    .mockResolvedValueOnce({ rows: [{ ...first, batchNo: 3, status: 'APPROVED' }], totalCount: 1 })
+    .mockResolvedValueOnce({ rows: [], totalCount: 0 });
+  render(<InstructorPaymentPage />);
+  await waitFor(() => expect(screen.getByText('차수 일괄 승인').closest('button')).toBeEnabled());
+  fireEvent.click(screen.getByText('차수 일괄 승인'));
+  expect(screen.queryByLabelText('가상 강사 본인 선택')).toBeNull();
+  expect(screen.getByLabelText('가상 강사 불일치 선택')).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('가상 강사 강의 A 선택'));
+  expect(screen.getByLabelText('가상 강사 다른 분기 선택')).toBeDisabled();
+  fireEvent.click(screen.getByText(/지급대상과 금액을 확인했습니다/));
+  fireEvent.click(screen.getByLabelText('가상 강사 강의 B 선택'));
+  expect(screen.getByText('선택 건 승인').closest('button')).toBeDisabled();
+  await waitFor(() => expect(screen.getByText(/2건 · 실지급 예정액 합계 200,000원/)).toBeVisible(), { timeout: 5000 });
+  fireEvent.click(screen.getByText(/지급대상과 금액을 확인했습니다/));
+  fireEvent.click(screen.getByText('선택 건 승인'));
+  fireEvent.click(await screen.findByText('같은 요청으로 재시도'));
+  await screen.findByText(/3차 · 2건 승인 완료/);
+  await screen.findByText('3차');
+  expect(request.mock.calls[1][0]).toBe('/api/instructor-payments/batches/approve');
+  expect(request.mock.calls[1][1]?.headers).toEqual(request.mock.calls[2][1]?.headers);
+  expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({
+    businessYear: 2026, seasonCode: 'WINTER', items: [{ id: 'p1', version: 8 }, { id: 'p2', version: 9 }],
+  });
+  fireEvent.change(screen.getByLabelText('지급 차수'), { target: { value: '3' } });
+  await waitFor(() => expect(request.mock.calls[4][0]).toContain('batchNo=3'));
+});
+
+it('reuses a filing key only for retries with unchanged evidence', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => action === 'READ_FINANCE' || action === 'RECORD_TAX',
+  });
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [paidRow], totalCount: 1 })
+    .mockResolvedValueOnce({ version: 8, status: 'PENDING', incomeTax: '2000', localTax: '1000' })
+    .mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error());
+  render(<InstructorPaymentPage />);
+  fireEvent.click(await screen.findByText('신고·납부'));
+  fireEvent.change(await screen.findByLabelText('귀속월'), { target: { value: '2026-01' } });
+  const date = screen.getByLabelText('신고일');
+  fireEvent.change(date, { target: { value: '2026-02-02' } });
+  const confirm = screen.getByText('신고 증빙과 세액을 확인했습니다.');
+  const save = screen.getByRole('button', { name: '신고 기록 저장' });
+  fireEvent.click(confirm);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt === 2) {
+      fireEvent.change(date, { target: { value: '2026-02-03' } });
+      expect(save).toBeDisabled();
+      fireEvent.click(confirm);
+    }
+    fireEvent.click(save);
+    await screen.findByText('다시 조회');
+  }
+  const keys = request.mock.calls.slice(2).map(([, options]) => new Headers(options?.headers).get('Idempotency-Key'));
+  expect(keys).toHaveLength(3);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+});
+
+it('records tax remittance in two evidenced steps using the server amounts', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => action === 'READ_FINANCE' || action === 'RECORD_TAX',
+  });
+  const pending = { version: 8, status: 'PENDING', incomeTax: '2000', localTax: '1000' };
+  const filed = { ...pending, status: 'FILED', taxMonth: '2026-01', filedDate: '2026-02-02' };
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [{ ...paidRow, paidDate: '2026-01-31' }], totalCount: 1 })
+    .mockResolvedValueOnce(pending).mockResolvedValueOnce({ status: 'FILED' }).mockResolvedValueOnce(filed)
+    .mockResolvedValueOnce({ status: 'PAID' }).mockResolvedValueOnce({ ...filed, status: 'PAID', paidDate: '2026-02-03' });
+  render(<InstructorPaymentPage />);
+  fireEvent.click(await screen.findByText('신고·납부'));
+  fireEvent.change(await screen.findByLabelText('귀속월'), { target: { value: '2026-01' } });
+  fireEvent.change(screen.getByLabelText('신고일'), { target: { value: '2026-02-02' } });
+  const file = screen.getByRole('button', { name: '신고 기록 저장' });
+  expect(file).toBeDisabled();
+  fireEvent.click(screen.getByText('신고 증빙과 세액을 확인했습니다.'));
+  fireEvent.click(file);
+  fireEvent.change(await screen.findByLabelText('납부일', {}, { timeout: 10000 }), { target: { value: '2026-02-01' } });
+  fireEvent.click(screen.getByText('납부 증빙과 세액을 확인했습니다.'));
+  const pay = screen.getByRole('button', { name: '납부 기록 저장' });
+  expect(pay).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('납부일'), { target: { value: '2026-02-03' } });
+  expect(pay).toBeDisabled();
+  fireEvent.click(screen.getByText('납부 증빙과 세액을 확인했습니다.'));
+  fireEvent.click(pay);
+  expect(await screen.findByText('납부 완료', {}, { timeout: 10000 })).toBeInTheDocument();
+  for (const [index, step, date] of [[2, 'FILE', '2026-02-02'], [4, 'PAY', '2026-02-03']] as const) {
+    expect(request.mock.calls[index][0]).toBe('/api/instructor-payments/p1/tax-remittance');
+    expect(JSON.parse(String(request.mock.calls[index][1]?.body))).toEqual({
+      step, date, version: 8, taxMonth: '2026-01', evidenceChecked: true,
+    });
+  }
+  expect(request.mock.calls[2][1]?.headers).not.toEqual(request.mock.calls[4][1]?.headers);
+});
+
+it.each(['PENDING', 'REVIEW_REQUIRED'])('keeps tax remittance read-only for %s', async status => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => action === 'READ_FINANCE' || (status === 'REVIEW_REQUIRED' && action === 'RECORD_TAX'),
+  });
+  vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [paidRow], totalCount: 1 })
+    .mockResolvedValueOnce({ version: 8, status, incomeTax: '2000', localTax: '1000' });
+  render(<InstructorPaymentPage />);
+  fireEvent.click(await screen.findByText('신고·납부'));
+  expect(await screen.findByText('소득세 (원)')).toBeInTheDocument();
+  expect(screen.queryByText('신고 기록 저장')).toBeNull();
+  expect(screen.queryByText('납부 기록 저장')).toBeNull();
+});
+
+it('shows transfer history and replacement references without reversal controls for finance readers', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({ hasPermission: (_, action) => action === 'READ_FINANCE' });
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [paidRow], totalCount: 1 })
+    .mockResolvedValueOnce([transfer, { ...transfer, paymentId: 't0', transferRef: 'TEST-0',
+      reversedDate: '2026-01-01', reason: 'ENTRY_ERROR', replacementRef: 'TEST-1' }]);
+  render(<InstructorPaymentPage />);
+  fireEvent.click(await screen.findByText('이체 이력'));
+  expect(await screen.findByText(/정정 → TEST-1/)).toBeInTheDocument();
+  expect(request.mock.calls[1][0]).toBe('/api/instructor-payments/p1/transfers');
+  expect(screen.queryByText('이체 정정')).toBeNull();
+  expect(screen.queryByText('이체 기록 취소')).toBeNull();
+});
+
+it.each([false, true])('saves an evidenced transfer reversal with correction=%s and refreshes', async correct => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => ['READ_FINANCE', 'REVERSE'].includes(action) || (correct && action === 'CONFIRM_TRANSFER'),
+  });
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [paidRow], totalCount: 1 })
+    .mockResolvedValueOnce([transfer]).mockResolvedValueOnce({ status: 'PARTIAL' })
+    .mockResolvedValueOnce({ rows: [{ ...paidRow, status: 'PARTIAL', actualPaid: correct ? '110000' : '50000' }], totalCount: 1 });
+  render(<InstructorPaymentPage />);
+  fireEvent.click(await screen.findByText('이체 이력'));
+  fireEvent.click(await screen.findByText(correct ? '이체 정정' : '이체 기록 취소'));
+  fireEvent.change(screen.getByLabelText('처리 사유'), { target: { value: 'ENTRY_ERROR' } });
+  const save = screen.getByRole('button', { name: correct ? '정정 기록 저장' : '취소 기록 저장' });
+  expect(save).toBeDisabled();
+  if (correct) {
+    fireEvent.change(screen.getByLabelText('정정 이체액 (원)'), { target: { value: '67001' } });
+    fireEvent.change(screen.getByLabelText('정정 이체일'), { target: { value: '2026-01-01' } });
+    fireEvent.change(screen.getByLabelText('새 이체 참조번호'), { target: { value: 'FIX-1' } });
+    fireEvent.click(screen.getByText(/취소·정정 증빙/));
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('정정 이체액 (원)'), { target: { value: '60000' } });
+    expect(save).toBeDisabled();
+  }
+  fireEvent.click(screen.getByText(/취소·정정 증빙/));
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
+  expect(await screen.findByText('부분 지급', {}, { timeout: 10000 })).toBeInTheDocument();
+  expect(request.mock.calls[2][0]).toBe('/api/instructor-payments/p1/reverse-transfer');
+  expect(request.mock.calls[2][1]).toMatchObject({ method: 'POST', headers: { 'Idempotency-Key': expect.any(String) } });
+  expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toEqual({
+    version: 8, paymentId: 't1', reason: 'ENTRY_ERROR', evidenceChecked: true,
+    ...(correct ? { replacement: { amount: '60000', paidDate: '2026-01-01', transferRef: 'FIX-1' } } : {}),
+  });
+});
+
+it.each([
+  ['READ_FINANCE', undefined],
+  ['CONFIRM_TRANSFER', undefined],
+  ['both', 'org-1'],
+] as const)('hides transfer confirmation with permissions %s and organization %s', async (permission, organizationId) => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => permission === 'both' || action === permission,
+  });
+  vi.mocked(apiRequest).mockResolvedValue({ rows: [{ id: 'p1', status: 'APPROVED', actualPaid: null }], totalCount: 1 });
+  render(<InstructorPaymentPage organizationId={organizationId} />);
+  expect(await screen.findByRole('cell', { name: '승인' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: '이체 확인' })).toBeNull();
+});
+
+it('records an explicit partial transfer and then confirms only the remaining balance', { timeout: 60000 }, async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => action === 'READ_FINANCE' || action === 'CONFIRM_TRANSFER',
+  });
+  const row = { id: 'p1', version: 6, status: 'APPROVED', payeeName: '가상 강사', purpose: '특강',
+    netExpected: '117000', actualPaid: null };
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [row], totalCount: 1 })
+    .mockResolvedValueOnce({ status: 'PARTIAL', version: 7 })
+    .mockResolvedValueOnce({ rows: [{ ...row, version: 7, status: 'PARTIAL', actualPaid: '50000' }], totalCount: 1 })
+    .mockResolvedValueOnce({ status: 'PAID', version: 8 })
+    .mockResolvedValueOnce({ rows: [{ ...row, version: 8, status: 'PAID', actualPaid: '117000' }], totalCount: 1 });
+  render(<InstructorPaymentPage />);
+  function enterTransfer(amount: string, ref: string) {
+    fireEvent.change(screen.getByLabelText('실제 이체액 (원)'), { target: { value: amount } });
+    fireEvent.change(screen.getByLabelText('이체일'), { target: { value: '2026-01-01' } });
+    fireEvent.change(screen.getByLabelText('이체 참조번호'), { target: { value: ref } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /이체 증빙/ }));
+  }
+  fireEvent.click(await screen.findByRole('button', { name: '이체 확인' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: '부분 지급' }));
+  enterTransfer('50000', 'TEST-1');
+  await waitFor(() => expect(screen.getByText('이체 후 잔액 67,000원')).toBeVisible(), { timeout: 5000 });
+  fireEvent.click(screen.getByRole('button', { name: '부분 지급 기록' }));
+  fireEvent.click(await screen.findByText('추가 이체 확인', {}, { timeout: 10000 }));
+  expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toMatchObject({ version: 6, partial: true, amount: '50000' });
+  enterTransfer('67001', 'TEST-2');
+  const save = screen.getByRole('button', { name: '지급 완료 기록' });
+  expect(save).toBeDisabled();
+  enterTransfer('67000', 'TEST-2');
+  fireEvent.click(save);
+  expect(await screen.findByText('지급 완료')).toBeVisible();
+  expect(JSON.parse(String(request.mock.calls[3][1]?.body))).toMatchObject({ version: 7, amount: '67000' });
+});
+
+it('confirms only an approved full transfer after checking evidence and refreshes the list', { timeout: 60000 }, async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (_, action) => action === 'READ_FINANCE' || action === 'CONFIRM_TRANSFER',
+  });
+  const row = { id: 'p1', version: 6, status: 'APPROVED', payeeName: '가상 강사', purpose: '특강',
+    netExpected: '9007199254740993', actualPaid: null };
+  const request = vi.mocked(apiRequest).mockResolvedValueOnce({ rows: [row, { ...row, id: 'p2', status: 'PARTIAL' }], totalCount: 2 })
+    .mockResolvedValueOnce({ status: 'PAID', version: 7 })
+    .mockResolvedValueOnce({ rows: [{ ...row, status: 'PAID', actualPaid: row.netExpected }], totalCount: 1 });
+  render(<InstructorPaymentPage />);
+  fireEvent.click(await screen.findByRole('button', { name: '이체 확인' }));
+  const save = screen.getByRole('button', { name: '지급 완료 기록' });
+  const amount = screen.getByLabelText('실제 이체액 (원)');
+  expect(amount).toHaveValue('');
+  fireEvent.change(amount, { target: { value: '9007199254740992' } });
+  fireEvent.change(screen.getByLabelText('이체일'), { target: { value: '2026-01-01' } });
+  fireEvent.change(screen.getByLabelText('이체 참조번호'), { target: { value: 'TEST-100' } });
+  expect(save).toBeDisabled();
+  fireEvent.change(amount, { target: { value: row.netExpected } });
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByRole('checkbox', { name: /이체 증빙/ }));
+  fireEvent.change(screen.getByLabelText('이체 참조번호'), { target: { value: 'TEST-101' } });
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByRole('checkbox', { name: /이체 증빙/ }));
+  fireEvent.click(save);
+  expect(await screen.findByText('지급 완료')).toBeVisible();
+  expect(request.mock.calls[1][0]).toBe('/api/instructor-payments/p1/confirm-transfer');
+  expect(request.mock.calls[1][1]).toMatchObject({ method: 'POST', headers: { 'Idempotency-Key': expect.any(String) } });
+  expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({
+    version: 6, amount: row.netExpected, paidDate: '2026-01-01', transferRef: 'TEST-101', evidenceChecked: true,
+  });
+  expect(screen.queryByRole('button', { name: '이체 확인' })).toBeNull();
+});
 
 it('clears the applied payment keyword on page two without losing the other filters', async () => {
   vi.mocked(useAuth, { partial: true }).mockReturnValue({ hasPermission: (_, action) => action === 'READ_FINANCE' });

@@ -12,6 +12,11 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -83,20 +88,186 @@ public class InstructorPaymentWorkflowService {
         return new Result(step.getStatus(), request.version() + 1);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BatchResult approveBatch(EduUserPrincipal actor, UUID key, BatchRequest request) {
+        requireFinance(actor);
+        if (!actor.hasPermission("INSTRUCTOR_PAYMENT", "READ")) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "PAYMENT_READ_REQUIRED", "지급 조회 권한이 필요합니다.");
+        }
+        var items = request.items().stream().sorted(Comparator.comparing(BatchItem::id)).toList();
+        if (items.stream().map(BatchItem::id).distinct().count() != items.size()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "DUPLICATE_PAYMENT", "같은 지급 건을 두 번 선택할 수 없습니다.");
+        }
+        String period = request.businessYear() + ":" + request.seasonCode();
+        String fingerprint = batchFingerprint(period, items);
+        mapper.lockTransitionKey("payment-batch-request:" + key);
+        Integer existing = mapper.replayBatch(key, actor.getId(), fingerprint);
+        if (existing != null) {
+            if (existing == 0) throw conflict("IDEMPOTENCY_KEY_REUSED", "다른 지급 차수에 사용한 요청입니다.");
+            for (var item : items) requireState(actor, item.id(), false);
+            return new BatchResult(existing, items.size());
+        }
+
+        // Serialize numbering within a period and lock overlapping payments in a stable order.
+        mapper.lockTransitionKey("payment-batch-period:" + period);
+        boolean first = true;
+        for (var item : items) {
+            advance(actor, item.id(), UUID.randomUUID(), Step.APPROVE, new Advance(item.version()));
+            if (first) {
+                if (mapper.insertBatch(key, actor.getId(), fingerprint, request) != 1) throw invalidBatch();
+                first = false;
+            }
+            if (mapper.assignBatch(key, item) != 1) throw invalidBatch();
+        }
+        int number = mapper.replayBatch(key, actor.getId(), fingerprint);
+        audit.record(actor.getId(), actor.getLoginId(), "INSTRUCTOR_PAYMENT_BATCH_APPROVE", "PAYMENT_BATCH",
+                key.toString(), "SUCCESS", Map.of("period", period, "batchNo", number, "count", items.size()));
+        return new BatchResult(number, items.size());
+    }
+
+    private static BusinessException invalidBatch() {
+        return conflict("INVALID_PAYMENT_BATCH", "같은 연도·분기의 차수 미배정 건만 선택하세요.");
+    }
+
+    private static String batchFingerprint(String period, List<BatchItem> items) {
+        String value = period + items.stream().map(item -> "|" + item.id() + ":" + item.version())
+                .collect(Collectors.joining());
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Result confirmTransfer(EduUserPrincipal actor, UUID id, UUID key, Transfer transfer) {
+        requireFinance(actor);
+        requireState(actor, id, false);
+        mapper.lockTransitionKey("instructor-transfer:" + actor.getId() + ":" + key);
+        Boolean replay = mapper.matchingTransfer(actor.getId(), key, id, transfer);
+        if (Boolean.FALSE.equals(replay)) {
+            throw conflict("IDEMPOTENCY_KEY_REUSED", "다른 이체 확인에 사용한 요청입니다.");
+        }
+        if (Boolean.TRUE.equals(replay)) return new Result(transfer.partial() ? "PARTIAL" : "PAID", transfer.version() + 1);
+        return recordTransfer(actor, id, key, transfer, UUID.randomUUID());
+    }
+
+    private Result recordTransfer(EduUserPrincipal actor, UUID id, UUID key, Transfer transfer, UUID paymentId) {
+        String nextStatus = transfer.partial() ? "PARTIAL" : "PAID";
+        var current = requireState(actor, id, true);
+        boolean continuing = "PARTIAL".equals(current.status());
+        if ((!continuing && !"APPROVED".equals(current.status())) || current.version() != transfer.version()) throw stale();
+        if (!current.payeeActive()) throw conflict("INSTRUCTOR_PAYMENT_PAYEE_INACTIVE", "지급대상이 비활성 상태입니다.");
+        validatePaymentDetails(current);
+        BigDecimal paid = current.actualPaid();
+        if (continuing ? paid == null || paid.signum() <= 0 : paid != null) throw stale();
+        BigDecimal remaining = continuing ? current.netExpected().subtract(paid) : current.netExpected();
+        int comparison = transfer.amount().compareTo(remaining);
+        if (transfer.partial() ? comparison >= 0 : comparison != 0) {
+            throw conflict("INSTRUCTOR_PAYMENT_ACTUAL_PAID_MISMATCH",
+                    "부분 지급액은 잔액보다 작아야 하며, 지급 완료 시에는 잔액과 일치해야 합니다.");
+        }
+        if (mapper.confirmTransfer(scope(actor), key, id, transfer, paymentId, UUID.randomUUID()) != 1) {
+            throw conflict("INSTRUCTOR_TRANSFER_CONFLICT",
+                    "승인일과 오늘 사이의 이체일인지, 이미 등록한 참조번호나 지급 내역이 있는지 확인하세요.");
+        }
+        audit.record(actor.getId(), actor.getLoginId(), "INSTRUCTOR_PAYMENT_CONFIRM_TRANSFER", "INSTRUCTOR_PAYMENT",
+                id.toString(), "SUCCESS", Map.of("version", current.version() + 1, "status", nextStatus));
+        return new Result(nextStatus, current.version() + 1);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransferEntry> transfers(EduUserPrincipal actor, UUID id) {
+        requireFinance(actor);
+        requireState(actor, id, false);
+        return mapper.transfers(scope(actor), id);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Result reverseTransfer(EduUserPrincipal actor, UUID id, UUID key, Reversal request) {
+        requireFinance(actor);
+        Replacement replacement = request.replacement();
+        if (replacement != null && !actor.hasPermission("INSTRUCTOR_PAYMENT", "CONFIRM_TRANSFER")) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "INSTRUCTOR_TRANSFER_REQUIRED", "정정에는 이체 확인 권한이 필요합니다.");
+        }
+        requireState(actor, id, false);
+        mapper.lockTransitionKey("instructor-reversal:" + actor.getId() + ":" + key);
+        String replay = mapper.replayReversal(actor.getId(), key, id, request);
+        if ("CONFLICT".equals(replay)) throw conflict("IDEMPOTENCY_KEY_REUSED", "다른 취소·정정에 사용한 요청입니다.");
+        if (replay != null) return new Result(replay, request.version() + (replacement == null ? 1 : 2));
+
+        State current = requireState(actor, id, true);
+        if (current.version() != request.version() || !Set.of("PARTIAL", "PAID").contains(current.status())
+                || current.actualPaid() == null || current.netExpected() == null) throw stale();
+        TransferEntry original = mapper.transfers(scope(actor), id).stream()
+                .filter(row -> row.paymentId().equals(request.paymentId()) && row.reversedDate() == null)
+                .findFirst().orElseThrow(InstructorPaymentWorkflowService::stale);
+        BigDecimal retained = current.actualPaid().subtract(new BigDecimal(original.amount()));
+        BigDecimal total = replacement == null ? retained : retained.add(replacement.amount());
+        if (total.compareTo(current.netExpected()) > 0) {
+            throw conflict("INSTRUCTOR_TRANSFER_LIMIT", "정정 후 지급액이 실지급 예정액을 초과합니다.");
+        }
+        boolean partial = total.compareTo(current.netExpected()) < 0;
+        String status = total.signum() == 0 ? "APPROVED" : partial ? "PARTIAL" : "PAID";
+        UUID replacementId = replacement == null ? null : UUID.randomUUID();
+        if (mapper.reverseTransfer(scope(actor), id, key, request, replacementId, status) != 1) throw stale();
+        Result result = replacement == null ? new Result(status, current.version() + 1)
+                : recordTransfer(actor, id, UUID.randomUUID(), new Transfer(current.version() + 1,
+                        replacement.amount(), replacement.paidDate(), replacement.transferRef(), true, partial), replacementId);
+        audit.record(actor.getId(), actor.getLoginId(), "INSTRUCTOR_PAYMENT_REVERSE_TRANSFER", "INSTRUCTOR_PAYMENT",
+                id.toString(), "SUCCESS", Map.of("version", result.version(), "reason", request.reason().name(),
+                        "paymentId", request.paymentId().toString(), "corrected", replacement != null));
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public Remittance remittance(EduUserPrincipal actor, UUID id) {
+        requireFinance(actor);
+        requireState(actor, id, false);
+        return mapper.remittance(scope(actor), id);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Result recordRemittance(EduUserPrincipal actor, UUID id, UUID key, RemittanceRequest request) {
+        requireFinance(actor);
+        requireState(actor, id, false);
+        mapper.lockTransitionKey("instructor-remittance:" + actor.getId() + ":" + key);
+        Boolean replay = mapper.matchingRemittance(actor.getId(), key, id, request);
+        if (Boolean.FALSE.equals(replay)) throw conflict("IDEMPOTENCY_KEY_REUSED", "다른 신고·납부에 사용한 요청입니다.");
+        String status = request.step() == TaxStep.FILE ? "FILED" : "PAID";
+        if (Boolean.TRUE.equals(replay)) return new Result(status, request.version());
+        State current = requireState(actor, id, true);
+        if (current.version() != request.version() || !"PAID".equals(current.status())) throw stale();
+        if (!current.hasTaxReview() || !hasVerifiedAmounts(current) || !sameAmount(current.actualPaid(), current.netExpected())
+                || current.incomeTax().add(current.localTax()).signum() <= 0) {
+            throw conflict("INSTRUCTOR_TAX_UNVERIFIED", "원천징수액이 확정된 지급 완료 건만 기록할 수 있습니다.");
+        }
+        if (mapper.recordRemittance(scope(actor), id, key, request) != 1) {
+            throw conflict("INSTRUCTOR_TAX_CONFLICT", "신고·납부 상태와 귀속월, 처리일을 확인하세요.");
+        }
+        audit.record(actor.getId(), actor.getLoginId(), "INSTRUCTOR_PAYMENT_TAX_" + request.step().name(),
+                "INSTRUCTOR_PAYMENT", id.toString(), "SUCCESS", Map.of("version", current.version()));
+        return new Result(status, current.version());
+    }
+
     private void validateApproval(EduUserPrincipal actor, State current) {
         if (current.requestedBy() == null || actor.getId().equals(current.requestedBy())) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "INSTRUCTOR_PAYMENT_SELF_APPROVAL",
                     "지급 요청자와 승인자가 달라야 합니다.");
         }
+        validatePaymentDetails(current);
+    }
+
+    private void validatePaymentDetails(State current) {
         if ("REVIEW".equals(current.taxMode()) || current.taxRuleVersion() == null
                 || !approvedTaxVersions.contains(current.taxRuleVersion()) || !current.hasTaxReview() || !hasVerifiedAmounts(current)) {
             throw conflict("INSTRUCTOR_PAYMENT_TAX_NOT_VERIFIED", "승인된 세무 규칙과 일치하는 확정 금액이 필요합니다.");
         }
         if (current.sourceNet() != null && !sameAmount(current.sourceNet(), current.netExpected())) {
             throw conflict("INSTRUCTOR_PAYMENT_SOURCE_NET_MISMATCH",
-                    "원본 실지급액과 실지급 예정액이 달라 승인할 수 없습니다. 원본 자료와 세무 검토 결과를 확인하세요.");
+                    "원본 실지급액과 실지급 예정액이 다릅니다. 원본 자료와 세무 검토 결과를 확인하세요.");
         }
-        if (current.actualPaid() != null && !sameAmount(current.actualPaid(), current.netExpected())) {
+        if (!"PARTIAL".equals(current.status()) && current.actualPaid() != null && !sameAmount(current.actualPaid(), current.netExpected())) {
             throw conflict("INSTRUCTOR_PAYMENT_ACTUAL_PAID_MISMATCH",
                     "실제 지급액과 실지급 예정액이 달라 승인할 수 없습니다. 이체 증빙과 세무 검토 결과를 확인하세요.");
         }

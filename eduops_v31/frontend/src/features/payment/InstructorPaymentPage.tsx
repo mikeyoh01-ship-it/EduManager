@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
-import { comparedAmount, formatAmount } from './paymentAmounts';
+import { comparedAmount, formatAmount, transferBalance } from './paymentAmounts';
 import { Alert, Button, Checkbox, InputNumber, Select, Space } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
 import type { ApiPageResponse } from '../../types/api';
 import { InstructorPaymentDraftModal } from './InstructorPaymentDraftModal';
+import { InstructorBatchModal } from './InstructorBatchModal';
 import { InstructorPaymentReviewModal } from './InstructorPaymentReviewModal';
+import { InstructorTransferHistory } from './InstructorTransferHistory';
+import { InstructorTaxRemittance } from './InstructorTaxRemittance';
 import { InstructorPaymentWorkflowModal, type EditablePayment, type PaymentAction } from './InstructorPaymentWorkflowModal';
 
 const defaultSort = 'businessYear,desc';
 
-interface PaymentRow extends EditablePayment {
+export interface PaymentRow extends EditablePayment {
+  batchNo: number | null;
   ownRequest: boolean;
   businessYear: number;
   seasonCode: string;
@@ -52,6 +56,9 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   const [year, setYear] = useState<number | null>(user?.businessYear ?? null);
   const [season, setSeason] = useState<string | undefined>(user?.seasonCode);
   const [status, setStatus] = useState('all');
+  const [batchNo, setBatchNo] = useState<number | null>(null);
+  const [batchRows, setBatchRows] = useState<PaymentRow[]>();
+  const [batchMessage, setBatchMessage] = useState('');
   const [taxMode, setTaxMode] = useState('all');
   const [mismatchOnly, setMismatchOnly] = useState(false);
   const [missingAmount, setMissingAmount] = useState<typeof amounts[number][0]>();
@@ -67,12 +74,16 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   const [reviewEditor, setReviewEditor] = useState<{ paymentId: string; mode: 'tax' | 'account' }>();
   const [workflow, setWorkflow] = useState<{ payment: PaymentRow; action: PaymentAction }>();
   const [creating, setCreating] = useState(false);
+  const [history, setHistory] = useState<PaymentRow>();
+  const [taxPayment, setTaxPayment] = useState<PaymentRow>();
   const [refresh, setRefresh] = useState(0);
 
   function resetFilters(businessYear: number | null, seasonCode: string | undefined) {
     setYear(businessYear);
     setSeason(seasonCode);
     setStatus('all');
+    setBatchNo(null);
+    setBatchMessage('');
     setTaxMode('all');
     setMismatchOnly(false);
     setMissingAmount(undefined);
@@ -88,6 +99,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     if (season) params.set('season', season);
     if (organizationId) params.set('organizationId', organizationId);
     if (status !== 'all') params.set('status', status);
+    if (canReadFinance && batchNo != null) params.set('batchNo', String(batchNo));
     if (taxMode !== 'all') params.set('taxMode', taxMode);
     if (canReadFinance && mismatchOnly) params.set('mismatchOnly', 'true');
     if (canReadFinance && missingAmount) params.set('missingAmount', missingAmount);
@@ -110,7 +122,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
       })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [page, size, search, year, season, status, taxMode, mismatchOnly, missingAmount, canReadFinance, refresh, organizationId, sort]);
+  }, [page, size, search, year, season, status, batchNo, taxMode, mismatchOnly, missingAmount, canReadFinance, refresh, organizationId, sort]);
 
   const columns: GridColumnMeta<PaymentRow>[] = [
     { key: 'businessYear', title: '연도', align: 'center', sortable: true, width: 95 },
@@ -127,7 +139,9 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   if (canReadFinance) {
     for (const [key, title] of amounts) {
       columns.push({ key, title, align: 'right', sortable: true, width: key === 'sourceNet' || key === 'actualPaid' ? 190 : 130,
-        renderCell: (row) => key === 'sourceNet' || (key === 'actualPaid' && row.status === 'PAID')
+        renderCell: (row) => key === 'actualPaid' && row.status === 'PARTIAL' && row.actualPaid != null
+          ? <>{formatAmount(row.actualPaid)}<div>잔액 {formatAmount(transferBalance(row.netExpected, row.actualPaid)?.toString())}</div></>
+          : key === 'sourceNet' || (key === 'actualPaid' && row.status === 'PAID')
           ? comparedAmount(row[key], row.netExpected) : formatAmount(row[key]),
         footerValue: (totals) => {
           const missing = result?.missingCounts?.[key] ?? 0;
@@ -144,6 +158,8 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     }
   }
   columns.push({ key: 'status', title: '상태', align: 'center', sortable: true, width: 105, renderCell: (row) => statuses[row.status] ?? row.status });
+  if (canReadFinance) columns.push({ key: 'batchNo', title: '지급 차수', align: 'center', width: 100,
+    renderCell: row => row.batchNo == null ? '—' : row.batchNo + '차' });
   if (canReadFinance) columns.push({ key: 'paidDate', title: '지급일', align: 'center', sortable: true, width: 120 });
   columns.push({ key: 'note', title: '비고', align: 'left', width: 160 });
   const canEdit = hasPermission('INSTRUCTOR_PAYMENT', 'UPDATE');
@@ -151,7 +167,11 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   const canReview = canReadFinance && hasPermission('INSTRUCTOR_PAYMENT', 'REVIEW');
   const canLinkAccount = canReview && hasPermission('PAYEE_SECURE', 'LINK');
   const canApprove = canReadFinance && hasPermission('INSTRUCTOR_PAYMENT', 'APPROVE');
-  if (!organizationId && (canEdit || canSubmit || canReview || canApprove)) {
+  const candidates = canApprove && !organizationId ? result?.rows.filter(row =>
+    row.status === 'REVIEWED' && !row.ownRequest && row.batchNo == null) ?? [] : [];
+  const canConfirm = canReadFinance && hasPermission('INSTRUCTOR_PAYMENT', 'CONFIRM_TRANSFER');
+  const canReverse = canReadFinance && hasPermission('INSTRUCTOR_PAYMENT', 'REVERSE');
+  if (!organizationId && (canEdit || canSubmit || canReadFinance)) {
     columns.push({ key: 'actions', title: '관리', align: 'center', width: 255, renderCell: (payment) => <Space wrap>
       {payment.status === 'DRAFT' && canEdit &&
         <Button size="small" onClick={() => setWorkflow({ payment, action: 'edit' })}>수정</Button>}
@@ -165,10 +185,29 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
         <Button size="small" onClick={() => setWorkflow({ payment, action: 'review' })}>검토 완료</Button>}
       {payment.status === 'REVIEWED' && !payment.ownRequest && canApprove &&
         <Button size="small" onClick={() => setWorkflow({ payment, action: 'approve' })}>승인</Button>}
+      {canConfirm && payment.status === 'APPROVED' && payment.actualPaid == null && !payment.paidDate &&
+        <Button size="small" onClick={() => setWorkflow({ payment, action: 'confirm-transfer' })}>이체 확인</Button>}
+      {canConfirm && payment.status === 'PARTIAL' && payment.actualPaid != null && !payment.paidDate &&
+        transferBalance(payment.netExpected, payment.actualPaid) != null &&
+        <Button size="small" onClick={() => setWorkflow({ payment, action: 'confirm-transfer' })}>추가 이체 확인</Button>}
+      {canReadFinance && ['APPROVED', 'PARTIAL', 'PAID', 'REVERSED'].includes(payment.status) &&
+        <Button size="small" onClick={() => setHistory(payment)}>이체 이력</Button>}
+      {canReadFinance && ['APPROVED', 'PARTIAL', 'PAID', 'REVERSED'].includes(payment.status) &&
+        <Button size="small" onClick={() => setTaxPayment(payment)}>신고·납부</Button>}
     </Space> });
   }
 
   return <>
+    {batchMessage && canApprove && <Alert type="success" showIcon closable message={batchMessage}
+      onClose={() => setBatchMessage('')} />}
+    {batchRows && canApprove && !organizationId && <InstructorBatchModal rows={batchRows} seasons={seasons}
+      onClose={() => setBatchRows(undefined)}
+      onRefresh={() => { setBatchRows(undefined); setRefresh(value => value + 1); }}
+      onApproved={(period, number, count) => {
+        setBatchRows(undefined);
+        setBatchMessage(`${period} ${number}차 · ${count}건 승인 완료. 이체 확인은 별도로 진행하세요.`);
+        setRefresh(value => value + 1);
+      }} />}
     {error && <Alert type="error" showIcon message={error}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="instructor-payments" historyType={organizationId ? 'organization-history' : undefined}
@@ -192,6 +231,8 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
       filters={<Space wrap>
         <InputNumber aria-label="업무연도" placeholder="전체 연도" value={year} min={2000} max={2200}
           precision={0} onChange={(value) => { setYear(value); setPage(1); }} />
+        {canReadFinance && <InputNumber aria-label="지급 차수" placeholder="전체 차수" value={batchNo}
+          min={1} max={2147483647} precision={0} onChange={value => { setBatchNo(value); setPage(1); }} />}
         <Select aria-label="분기" placeholder="전체 분기" allowClear value={season} style={{ width: 115 }}
           options={Object.entries(seasons).map(([value, label]) => ({ value, label }))}
           onChange={(value) => { setSeason(value); setPage(1); }} />
@@ -209,9 +250,21 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
           onClick={() => { setMissingAmount(undefined); setPage(1); }}>{missingTitle} 미확인 ×</Button>}
         <Button onClick={() => resetFilters(user?.businessYear ?? null, user?.seasonCode)}>조회 조건 초기화</Button>
       </Space>}
-      actions={!organizationId && hasPermission('INSTRUCTOR_PAYMENT', 'CREATE') &&
-        <Button type="primary" onClick={() => setCreating(true)}>지급 초안 등록</Button>}
+      actions={!organizationId && <Space>
+        {canApprove && <Button disabled={loading || !candidates.length}
+          onClick={() => { setBatchMessage(''); setBatchRows(candidates); }}>차수 일괄 승인</Button>}
+        {hasPermission('INSTRUCTOR_PAYMENT', 'CREATE') &&
+          <Button type="primary" onClick={() => setCreating(true)}>지급 초안 등록</Button>}
+      </Space>}
     />
+    {taxPayment && canReadFinance && !organizationId && <InstructorTaxRemittance payment={taxPayment}
+      canRecord={hasPermission('INSTRUCTOR_PAYMENT', 'RECORD_TAX')}
+      onClose={() => setTaxPayment(undefined)}
+      onRefresh={() => { setTaxPayment(undefined); setRefresh(value => value + 1); }} />}
+    {history && canReadFinance && !organizationId && <InstructorTransferHistory payment={history}
+      canReverse={canReverse && ['PARTIAL', 'PAID'].includes(history.status)} canConfirm={canConfirm}
+      onClose={() => setHistory(undefined)}
+      onRefresh={() => { setHistory(undefined); setRefresh(value => value + 1); }} />}
     {reviewEditor && <InstructorPaymentReviewModal {...reviewEditor}
       onClose={() => setReviewEditor(undefined)} onStale={() => setRefresh((value) => value + 1)}
       onSaved={() => { setReviewEditor(undefined); setRefresh((value) => value + 1); }} />}

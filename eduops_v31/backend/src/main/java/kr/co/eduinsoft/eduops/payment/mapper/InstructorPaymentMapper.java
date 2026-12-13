@@ -25,11 +25,32 @@ public interface InstructorPaymentMapper {
     int editDraft(@Param("scope") Scope scope, @Param("id") UUID id, @Param("edit") Edit edit,
             @Param("monetaryChanged") boolean monetaryChanged);
     int lockTransitionKey(@Param("key") String key);
+    Integer replayBatch(@Param("id") UUID id, @Param("actor") UUID actor, @Param("fingerprint") String fingerprint);
+    int insertBatch(@Param("id") UUID id, @Param("actor") UUID actor, @Param("fingerprint") String fingerprint,
+                    @Param("request") BatchRequest request);
+    int assignBatch(@Param("batch") UUID batch, @Param("item") BatchItem item);
     SavedTransition findTransition(@Param("actor") UUID actor, @Param("key") UUID key);
     int advance(@Param("scope") Scope scope, @Param("id") UUID id, @Param("version") long version,
             @Param("step") Step step);
     void recordTransition(@Param("id") UUID id, @Param("actor") UUID actor, @Param("key") UUID key,
             @Param("step") Step step, @Param("version") long version);
+
+    Boolean matchingTransfer(@Param("actor") UUID actor, @Param("key") UUID key,
+            @Param("id") UUID id, @Param("transfer") Transfer transfer);
+    int confirmTransfer(@Param("scope") Scope scope, @Param("key") UUID key, @Param("id") UUID id,
+            @Param("transfer") Transfer transfer, @Param("paymentId") UUID paymentId, @Param("payableId") UUID payableId);
+
+    List<TransferEntry> transfers(@Param("scope") Scope scope, @Param("id") UUID id);
+    Remittance remittance(@Param("scope") Scope scope, @Param("id") UUID id);
+    Boolean matchingRemittance(@Param("actor") UUID actor, @Param("key") UUID key, @Param("id") UUID id,
+            @Param("request") RemittanceRequest request);
+    int recordRemittance(@Param("scope") Scope scope, @Param("id") UUID id, @Param("key") UUID key,
+            @Param("request") RemittanceRequest request);
+    String replayReversal(@Param("actor") UUID actor, @Param("key") UUID key, @Param("id") UUID id,
+            @Param("request") Reversal request);
+    int reverseTransfer(@Param("scope") Scope scope, @Param("id") UUID id, @Param("key") UUID key,
+            @Param("request") Reversal request, @Param("replacementId") UUID replacementId,
+            @Param("resultStatus") String resultStatus);
 
     InstructorPaymentReview.Saved latestTaxReview(@Param("id") UUID id);
     int updateTaxReview(@Param("scope") Scope scope, @Param("id") UUID id, @Param("version") long version,
@@ -43,5 +64,5 @@ public interface InstructorPaymentMapper {
 
     record Scope(UUID userId, boolean globalAccess) { }
     record Filter(Scope scope, Integer year, String season, String keyword, UUID organizationId, String status,
-                  String taxMode, boolean mismatchOnly, String missingAmount) { }
+                  String taxMode, boolean mismatchOnly, String missingAmount, Integer batchNo) { }
 }

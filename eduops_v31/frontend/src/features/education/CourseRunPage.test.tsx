@@ -448,14 +448,20 @@ it('resets to the first page when sorting and keeps the order on the next page',
 
   render(<MemoryRouter initialEntries={['/course-runs?year=2025&season=WINTER']}><CourseRunPage /></MemoryRouter>);
   expect(await screen.findByText('기본 1페이지')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  const pageButton = (name: string) => screen.getByText(name, { selector: 'button, button span' }).closest('button')!;
+  const sortButton = (name: string) => screen.getByText(name, { selector: 'th button span' }).closest('button')!;
+  fireEvent.click(pageButton('다음'));
   expect(await screen.findByText('기본 2페이지')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '과정명' }));
+  fireEvent.click(sortButton('과정명'));
   expect(await screen.findByText('정렬 1페이지')).toBeVisible();
-  expect(screen.getByRole('columnheader', { name: '과정명' })).toHaveAttribute('aria-sort', 'ascending');
-  expect(screen.getByRole('columnheader', { name: '연도' })).not.toHaveAttribute('aria-sort');
-  expect(screen.getByRole('button', { name: '이전' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  const courseHeader = sortButton('과정명').closest('th');
+  const yearHeader = sortButton('연도').closest('th');
+  expect(courseHeader).toHaveAccessibleName('과정명');
+  expect(courseHeader).toHaveAttribute('aria-sort', 'ascending');
+  expect(yearHeader).toHaveAccessibleName('연도');
+  expect(yearHeader).not.toHaveAttribute('aria-sort');
+  expect(pageButton('이전')).toBeDisabled();
+  fireEvent.click(pageButton('다음'));
   expect(await screen.findByText('정렬 2페이지')).toBeVisible();
   expect(apiRequest).toHaveBeenLastCalledWith('/api/course-runs?page=2&size=20&sort=courseName%2Casc&year=2025&season=WINTER',
     expect.objectContaining({ signal: expect.any(AbortSignal) }));
@@ -627,6 +633,29 @@ it('preserves the latest education details after a conflicting update', async ()
   ]));
 });
 
+it('opens evidence for the selected course with separate upload and download permissions', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => (resource === 'COURSE_RUN' && action === 'READ') ||
+      (resource === 'ATTACHMENT' && (action === 'READ' || action === 'DOWNLOAD')),
+  });
+  vi.mocked(apiRequest).mockImplementation(async url => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) {
+      return { rows: [{ id: 'run-1', courseName: '교육 A', status: 'CONFIRMED' }], totalCount: 1 };
+    }
+    if (url === '/api/attachments?courseRunId=run-1') {
+      return [{ id: 'a1', originalName: '보고서.pdf', sizeBytes: 333, createdAt: '2026-01-01T00:00:00Z' }];
+    }
+    throw new Error('Unexpected request');
+  });
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByText(/^증\s*빙$/, { selector: 'td button span' }));
+  const file = await screen.findByText('보고서.pdf');
+  const dialog = within(file.closest<HTMLElement>('[role="dialog"]')!);
+  expect(dialog.getByText('다운로드')).toBeVisible();
+  expect(dialog.queryByLabelText('증빙 파일')).toBeNull();
+});
+
 it('retries contract deadline loading within the open dialog', async () => {
   const deadlineUrl = '/api/course-runs/run-1/contract-deadlines';
   let attempts = 0;
@@ -647,7 +676,9 @@ it('retries contract deadline loading within the open dialog', async () => {
   });
 
   render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: '계약 기한' }));
+  const deadlineButton = (await screen.findByText('계약 기한', { selector: 'td button, td button span' })).closest('button')!;
+  expect(deadlineButton).toHaveAccessibleName('계약 기한');
+  fireEvent.click(deadlineButton);
   const error = await screen.findByText('계약 기한을 불러오지 못했습니다.');
   const dialog = within(error.closest<HTMLElement>('[role="dialog"]')!);
   fireEvent.click(dialog.getByRole('button', { name: '다시 시도' }));
@@ -678,8 +709,10 @@ it('retries the checklist with the same course and overdue filter', async () => 
   });
 
   render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: '체크리스트' }));
-  const overdue = await screen.findByRole('checkbox', { name: '지연만' });
+  const checklistButton = (await screen.findByText('체크리스트', { selector: 'td button, td button span' })).closest('button')!;
+  expect(checklistButton).toHaveAccessibleName('체크리스트');
+  fireEvent.click(checklistButton);
+  const overdue = await screen.findByLabelText('지연만', { selector: 'input[type="checkbox"]' });
   fireEvent.click(overdue);
   const error = await screen.findByText('업무 목록을 불러오지 못했습니다.');
   const dialog = within(error.closest<HTMLElement>('[role="dialog"]')!);

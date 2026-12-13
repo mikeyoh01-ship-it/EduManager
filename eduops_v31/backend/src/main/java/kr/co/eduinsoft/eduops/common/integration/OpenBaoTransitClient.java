@@ -115,6 +115,34 @@ public class OpenBaoTransitClient {
         }
     }
 
+    public String wrapFileKey(UUID id, byte[] key) {
+        if (key.length != 32) throw new IllegalArgumentException("Invalid file key length");
+        Map<String, Object> response = post("transit/encrypt/attachment-dek", Map.of(
+                "associated_data", fileBinding(id), "plaintext", Base64.getEncoder().encodeToString(key)),
+                token(Operation.ENCRYPT));
+        String wrapped = nestedString(response, "data", "ciphertext");
+        if (!CIPHERTEXT.matcher(wrapped).matches()) throw new OpenBaoUnavailableException();
+        return wrapped;
+    }
+
+    public byte[] unwrapFileKey(UUID id, String wrapped) {
+        if (!CIPHERTEXT.matcher(wrapped).matches()) throw new OpenBaoUnavailableException();
+        Map<String, Object> response = post("transit/decrypt/attachment-dek", Map.of(
+                "associated_data", fileBinding(id), "ciphertext", wrapped), token(Operation.DECRYPT));
+        try {
+            byte[] key = Base64.getDecoder().decode(nestedString(response, "data", "plaintext"));
+            if (key.length == 32) return key;
+            Arrays.fill(key, (byte) 0);
+        } catch (IllegalArgumentException invalid) {
+            throw new OpenBaoUnavailableException();
+        }
+        throw new OpenBaoUnavailableException();
+    }
+
+    private static String fileBinding(UUID id) {
+        return Base64.getEncoder().encodeToString(("eduops:attachment:v1:" + id).getBytes(StandardCharsets.UTF_8));
+    }
+
     private String token(Operation operation) {
         synchronized (tokens) {
             long now = System.nanoTime();
@@ -265,7 +293,9 @@ public class OpenBaoTransitClient {
         DECRYPT
     }
 
-    private record TokenState(String value, boolean renewable, long refreshAtNanos, long expiresAtNanos) { }
+    private record TokenState(String value, boolean renewable, long refreshAtNanos, long expiresAtNanos) {
+        @Override public String toString() { return "TokenState[REDACTED]"; }
+    }
 
     public static final class OpenBaoUnavailableException extends RuntimeException {
         public OpenBaoUnavailableException() {

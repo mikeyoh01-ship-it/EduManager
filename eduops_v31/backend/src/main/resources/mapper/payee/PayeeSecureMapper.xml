@@ -7,7 +7,7 @@
         <constructor>
             <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
             <arg column="payee_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
-            <arg column="revision_no" javaType="int"/>
+            <arg column="revision_no" javaType="_int"/>
             <arg column="account_cipher" javaType="java.lang.String"/>
             <arg column="holder_cipher" javaType="java.lang.String"/>
             <arg column="bank_name" javaType="java.lang.String"/>
@@ -17,7 +17,7 @@
         <constructor>
             <idArg column="id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
             <arg column="payee_id" javaType="java.util.UUID" typeHandler="kr.co.eduinsoft.eduops.common.mybatis.UuidTypeHandler"/>
-            <arg column="revision_no" javaType="int"/>
+            <arg column="revision_no" javaType="_int"/>
         </constructor>
     </resultMap>
     <resultMap id="PayeeSecureAccessMap" type="kr.co.eduinsoft.eduops.payee.domain.PayeeSecureAccess">
@@ -36,7 +36,6 @@
         JOIN edu.payee p ON p.id = scope.payee_id AND p.active = true
         JOIN edu.employee_user u ON u.id = scope.user_id AND u.active = true
         WHERE scope.payee_id = #{payeeId} AND scope.user_id = #{userId} AND scope.action = #{action}
-        FOR SHARE OF scope
     </select>
 
     <select id="findPayeeSecureAccess" resultMap="PayeeSecureAccessMap">
@@ -84,6 +83,12 @@
         SELECT id, payee_id, revision_no, account_cipher, holder_cipher, bank_name
         FROM edu.payee_secure
         WHERE payee_id = #{payeeId} AND id = #{secureRecordId}
+    </select>
+
+    <select id="listAccountRevisions" resultMap="PayeeSecureRevisionMap">
+        SELECT id, payee_id, revision_no FROM edu.payee_secure
+        WHERE payee_id = #{payeeId} AND account_cipher IS NOT NULL AND holder_cipher IS NOT NULL
+        ORDER BY revision_no DESC
     </select>
 
     <select id="findRevisionSummary" resultMap="PayeeSecureRevisionMap">
