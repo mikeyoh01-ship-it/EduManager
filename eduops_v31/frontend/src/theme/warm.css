@@ -372,17 +372,87 @@ summary:focus-visible {
   }
 }
 
+.edu-print-filters,
 .edu-print-range,
 .edu-print-heading {
   display: none;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @page grid-wide {
-  size: landscape;
+  size: A4 landscape;
   margin: 8mm;
 }
 
 @media print {
+  body {
+    background: white;
+  }
+  .edu-shell, .edu-main, .edu-panel {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: white;
+  }
+  .edu-table {
+    font-size: 10pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Screen widths can overflow even with only a few wide identifier columns. */
+  .edu-table col {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .edu-table :is(th, td) {
+    padding: 4px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .edu-table :is(.ant-space, .ant-space-item, .ant-tag, .edu-late-mark, .ant-btn) {
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font: inherit;
+  }
+  .edu-table .ant-space {
+    flex-wrap: wrap;
+  }
+  .edu-table .ant-tag {
+    margin: 0;
+    padding: 0 2px;
+  }
+  .edu-table .ant-btn {
+    height: auto;
+    padding: 0;
+  }
+  .edu-table thead {
+    display: table-header-group;
+  }
+  .edu-table tfoot {
+    display: table-footer-group;
+    break-before: avoid;
+  }
+  .edu-table tbody tr:last-child {
+    break-after: avoid;
+  }
+  .edu-print-filters {
+    display: table-caption;
+    caption-side: top;
+    text-align: left;
+    overflow-wrap: anywhere;
+    font-size: 9pt;
+    padding: 4px 0;
+  }
   .edu-print-range {
     display: table-row;
   }
@@ -395,34 +465,32 @@ summary:focus-visible {
   body:has(.edu-table[data-print-layout~="wide"]) {
     page: grid-wide;
   }
-  .edu-table[data-print-layout~="wide"] {
-    font-size: 10pt;
-  }
   .edu-table[data-print-layout~="compact"] {
     font-size: 7.5pt;
   }
-  .edu-table[data-print-layout~="wide"] col {
-    width: auto !important;
-    min-width: 0 !important;
-  }
   .edu-table[data-print-layout~="wide"] :is(th, td) {
-    padding: 4px 2px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.35;
+    padding: 3px 2px;
   }
   .edu-table[data-print-layout~="wide"] th {
     min-width: 2.6em;
     overflow-wrap: normal;
   }
-  .edu-table[data-print-layout~="wide"] td.edu-align-right {
-    overflow-wrap: normal;
+  .edu-table[data-print-layout~="compact"] td.edu-align-right {
+    min-width: 4em;
+    font-size: 7pt;
   }
-  .edu-table[data-print-layout~="wide"] .ant-btn {
-    height: auto;
-    padding: 0;
-    font: inherit;
-    white-space: normal;
+  .edu-table[data-print-layout~="compact"] :is(th, td) {
+    padding: 2px 1px;
+  }
+  .edu-table[data-print-layout~="compact"] :is([data-column="originalPeriod"], [data-column="paidDate"]) {
+    min-width: 5.7em;
+  }
+  .edu-table[data-print-layout~="compact"] td:is([data-column="baseFee"], [data-column="withholdingBase"],
+      [data-column="netExpected"], [data-column="actualPaid"]) {
+    min-width: 6.6em;
+  }
+  .edu-table[data-print-layout~="compact"] td[data-column="sourceNet"] {
+    min-width: 12em;
   }
   .edu-print-heading {
     display: inline;
@@ -430,9 +498,6 @@ summary:focus-visible {
   .edu-sidebar,
   .edu-no-print {
     display: none !important;
-  }
-  .edu-main {
-    padding: 0;
   }
   .edu-table-wrap {
     max-height: none;

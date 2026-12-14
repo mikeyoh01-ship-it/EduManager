@@ -1,0 +1,10 @@
+{
+  "image": "sha256:16c9a91af300ec7179f908ce7e15b557413fa4e42d7fab7a283b54cbb0fc58ae",
+  "databases": {
+    "https://secdb.alpinelinux.org/v3.24/main.json": "3b4aada90d705e88d285d926d43d6d4a1c97d73fd3b17e32ade0525d6d2c21cb",
+    "https://secdb.alpinelinux.org/v3.24/community.json": "792634e15eee6b304cade039e40e36acc0703c5b5b74c9f3a065adccda908ed0"
+  },
+  "sources": 17,
+  "comparisons": 76,
+  "pending": []
+}

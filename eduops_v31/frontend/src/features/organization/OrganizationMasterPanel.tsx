@@ -3,6 +3,7 @@ import { Alert, Button, Form, Input, Modal, Select, Switch, Tag } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import type { ApiPageResponse } from '../../types/api';
 import { OrganizationDirectoryModal } from './OrganizationDirectoryModal';
 
@@ -28,6 +29,7 @@ export function OrganizationMasterPanel() {
   const [directory, setDirectory] = useState<Organization>();
 
   const [result, setResult] = useState<ApiPageResponse<Organization>>();
+  const { rememberQuery, onExportCsv } = useGridCsv(organizationEndpoint);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -61,6 +63,7 @@ export function OrganizationMasterPanel() {
       if (page > lastPage) {
         setPage(lastPage);
       } else {
+        rememberQuery(params);
         setResult(response);
       }
     }).catch((error: unknown) => {
@@ -138,6 +141,9 @@ export function OrganizationMasterPanel() {
       {listError && <Alert type="error" showIcon message={listError}
         action={<Button size="small" disabled={loading} onClick={() => setRevision((current) => current + 1)}>다시 시도</Button>} />}
       <CommonDataGrid
+        canDownload={hasPermission('ORGANIZATION_HISTORY', 'DOWNLOAD')}
+        onExportCsv={onExportCsv}
+        printFilters={[search && `검색어 ${search}`, active !== 'all' && (active === 'true' ? '활성' : '비활성')]}
         menuKey="organization-history"
         historyType="master"
         columns={columns}

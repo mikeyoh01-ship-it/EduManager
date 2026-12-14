@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, DatePicker, Select, Tag } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
 import type { ApiPageResponse, AuditEventRecord } from '../../types/api';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 export const AuditLogPage: React.FC = () => {
   const { hasPermission } = useAuth();
@@ -65,7 +70,7 @@ export const AuditLogPage: React.FC = () => {
         align: 'center',
         width: 170,
         sortable: true,
-        renderCell: (row) => dayjs(row.occurredAt).format('YYYY-MM-DD HH:mm:ss'),
+        renderCell: (row) => dayjs(row.occurredAt).tz('Asia/Seoul').format('YYYY-MM-DD HH:mm:ss'),
         footerValue: () => `합계 (${totalCount.toLocaleString('ko-KR')}건)`,
       },
       {
@@ -142,6 +147,7 @@ export const AuditLogPage: React.FC = () => {
       {listError && <Alert type="error" showIcon message={listError}
         action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <CommonDataGrid
+        printFilters={[keyword.trim() && `검색어 ${keyword.trim()}`, outcomeFilter, dateRange?.[0] && `${dateRange[0].format('YYYY-MM-DD')}부터`, dateRange?.[1] && `${dateRange[1].format('YYYY-MM-DD')}까지`]}
         menuKey="admin-audit"
         columns={columns}
         rows={rows}

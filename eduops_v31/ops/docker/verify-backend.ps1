@@ -1,7 +1,7 @@
 # Offline integration tests only. Never mount the synthetic signature in production.
 [CmdletBinding()]
 param(
-    [string]$ClamImage = 'clamav/clamav-debian:latest',
+    [string]$ClamImage = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd',
     [string]$MavenCache = 'eduops-m2'
 )
 $ErrorActionPreference = 'Stop'

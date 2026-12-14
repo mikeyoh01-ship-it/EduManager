@@ -1,5 +1,10 @@
 package kr.co.eduinsoft.eduops.organization.web;
 
+import jakarta.servlet.http.HttpServletResponse;
+import kr.co.eduinsoft.eduops.common.csv.GridCsvService;
+import kr.co.eduinsoft.eduops.common.csv.GridReport;
+import java.io.IOException;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -34,8 +39,22 @@ public class OrganizationController {
 
     private final OrganizationService service;
 
-    public OrganizationController(OrganizationService service) {
+    private final GridCsvService csv;
+
+    public OrganizationController(OrganizationService service, GridCsvService csv) {
+        this.csv = csv;
         this.service = service;
+    }
+
+    @GetMapping("/export")
+    @RequirePermission(resource = "ORGANIZATION_HISTORY", action = "DOWNLOAD")
+    public void exportCsv(@AuthenticationPrincipal EduUserPrincipal principal,
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "name,asc") String sort,
+            @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        csv.export(principal, GridReport.ORGANIZATION_HISTORY, null,
+                columns, response, (page, size) -> list(principal, keyword, active, page, size, sort));
     }
 
     @GetMapping

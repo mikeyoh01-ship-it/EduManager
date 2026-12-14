@@ -5,26 +5,66 @@
 
 프로젝트 루트에서 PowerShell로 실행한다. 아래 검사는 운영 DB에 연결하지 않는다. 로컬에 `postgres:17-bookworm` 이미지가 있어야 한다.
 
+검수용 OpenBao와 ClamAV를 먼저 준비한다. OpenBao는 공식 2.7.3 이미지에 Alpine 패키지 갱신을 적용하고 ClamAV는 공식 1.5.5 이미지의 다이제스트를 사용한다. 운영 Compose의 이미지 선택은 별도다.
+
+```powershell
+$clam = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd'
+docker pull $clam
+docker build --no-cache --target bao -f ops/docker/Dockerfile.services -t eduops-bao:review-v51-p1 .
+```
+
+OpenBao 재빌드 시 Alpine 저장소의 시점에 따라 패키지 버전과 이미지 ID가 바뀔 수 있다. 아래 OS 점검 절차로 두 이미지를 다시 확인한다. `python ops/docker/check-alpine.py <Trivy-원본-JSON>`은 같은 폴더의 summary.json과 보고서 해시를 확인한 뒤 공식 Alpine main·community 보안 DB를 다운로드한다. 로컬 검수 이미지의 apk 도구로 수정 버전을 비교하며 미적용 항목이 있으면 종료 코드 1을 반환한다. 보안 DB에 수정 버전이 없는 항목이나 별도로 설치된 바이너리까지 검사하지는 않는다.
+
 1. `./ops/docker/verify-upgrade.ps1`은 격리된 PostgreSQL에 V48까지 적용하고 가상 데이터를 넣은 다음 V49~V51 SQL을 순서대로 실행한다. 공급처 변경 전후 주문명, 기관별 부서 연결과 원문 보존, 엑셀 검증·등록 이력과 실행 계정의 변경 제한을 확인한다. 이어서 V51에서 [교재 결제 이관의 오류 처리와 재실행](migration_review.md)을 검사한다. 종료 시 임시 컨테이너를 정리한다.
 2. `./ops/docker/verify-backend.ps1`은 별도 PostgreSQL과 ClamAV를 사용해 백엔드 테스트를 실행한다. 로컬 Maven 이미지와 의존성 캐시 볼륨, ClamAV 이미지가 필요하다.
 
 업그레이드 검사는 합성 데이터에 대한 SQL 회귀 검사다. 운영 이관 전에는 백업 복구 환경에서 Flyway 이력과 실제 이관 전후 건수를 추가로 대조한다.
 
+### 격리 HTTP 성능 검사
+
+프로젝트 루트(eduops_v31)에서 아래 명령을 실행한다. 로컬에 PostgreSQL 17 Bookworm, Maven 3.9 Eclipse Temurin 21 이미지와 백엔드 검사용 Maven 캐시 볼륨(기본 eduops-m2)이 필요하다.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ops\docker\verify-performance.ps1
+```
+
+외부 네트워크와 공개 포트 없이 임시 DB와 시험용 서버를 실행한다. 가상 계정 20개로 로그인하고 교육현황 10,001건을 대상으로 예열 20회 후 20명씩 10회 동시 요청한다. 목록 p95가 2초를 넘거나 응답 내용, CSV 행 순서와 합계, 동시 출력 20건 또는 감사 건수 검증이 실패하면 종료 코드가 0이 아니다. 로그의 PERF 행에서 단일 대량 출력 시간과 JVM 힙 사용량을 확인한다. 힙은 서버와 부하 생성기를 포함하며 20ms 간격으로 측정한다. 운영과 같은 검수 환경에서 별도 실측이 필요하다.
+
+CSV 출력은 서버 인스턴스별로 Hikari 최대 연결 수의 절반까지 동시에 처리한다. 독립 감사 기록에 추가 연결이 필요하므로 최대 연결 수는 2 이상으로 설정한다. 10초 대기 후에도 자리가 없으면 HTTP 503과 EXPORT_BUSY를 반환한다.
+
+### 이미지 OS 패키지 점검
+
+Python 3.11 이상과 Docker를 사용한다. 배포용 빌드에서는 캐시된 패키지 갱신 계층을 재사용하지 않도록 승인한 기반 이미지 다이제스트와 `--no-cache`를 사용한다. 아래 명령은 로컬 검수 이미지 예시다. 정식 검토에서는 사용할 앱·웹·DB·OpenBao·ClamAV·모니터링·백업 이미지를 모두 넣는다.
+
+```powershell
+$scanner = 'aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+docker pull $scanner
+docker run --rm -v eduops-review-trivy:/root/.cache/trivy $scanner image --download-db-only --no-progress
+if ($LASTEXITCODE -ne 0) { throw 'Trivy DB update failed' }
+python ops/docker/scan-images.py backend/target/os-review eduops-app:qa-v51 eduops-web:qa-v51 eduops-db:qa-v51
+python ops/docker/export-image-review.py backend/target/os-report backend/target/os-review
+```
+
+스캔은 매번 새 폴더를 지정한다. 이미지 ID로 저장한 임시 아카이브를 읽기 전용으로 마운트하고 외부 네트워크 없이 검사한다. 가장 큰 이미지의 아카이브를 저장할 여유 공간이 필요하다. 원본 보고서는 내부 검토용으로 보관한다. 요약본의 complete가 true인지, DB 갱신 시각과 각 이미지 ID가 검토 대상과 일치하는지 확인한다. 내보내기는 원본 보고서의 SHA-256을 대조한다. 이전 결과와 재검사 결과를 함께 내보낼 때는 검사 폴더를 추가 인수로 준다.
+
+검사 도구는 HIGH 또는 CRITICAL이 있으면 종료 코드 1을 반환한다. 보고서 생성 성공만으로 배포를 승인하지 않는다. 패키지별 수정 버전과 배포판 공지를 확인하고 새 이미지로 재검사한다. 잔여 위험과 예외 승인 근거를 기록한다. OS 패키지 외에 JRE·Apache·OpenBao 등 별도 설치된 바이너리와 앱 의존성은 각각 점검한다.
+
 ### 배포 이미지 기동 검사
 
-프로젝트 루트의 PowerShell에서 다음 명령을 실행한다. Docker 빌드용 네트워크와 로컬 이미지 `postgres:17-bookworm`, `quay.io/openbao/openbao:2.5.0`, `clamav/clamav-debian:latest`를 준비한다. 예시의 로컬 이미지 태그는 검증 전용이다.
+프로젝트 루트의 PowerShell에서 다음 명령을 실행한다. 앞의 회귀 검사 절차에서 준비한 OpenBao와 ClamAV를 사용한다. 예시의 로컬 이미지 태그는 검증 전용이다.
 
 ```powershell
 docker build -f ops/docker/Dockerfile.backend -t eduops-app:qa-v51 .
 docker build -f ops/docker/Dockerfile.web -t eduops-web:qa-v51 .
-./ops/docker/verify-images.ps1
+docker build -f ops/docker/Dockerfile.db -t eduops-db:qa-v51 .
+./ops/docker/verify-images.ps1 -DbImage eduops-db:qa-v51
 ```
 
 스크립트는 내부망에 임시 서비스를 만들고 합성 자격증명으로 V51 마이그레이션, 실행 계정의 DDL 제한, 준비 상태, Apache 화면과 CSRF 응답을 확인한다. 호스트 포트를 공개하지 않는다. 검증 후 임시 컨테이너와 네트워크를 정리하며 빌드한 이미지는 남긴다. [검사 범위와 인수 조건](release_review_v51.md)을 확인한다.
 
 ### OpenBao 실연동 검사
 
-프로젝트 루트에서 PowerShell로 `./ops/docker/verify-openbao.ps1`을 실행한다. PostgreSQL과 Maven은 백엔드 검사와 같은 로컬 이미지와 캐시를 사용한다. OpenBao 테스트 이미지는 `quay.io/openbao/openbao:2.5.0`이며 운영 이미지 선정은 별도로 진행한다.
+프로젝트 루트에서 PowerShell로 `./ops/docker/verify-openbao.ps1`을 실행한다. PostgreSQL과 Maven은 백엔드 검사와 같은 로컬 이미지와 캐시를 사용한다. 기본 OpenBao 테스트 이미지는 `eduops-bao:review-v51-p1`이다.
 
 - 외부 네트워크와 호스트 포트를 열지 않는다. 일회용 OpenBao 개발 서버와 PostgreSQL을 사용하며, 테스트용 CA와 암호화·복호화 전용 AppRole 자격증명을 임시 볼륨에서 읽는다. 서버가 발급한 인증서를 검증하며 운영 비밀 파일을 연결하지 않는다.
 - `OpenBaoLiveIT`를 별도로 실행한다. 지급대상·계좌 버전·필드·첨부파일 식별자가 달라지면 복호화를 거부하는지 확인한다. 두 필드에 같은 키를 지정해 필드 이름만 바뀌는 경우도 검사한다.
@@ -37,7 +77,7 @@ docker build -f ops/docker/Dockerfile.web -t eduops-web:qa-v51 .
 
 ```powershell
 Get-Content ops/docker/Dockerfile.db -Raw -Encoding utf8 | docker build -t eduops-db:restore-check -
-docker pull quay.io/openbao/openbao:2.5.0
+docker image inspect eduops-bao:review-v51-p1 --format '{{.Id}}'
 docker pull restic/restic:0.18.0
 ./ops/docker/verify-recovery.ps1
 ```

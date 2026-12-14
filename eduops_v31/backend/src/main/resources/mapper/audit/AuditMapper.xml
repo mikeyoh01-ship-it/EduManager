@@ -43,7 +43,7 @@
                 AND occurred_at &gt;= #{fromAt}
             </if>
             <if test="toAt != null">
-                AND occurred_at &lt;= #{toAt}
+                AND occurred_at &lt; #{toAt}
             </if>
             <if test="keyword != null and keyword != ''">
                 AND (
@@ -57,12 +57,20 @@
         </where>
     </sql>
 
-    <select id="findPage" resultMap="AuditEventMap">
+    <sql id="orderedEvents">
         SELECT id, actor_id, actor_login_id, action, target_type, target_id, outcome, request_id,
                safe_details::text AS safe_details, occurred_at
         FROM edu.audit_event
         <include refid="AuditFilterWhere"/>
         ORDER BY ${orderBy}
+    </sql>
+
+    <select id="streamExport" resultMap="AuditEventMap" fetchSize="500" resultSetType="FORWARD_ONLY" useCache="false">
+        <include refid="orderedEvents"/>
+    </select>
+
+    <select id="findPage" resultMap="AuditEventMap">
+        <include refid="orderedEvents"/>
         LIMIT #{limit} OFFSET #{offset}
     </select>
 

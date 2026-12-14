@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="kr.co.eduinsoft.eduops.platform.mapper.PlatformRenewalMapper">
     <insert id="insertDueNotices">
-        INSERT INTO edu.task (platform_contract_id, task_type, due_date, owner_id, status, dedup_key,
+        INSERT INTO edu.task AS task (platform_contract_id, task_type, due_date, owner_id, status, dedup_key,
             renewal_end_date, renewal_lead_days)
         SELECT pc.id, 'PLATFORM_RENEWAL_NOTICE', pc.end_date - milestone.days, pc.owner_id, 'PLANNED',
             CONCAT_WS(':', 'PLATFORM_RENEWAL_NOTICE', pc.id, TO_CHAR(pc.end_date, 'YYYY-MM-DD'), milestone.days),
@@ -12,6 +12,11 @@
             AND pc.end_date - milestone.days &lt;= #{businessDate}
             AND <include refid="kr.co.eduinsoft.eduops.platform.mapper.PlatformContractMapper.renewalEligible"/>
         ORDER BY pc.id, milestone.days
-        ON CONFLICT DO NOTHING
+        ON CONFLICT (platform_contract_id, renewal_end_date, renewal_lead_days)
+            WHERE task_type = 'PLATFORM_RENEWAL_NOTICE'
+        DO UPDATE SET owner_id = EXCLUDED.owner_id, version = COALESCE(task.version, 0) + 1,
+            updated_by = NULL, updated_at = now()
+        WHERE task.status IN ('UNKNOWN', 'PLANNED', 'IN_PROGRESS')
+            AND task.owner_id IS DISTINCT FROM EXCLUDED.owner_id
     </insert>
 </mapper>

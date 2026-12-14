@@ -279,6 +279,7 @@ public class InstructorPaymentWorkflowService {
     private static boolean hasVerifiedAmounts(State current) {
         return current.netExpected() != null && current.netExpected().signum() > 0
                 && current.grossAmount() != null && current.incomeTax() != null && current.localTax() != null
+                && current.matchesGross(current.taxMode(), current.supplyAmount(), current.vatAmount(), current.grossAmount())
                 && current.incomeTax().signum() >= 0 && current.localTax().signum() >= 0
                 && current.grossAmount().subtract(current.incomeTax()).subtract(current.localTax())
                         .compareTo(current.netExpected()) == 0;

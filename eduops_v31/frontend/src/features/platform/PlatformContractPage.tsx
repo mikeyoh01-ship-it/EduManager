@@ -3,6 +3,7 @@ import { Alert, Button, InputNumber, Space, Tag } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import { formatEducationWon } from '../education/educationAmounts';
 import type { ApiPageResponse } from '../../types/api';
 import { PlatformBillingModal } from './PlatformBillingModal';
@@ -39,6 +40,7 @@ export function PlatformContractPage({ organizationId }: { organizationId?: stri
   const [editor, setEditor] = useState<{ contractId?: string }>();
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<ApiPageResponse<PlatformContract>>();
+  const { rememberQuery, onExportCsv } = useGridCsv('/api/platform-contracts');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState('');
@@ -56,7 +58,7 @@ export function PlatformContractPage({ organizationId }: { organizationId?: stri
     setError('');
     setResult(undefined);
     apiRequest<ApiPageResponse<PlatformContract>>(`/api/platform-contracts?${params}`, { signal: request.signal })
-      .then((data) => { if (!request.signal.aborted) setResult(data); })
+      .then((data) => { if (!request.signal.aborted) { rememberQuery(params); setResult(data); } })
       .catch((cause: unknown) => {
         if (!request.signal.aborted) {
           setError(cause instanceof ApiClientError ? cause.message : '플랫폼 계약 목록을 불러오지 못했습니다.');
@@ -108,6 +110,9 @@ export function PlatformContractPage({ organizationId }: { organizationId?: stri
     {error && <Alert type="error" showIcon message={error}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="platform-contracts" historyType={organizationId ? 'organization-history' : undefined}
+      canDownload={hasPermission('PLATFORM_CONTRACT', 'DOWNLOAD') && (!organizationId || hasPermission('ORGANIZATION_HISTORY', 'DOWNLOAD'))}
+      onExportCsv={onExportCsv}
+      printFilters={[search && `검색어 ${search}`, year != null && `${year}년`]}
       columns={columns} rows={result?.rows ?? []}
       totals={result?.totals} missingCounts={result?.missingCounts}
       totalCount={result?.totalCount ?? 0} page={page} pageSize={pageSize} sort="businessYear,desc"

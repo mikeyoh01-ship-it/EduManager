@@ -1,0 +1,96 @@
+﻿image,package,version,arch,licenses
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,alpine-baselayout,3.8.0-r0,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,alpine-baselayout-data,3.8.0-r0,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,alpine-keys,2.6-r0,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,alpine-release,3.25.0-r0,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,apk-tools,3.0.12-r0,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,brotli-libs,1.2.1-r0,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,busybox,1.38.0-r9,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,busybox-binsh,1.38.0-r9,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,c-ares,1.34.9-r0,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,ca-certificates-bundle,20261020-r0,x86_64,MPL-2.0 | MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,json-c,0.19-r1,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libapk,3.0.12-r0,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libbz2,1.0.8-r6,x86_64,bzip-2-1.0.6
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libcrypto3,3.5.10-r0,x86_64,Apache-2.0
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libcurl,8.23.0-r0,x86_64,curl
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libformw,6.6_p20261114-r0,x86_64,X-11
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libgcc,15.2.0-r9,x86_64,GPL-2.0-or-later | LGPL-2.1-or-later
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libidn2,2.3.8-r0,x86_64,GPL-2.0-or-later | LGPL-3.0-or-later
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libmenuw,6.6_p20261114-r0,x86_64,X-11
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libmilter,1.0.2-r11,x86_64,Sendmail
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libncursesw,6.6_p20261114-r0,x86_64,X-11
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libpanelw,6.6_p20261114-r0,x86_64,X-11
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libpsl,0.21.5-r3,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libssl3,3.5.10-r0,x86_64,Apache-2.0
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libstdc++,15.2.0-r9,x86_64,GPL-2.0-or-later | LGPL-2.1-or-later
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,libunistring,1.4.2-r0,x86_64,GPL-2.0-or-later | LGPL-3.0-or-later
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,musl,1.2.6-r7,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,musl-fts,1.2.7-r7,x86_64,BSD-3-Clause
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,musl-utils,1.2.6-r7,x86_64,MIT | BSD-2-Clause | GPL-2.0-or-later
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,ncurses-libs,6.6_p20261114-r0,x86_64,X-11
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,ncurses-terminfo-base,6.6_p20261114-r0,x86_64,X-11
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,nghttp2-libs,1.71.0-r0,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,pcre2,10.49-r0,x86_64,BSD-3-Clause
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,scanelf,1.3.11-r0,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,ssl_client,1.38.0-r9,x86_64,GPL-2.0-only
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,tini,0.19.0-r3,x86_64,MIT
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,tzdata,2026f-r0,x86_64,Public-Domain
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,zlib,1.4-r0,x86_64,Zlib
+clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd,zstd-libs,1.6.0-r1,x86_64,BSD-3-Clause | GPL-2.0-or-later
+eduops-bao:review-v51-p1,alpine-baselayout,3.7.2-r1,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,alpine-baselayout-data,3.7.2-r1,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,alpine-keys,2.6-r0,x86_64,MIT
+eduops-bao:review-v51-p1,alpine-release,3.24.4-r0,x86_64,MIT
+eduops-bao:review-v51-p1,apk-tools,3.0.12-r0,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,busybox,1.37.0-r32,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,busybox-binsh,1.37.0-r32,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,ca-certificates,20261020-r0,x86_64,MPL-2.0 | MIT
+eduops-bao:review-v51-p1,ca-certificates-bundle,20261020-r0,x86_64,MPL-2.0 | MIT
+eduops-bao:review-v51-p1,dumb-init,1.2.5-r4,x86_64,MIT
+eduops-bao:review-v51-p1,gcompat,1.1.0-r4,x86_64,NCSA
+eduops-bao:review-v51-p1,libapk,3.0.12-r0,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,libcap,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+eduops-bao:review-v51-p1,libcap-getcap,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+eduops-bao:review-v51-p1,libcap-setcap,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+eduops-bao:review-v51-p1,libcap-utils,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+eduops-bao:review-v51-p1,libcap2,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+eduops-bao:review-v51-p1,libcrypto3,3.5.10-r0,x86_64,Apache-2.0
+eduops-bao:review-v51-p1,libssl3,3.5.10-r0,x86_64,Apache-2.0
+eduops-bao:review-v51-p1,libucontext,1.5.1-r0,x86_64,ISC
+eduops-bao:review-v51-p1,musl,1.2.6-r3,x86_64,MIT
+eduops-bao:review-v51-p1,musl-obstack,1.2.3-r2,x86_64,GPL-2.0-or-later
+eduops-bao:review-v51-p1,musl-utils,1.2.6-r3,x86_64,MIT | BSD-2-Clause | GPL-2.0-or-later
+eduops-bao:review-v51-p1,scanelf,1.3.9-r1,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,ssl_client,1.37.0-r32,x86_64,GPL-2.0-only
+eduops-bao:review-v51-p1,su-exec,0.3-r0,x86_64,MIT
+eduops-bao:review-v51-p1,tzdata,2026f-r0,x86_64,Public-Domain
+eduops-bao:review-v51-p1,zlib,1.4-r0,x86_64,Zlib
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,alpine-baselayout,3.7.2-r1,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,alpine-baselayout-data,3.7.2-r1,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,alpine-keys,2.6-r0,x86_64,MIT
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,alpine-release,3.24.4-r0,x86_64,MIT
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,apk-tools,3.0.9-r0,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,busybox,1.37.0-r31,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,busybox-binsh,1.37.0-r31,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,ca-certificates,20261020-r0,x86_64,MPL-2.0 | MIT
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,ca-certificates-bundle,20261020-r0,x86_64,MPL-2.0 | MIT
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,dumb-init,1.2.5-r4,x86_64,MIT
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,gcompat,1.1.0-r4,x86_64,NCSA
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libapk,3.0.9-r0,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libcap,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libcap-getcap,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libcap-setcap,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libcap-utils,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libcap2,2.78-r0,x86_64,BSD-3-Clause | GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libcrypto3,3.5.9-r0,x86_64,Apache-2.0
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libssl3,3.5.9-r0,x86_64,Apache-2.0
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,libucontext,1.5.1-r0,x86_64,ISC
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,musl,1.2.6-r3,x86_64,MIT
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,musl-obstack,1.2.3-r2,x86_64,GPL-2.0-or-later
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,musl-utils,1.2.6-r3,x86_64,MIT | BSD-2-Clause | GPL-2.0-or-later
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,scanelf,1.3.9-r1,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,ssl_client,1.37.0-r31,x86_64,GPL-2.0-only
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,su-exec,0.3-r0,x86_64,MIT
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,tzdata,2026f-r0,x86_64,Public-Domain
+quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9,zlib,1.3.2-r1,x86_64,Zlib

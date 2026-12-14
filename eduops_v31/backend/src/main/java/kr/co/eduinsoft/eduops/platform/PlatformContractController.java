@@ -1,5 +1,10 @@
 package kr.co.eduinsoft.eduops.platform;
 
+import jakarta.servlet.http.HttpServletResponse;
+import kr.co.eduinsoft.eduops.common.csv.GridCsvService;
+import kr.co.eduinsoft.eduops.common.csv.GridReport;
+import java.io.IOException;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,7 +43,10 @@ public class PlatformContractController {
 
     private final PlatformContractService writes;
 
-    public PlatformContractController(PlatformContractMapper mapper, PlatformContractService writes) {
+    private final GridCsvService csv;
+
+    public PlatformContractController(PlatformContractMapper mapper, PlatformContractService writes, GridCsvService csv) {
+        this.csv = csv;
         this.mapper = mapper;
         this.writes = writes;
     }
@@ -75,6 +83,17 @@ public class PlatformContractController {
     public void update(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
             @Valid @RequestBody PlatformContractWrite.Update request) {
         writes.update(actor, id, request);
+    }
+
+    @GetMapping("/export")
+    @RequirePermission(resource = "PLATFORM_CONTRACT", action = "DOWNLOAD")
+    public void exportCsv(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam(required = false) @Min(2000) @Max(2200) Integer year,
+            @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        csv.export(actor, GridReport.PLATFORM_CONTRACT, organizationId == null ? null : "ORGANIZATION_HISTORY",
+                columns, response, (page, size) -> list(actor, year, keyword, page, size, organizationId));
     }
 
     @GetMapping

@@ -3,6 +3,7 @@ import { Alert, Button, Form, Input, Modal, Select, Space, Switch, Tag } from 'a
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import type { ApiPageResponse } from '../../types/api';
 import { InstructorContactModal } from './InstructorContactModal';
 import { InstructorPayeeModal } from './InstructorPayeeModal';
@@ -38,6 +39,7 @@ export function InstructorPage() {
   const canManagePayee = hasPermission('INSTRUCTOR', 'MANAGE_PAYEE');
   const canReadSchedule = hasPermission('COURSE_RUN', 'READ');
   const [result, setResult] = useState<ApiPageResponse<Instructor>>();
+  const { rememberQuery, onExportCsv } = useGridCsv(endpoint);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState('');
@@ -63,7 +65,7 @@ export function InstructorPage() {
     setError('');
     apiRequest<ApiPageResponse<Instructor>>(`${endpoint}?${params}`, { signal: controller.signal })
       .then((response) => {
-        if (!controller.signal.aborted) setResult(response);
+        if (!controller.signal.aborted) { rememberQuery(params); setResult(response); }
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -147,6 +149,9 @@ export function InstructorPage() {
     {error && <Alert type="error" showIcon message={error}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid
+      canDownload={hasPermission('INSTRUCTOR', 'DOWNLOAD')}
+      onExportCsv={onExportCsv}
+      printFilters={[search && `검색어 ${search}`, active !== 'all' && (active === 'true' ? '활성' : '비활성')]}
       menuKey="instructors" columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!error}
       onKeywordChange={(value) => setKeyword(value.slice(0, 200))}

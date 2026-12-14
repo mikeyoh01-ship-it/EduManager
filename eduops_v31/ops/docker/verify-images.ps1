@@ -1,7 +1,8 @@
 # Smoke-test locally built release images with synthetic data and no published ports.
 [CmdletBinding()]
 param([string]$AppImage='eduops-app:qa-v51', [string]$WebImage='eduops-web:qa-v51',
-      [string]$BaoImage='quay.io/openbao/openbao:2.5.0', [string]$ClamImage='clamav/clamav-debian:latest')
+      [string]$BaoImage='eduops-bao:review-v51-p1', [string]$ClamImage='clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd',
+      [string]$DbImage='postgres:17-bookworm')
 $ErrorActionPreference = 'Stop'
 function Invoke-ImageCheck {
     & docker @args
@@ -42,7 +43,7 @@ try {
     Invoke-ImageCheck @base -f compose.migrate.yaml config --quiet
     $network = Invoke-ImageCheck network create --internal "eduops-check-$([guid]::NewGuid().ToString('N'))"
     $holder = Invoke-ImageCheck run --rm --pull=never -d --network none --user 0 -v /run/eduops-secrets --entrypoint sleep $AppImage 1200
-    $db = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias app --volumes-from $holder -v /drill -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 -e POSTGRES_PASSWORD=fixture-only postgres:17-bookworm
+    $db = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias app --volumes-from $holder -v /drill -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 -e POSTGRES_PASSWORD=fixture-only $DbImage
     $shared = "container:$db"
     Invoke-ImageCheck exec $db bash -ec $setup.Replace("`r",'')
     $scanner = Invoke-ImageCheck run --rm --pull=never -d --network $shared --entrypoint sh $ClamImage -ec $clam.Replace("`r",'')

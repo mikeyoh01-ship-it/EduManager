@@ -1,0 +1,70 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 07:10:27.921487845 +0000 UTC\n  NextUpdate: 2026-12-15 07:10:27.921487385 +0000 UTC\n  DownloadedAt: 2026-12-14 08:31:28.968429057 +0000 UTC",
+    "started": "2026-12-14T08:59:21.566246+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9",
+        "id": "sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 28,
+        "severity": {
+          "HIGH": 7,
+          "MEDIUM": 11,
+          "LOW": 10
+        },
+        "withFix": {
+          "HIGH": 7,
+          "MEDIUM": 11,
+          "LOW": 10
+        },
+        "report": "ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9.json",
+        "sha256": "861b21c9aba56f87525e9a6952325267a320f2b8aa4c3c4d0b08be619795ca30"
+      },
+      {
+        "image": "clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd",
+        "id": "sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.25.0"
+        },
+        "packages": 39,
+        "severity": {},
+        "withFix": {},
+        "report": "46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd.json",
+        "sha256": "f2487ac2a5834e52a96bc32e5c06d292a6f092dad3be2c0c0b16ec90f5964cbc"
+      }
+    ]
+  },
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 07:10:27.921487845 +0000 UTC\n  NextUpdate: 2026-12-15 07:10:27.921487385 +0000 UTC\n  DownloadedAt: 2026-12-14 08:31:28.968429057 +0000 UTC",
+    "started": "2026-12-14T09:05:02.200887+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-bao:review-v51-p1",
+        "id": "sha256:16c9a91af300ec7179f908ce7e15b557413fa4e42d7fab7a283b54cbb0fc58ae",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 28,
+        "severity": {},
+        "withFix": {},
+        "report": "16c9a91af300ec7179f908ce7e15b557413fa4e42d7fab7a283b54cbb0fc58ae.json",
+        "sha256": "27533e1e6611c230a999ceb900dc2043339cc037154e85f8bee8c1511293f965"
+      }
+    ]
+  }
+]

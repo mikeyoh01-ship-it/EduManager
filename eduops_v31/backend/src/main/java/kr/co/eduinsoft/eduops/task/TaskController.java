@@ -1,5 +1,11 @@
 package kr.co.eduinsoft.eduops.task;
 
+import jakarta.servlet.http.HttpServletResponse;
+import kr.co.eduinsoft.eduops.common.csv.GridCsvService;
+import kr.co.eduinsoft.eduops.common.csv.GridReport;
+import java.io.IOException;
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -25,8 +31,24 @@ import java.util.UUID;
 public class TaskController {
     private final TaskService service;
 
-    public TaskController(TaskService service) {
+    private final GridCsvService csv;
+
+    public TaskController(TaskService service, GridCsvService csv) {
+        this.csv = csv;
         this.service = service;
+    }
+
+    @GetMapping("/export")
+    @RequirePermission(resource = "TASK", action = "DOWNLOAD")
+    public void exportCsv(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "false") boolean overdue,
+            @RequestParam(defaultValue = "dueDate,asc") String sort,
+            @RequestParam(required = false) UUID runId,
+            @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        csv.export(actor, GridReport.TASK, runId == null ? null : "COURSE_RUN",
+                columns, response, (page, size) -> list(actor, keyword, status, overdue, page, size, sort, runId));
     }
 
     @GetMapping

@@ -3,6 +3,7 @@ import { Alert, Button, InputNumber, Space } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import type { ApiPageResponse } from '../../types/api';
 import { BookOrderCreateModal } from './BookOrderCreateModal';
 import { BookOrderDraftModal, type BookOrderDraft } from './BookOrderDraftModal';
@@ -36,7 +37,9 @@ export function BookOrderPage({ organizationId }: { organizationId?: string }) {
   const { hasPermission } = useAuth();
   const canUpdate = !organizationId && hasPermission('BOOK_ORDER', 'UPDATE');
   const canReadFinance = hasPermission('BOOK_ORDER', 'READ_FINANCE');
+  const canDownload = hasPermission('BOOK_ORDER', 'DOWNLOAD') && (!organizationId || hasPermission('ORGANIZATION_HISTORY', 'DOWNLOAD'));
   const [result, setResult] = useState<ApiPageResponse<BookOrderRow>>();
+  const { rememberQuery, onExportCsv } = useGridCsv('/api/book-orders');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState('');
@@ -63,7 +66,7 @@ export function BookOrderPage({ organizationId }: { organizationId?: string }) {
     setError('');
     setResult(undefined);
     apiRequest<ApiPageResponse<BookOrderRow>>(`/api/book-orders?${params}`, { signal: request.signal })
-      .then((data) => { if (!request.signal.aborted) setResult(data); })
+      .then((data) => { if (!request.signal.aborted) { rememberQuery(params); setResult(data); } })
       .catch((cause: unknown) => {
         if (!request.signal.aborted) {
           setError(cause instanceof ApiClientError ? cause.message : '교재 주문을 불러오지 못했습니다.');
@@ -110,11 +113,14 @@ export function BookOrderPage({ organizationId }: { organizationId?: string }) {
   const netBookCost = result?.totals?.netBookCost;
   return <>
     {canReadFinance && typeof netBookCost === 'string' && (
-      <p>검색 결과 순교재비 합계 <strong>{BigInt(netBookCost).toLocaleString('ko-KR')}원</strong></p>
+      <p className={canDownload && !loading && !error ? undefined : 'edu-no-print'}>검색 결과 순교재비 합계 <strong>{BigInt(netBookCost).toLocaleString('ko-KR')}원</strong></p>
     )}
     {error && <Alert type="error" showIcon message={error}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="book-orders" historyType={organizationId ? 'organization-history' : undefined}
+      canDownload={canDownload} totals={canReadFinance ? result?.totals : undefined}
+      onExportCsv={onExportCsv}
+      printFilters={[search && `검색어 ${search}`, year != null && `업무연도 ${year}`, orderYear != null && `주문일 연도 ${orderYear}`]}
       columns={columns} rows={result?.rows ?? []}
       totalCount={result?.totalCount ?? 0} page={page} pageSize={pageSize} sort="businessYear,desc"
       keyword={keyword} loading={loading} loadFailed={!!error} onKeywordChange={setKeyword}

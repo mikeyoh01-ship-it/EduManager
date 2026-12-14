@@ -1,5 +1,11 @@
 package kr.co.eduinsoft.eduops.education.web;
 
+import jakarta.servlet.http.HttpServletResponse;
+import kr.co.eduinsoft.eduops.common.csv.GridCsvService;
+import kr.co.eduinsoft.eduops.common.csv.GridReport;
+import java.io.IOException;
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
@@ -30,7 +36,26 @@ import java.util.UUID;
 @RequestMapping("/api/course-runs")
 public class CourseRunController {
     private final CourseRunService service;
-    public CourseRunController(CourseRunService service) { this.service = service; }
+    private final GridCsvService csv;
+
+    public CourseRunController(CourseRunService service, GridCsvService csv) {
+        this.csv = csv;
+        this.service = service;
+    }
+
+    @GetMapping("/export")
+    @RequirePermission(resource = "COURSE_RUN", action = "DOWNLOAD")
+    public void exportCsv(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam(required = false) @Min(2000) @Max(2200) Integer year,
+            @RequestParam(required = false) @Pattern(regexp = "WINTER|FIRST_HALF|SUMMER|SECOND_HALF|UNCLASSIFIED") String season,
+            @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
+            @RequestParam(defaultValue = "false") boolean settlementDelayedOnly,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam(defaultValue = "businessYear,desc") String sort,
+            @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        csv.export(actor, GridReport.COURSE_RUN, organizationId == null ? null : "ORGANIZATION_HISTORY",
+                columns, response, (page, size) -> list(actor, year, season, keyword, page, size, settlementDelayedOnly, organizationId, sort));
+    }
 
     @GetMapping
     @RequirePermission(resource = "COURSE_RUN", action = "READ")

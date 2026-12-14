@@ -11,6 +11,7 @@ import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -19,6 +20,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.LongConsumer;
 
 @Service
 public class AuditService {
@@ -73,6 +76,7 @@ public class AuditService {
         record(actorId, actorLoginId, action, targetType, targetId, outcome, safeDetails);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<AuditEventRecord> search(
             String action,
             String outcome,
@@ -90,7 +94,7 @@ public class AuditService {
         String orderBy = SortAllowlist.resolve(sort, SORT_ALLOWLIST, "occurred_at DESC, id DESC");
 
         OffsetDateTime fromAt = fromDate != null ? fromDate.atStartOfDay(KoreanBusinessDate.SEOUL_ZONE).toOffsetDateTime() : null;
-        OffsetDateTime toAt = toDate != null ? toDate.plusDays(1).atStartOfDay(KoreanBusinessDate.SEOUL_ZONE).minusNanos(1).toOffsetDateTime() : null;
+        OffsetDateTime toAt = toDate != null ? toDate.plusDays(1).atStartOfDay(KoreanBusinessDate.SEOUL_ZONE).toOffsetDateTime() : null;
 
         long totalCount = auditMapper.countFiltered(action, outcome, actorLoginId, keyword, fromAt, toAt);
         if (size == 0 && totalCount > maxFull) {
@@ -114,19 +118,24 @@ public class AuditService {
         );
     }
 
-    public List<AuditEventRecord> findForExport(
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public void streamExport(
             String action,
             String outcome,
             String actorLoginId,
             String keyword,
             LocalDate fromDate,
             LocalDate toDate,
-            String sort
+            String sort,
+            LongConsumer beforeRows,
+            Consumer<AuditEventRecord> writeRow
     ) {
         String orderBy = SortAllowlist.resolve(sort, SORT_ALLOWLIST, "occurred_at DESC, id DESC");
         OffsetDateTime fromAt = fromDate != null ? fromDate.atStartOfDay(KoreanBusinessDate.SEOUL_ZONE).toOffsetDateTime() : null;
-        OffsetDateTime toAt = toDate != null ? toDate.plusDays(1).atStartOfDay(KoreanBusinessDate.SEOUL_ZONE).minusNanos(1).toOffsetDateTime() : null;
-        return auditMapper.findPage(action, outcome, actorLoginId, keyword, fromAt, toAt, orderBy, 0, 10000);
+        OffsetDateTime toAt = toDate != null ? toDate.plusDays(1).atStartOfDay(KoreanBusinessDate.SEOUL_ZONE).toOffsetDateTime() : null;
+        beforeRows.accept(auditMapper.countFiltered(action, outcome, actorLoginId, keyword, fromAt, toAt));
+        auditMapper.streamExport(action, outcome, actorLoginId, keyword, fromAt, toAt, orderBy,
+                context -> writeRow.accept(context.getResultObject()));
     }
 
     private int resolvePageSize(int requestedSize, int maxFull) {

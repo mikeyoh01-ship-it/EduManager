@@ -309,6 +309,8 @@ export const AdminUsersPage: React.FC = () => {
       {listError && <Alert type="error" showIcon message={listError}
         action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
       <CommonDataGrid
+        canDownload={hasPermission('ADMIN_USER', 'DOWNLOAD')}
+        printFilters={[keyword.trim() && `검색어 ${keyword.trim()}`, roleFilter, activeFilter !== 'ALL' && (activeFilter === 'ACTIVE' ? '활성' : '비활성')]}
         menuKey="admin-users"
         columns={columns}
         rows={rows}

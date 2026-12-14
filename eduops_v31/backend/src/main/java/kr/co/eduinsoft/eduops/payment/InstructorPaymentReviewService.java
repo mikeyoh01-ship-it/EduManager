@@ -49,6 +49,9 @@ public class InstructorPaymentReviewService {
                 && (request.supplyAmount() == null || request.vatAmount() == null)) {
             throw invalid("INSTRUCTOR_PAYMENT_VAT_INCOMPLETE", "VAT 유형에는 공급가액과 VAT 금액이 모두 필요합니다.");
         }
+        if (!state.matchesGross(request.taxMode().name(), request.supplyAmount(), request.vatAmount(), request.grossAmount())) {
+            throw invalid("INSTRUCTOR_PAYMENT_GROSS_MISMATCH", "기본 강사료·교안비·기타 금액과 공급가액, VAT, 별도 실비를 확인하세요. VAT 포함 계약은 VAT를 다시 더하지 않습니다.");
+        }
         var fields = new Saved(request.taxMode().name(), rule, request.evidenceRef().strip(), request.withholdingBase(),
                 request.incomeTax(), request.localTax(), request.supplyAmount(), request.vatAmount(),
                 request.grossAmount(), request.netExpected());

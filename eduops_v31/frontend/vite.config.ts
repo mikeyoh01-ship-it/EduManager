@@ -1,8 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { notices } from './scripts/notices.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'production-notices',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'THIRD-PARTY-NOTICES.txt', source: notices(process.cwd()) });
+    },
+  }],
   build: {
     rollupOptions: {
       output: {

@@ -1,0 +1,111 @@
+"""Generate an application CycloneDX inventory from a Boot JAR, Maven repository and npm lock."""
+import argparse
+import hashlib
+from io import BytesIO
+import json
+from pathlib import Path
+import urllib.request
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile
+
+
+def licenses(repo, pom):
+    visited = set()
+    while pom.is_file():
+        if pom in visited:
+            raise ValueError("Circular POM parent")
+        visited.add(pom)
+        model = ET.parse(pom)
+        names = [n.text.strip() for n in model.findall("./{*}licenses/{*}license/{*}name") if n.text]
+        if names:
+            return names
+        parent = model.find("./{*}parent")
+        if parent is None:
+            break
+        group, name, version = (parent.findtext("{*}" + key) for key in ("groupId", "artifactId", "version"))
+        pom = repo / group.replace(".", "/") / name / version / f"{name}-{version}.pom"
+    return []
+
+
+def inventory(jar, repo, lock):
+    poms = {}
+    for pom in repo.rglob("*.pom"):
+        poms.setdefault(pom.stem, []).append(pom)
+    with ZipFile(jar) as app:
+        for path in sorted(app.namelist()):
+            if not path.startswith("BOOT-INF/lib/") or not path.endswith(".jar"):
+                continue
+            stem = Path(path).stem
+            matches = poms.get(stem, [])
+            if len(matches) == 1:
+                pom = matches[0]
+                *parts, name, version, _ = pom.relative_to(repo).parts
+                group = ".".join(parts)
+                names = licenses(repo, pom)
+            elif stem.startswith("spring-boot-jarmode-tools-"):
+                with ZipFile(BytesIO(app.read(path))) as tools:
+                    text = b" ".join(tools.read("META-INF/LICENSE.txt").split())
+                    if not text.startswith(b"Apache License Version 2.0"):
+                        raise ValueError("Review Spring Boot tools license")
+                group, name, version = "org.springframework.boot", "spring-boot-jarmode-tools", stem.removeprefix("spring-boot-jarmode-tools-")
+                names = ["Apache License, Version 2.0"]
+            else:
+                raise ValueError(f"Expected one POM for {stem}, found {len(matches)}")
+            yield dict(type="library", group=group, name=name, version=version,
+                       purl=f"pkg:maven/{group}/{name}@{version}",
+                       hashes=[{"alg": "SHA-256", "content": hashlib.sha256(app.read(path)).hexdigest()}],
+                       licenses=[{"license": {"name": n}} for n in names])
+    seen = set()
+    for path, package in json.loads(lock.read_bytes())["packages"].items():
+        if not path or package.get("dev"):
+            continue
+        name = package.get("name", path.split("node_modules/")[-1])
+        version = package["version"]
+        url = f"pkg:npm/{name.replace('@', '%40')}@{version}"
+        if url in seen:
+            continue
+        seen.add(url)
+        yield dict(type="library", name=name.split("/")[-1], version=version, purl=url,
+                   **({"group": name.split("/")[0]} if "/" in name else {}),
+                   licenses=[{"license": {"name": package["license"]}}] if package.get("license") else [])
+
+
+def scan(components, output):
+    # Only public Maven coordinates. Never upload the application, lockfile or local paths.
+    queries = [{"package": {"ecosystem": "Maven", "name": c["group"] + ":" + c["name"]},
+                "version": c["version"]} for c in components if c["purl"].startswith("pkg:maven/")]
+    if not queries:
+        raise ValueError("Empty backend inventory")
+    req = urllib.request.Request("https://api.osv.dev/v1/querybatch", json.dumps({"queries": queries}).encode(),
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=45) as response:
+        results = json.load(response)["results"]
+    if len(results) != len(queries) or any(r.get("next_page_token") for r in results):
+        raise ValueError("Incomplete OSV response")
+    findings = {q["package"]["name"] + "@" + q["version"]: r["vulns"]
+                for q, r in zip(queries, results) if r.get("vulns")}
+    output.write_text(json.dumps({"checked": len(queries), "findings": findings}, indent=2), encoding="utf8")
+    print("OSV", len(queries), "affected", len(findings))
+    if findings:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("jar", type=Path)
+    parser.add_argument("repo", type=Path)
+    parser.add_argument("--osv", action="store_true")
+    args = parser.parse_args()
+    lock = Path(__file__).resolve().parents[1] / "frontend/package-lock.json"
+    components = list(inventory(args.jar, args.repo, lock))
+    if not any(c["purl"].startswith("pkg:maven/") for c in components):
+        raise ValueError("No nested Maven libraries")
+    bom = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1, "components": components}
+    out = args.jar.parent
+    (out / "application.cdx.json").write_text(json.dumps(bom, indent=2), encoding="utf8")
+    missing = [c["purl"] for c in components if not c["licenses"]]
+    print("Components", len(components), "missing declarations", missing)
+    if missing:
+        raise SystemExit(1)
+    if args.osv:
+        scan(components, out / "osv.json")

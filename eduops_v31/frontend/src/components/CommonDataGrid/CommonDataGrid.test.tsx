@@ -109,7 +109,7 @@ describe('CommonDataGrid', () => {
       key: 'actions', title: '관리', align: 'center', renderCell: () => <button>수정</button>,
     };
     const { container } = render(<CommonDataGrid
-      menuKey="course-runs" columns={[...columns, actions]} rows={rows} totalCount={2}
+      menuKey="course-runs" canDownload columns={[...columns, actions]} rows={rows} totalCount={2}
       page={1} pageSize={20} sort="name,asc" keyword="" onKeywordChange={vi.fn()}
       onPageChange={vi.fn()} onPageSizeChange={vi.fn()} onSortChange={vi.fn()}
     />);
@@ -140,6 +140,25 @@ describe('CommonDataGrid', () => {
     const layout = table.getAttribute('data-print-layout') ?? '';
     expect(layout.includes('wide')).toBe(count >= 9);
     expect(layout.includes('compact')).toBe(count >= 16);
+  });
+
+  it('requires download permission and prints applied filters and selected data columns only', async () => {
+    const props = {
+      menuKey: 'course-runs', columns, rows, totalCount: 2, page: 1, pageSize: 20,
+      sort: 'startDate,desc', keyword: '입력 중', printFilters: ['검색어 적용값', '2026년', '동계'],
+      missingCounts: { revenue: 1, restricted: 5 }, excludedCount: 2,
+      onKeywordChange: vi.fn(), onPageChange: vi.fn(), onPageSizeChange: vi.fn(), onSortChange: vi.fn(),
+    };
+    const { container, rerender } = render(<CommonDataGrid {...props} />);
+    expect(screen.queryByRole('button', { name: /인쇄/ })).toBeNull();
+    expect(container.querySelector('table')?.closest('.edu-no-print')).not.toBeNull();
+    rerender(<CommonDataGrid {...props} canDownload />);
+    await waitFor(() => expect(container.querySelector('caption')).toHaveTextContent('검색어 적용값 · 2026년 · 동계'));
+    expect(container.querySelector('caption')).toHaveTextContent('미확인 1건 · 합계 제외 2건');
+    expect(container.querySelector('caption')).not.toHaveTextContent(/입력 중|5건/);
+    rerender(<CommonDataGrid {...props} canDownload loadFailed />);
+    expect(container.querySelector('caption')).toBeNull();
+    expect(container.querySelector('table')?.closest('.edu-no-print')).not.toBeNull();
   });
 
   it('distinguishes the displayed range from full totals on paged printouts', async () => {
@@ -174,7 +193,7 @@ describe('CommonDataGrid', () => {
       menuKey: 'course-runs', columns, rows, totalCount: 1001, page: 1, pageSize: 0, sort: 'startDate,desc', keyword: '',
       onKeywordChange: vi.fn(), onPageChange: vi.fn(), onPageSizeChange: vi.fn(), onSortChange: vi.fn(),
     };
-    const { rerender } = render(<CommonDataGrid {...props} />);
+    const { rerender } = render(<CommonDataGrid {...props} canDownload />);
     await waitFor(() => expect(props.onPageSizeChange).toHaveBeenCalledWith(20));
     props.onPageSizeChange.mockClear();
     const notice = screen.getByText(/검색 결과 1,001건 중 2건만 표시/);

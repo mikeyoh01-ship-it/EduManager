@@ -1,5 +1,10 @@
 package kr.co.eduinsoft.eduops.payment;
 
+import jakarta.servlet.http.HttpServletResponse;
+import kr.co.eduinsoft.eduops.common.csv.GridCsvService;
+import kr.co.eduinsoft.eduops.common.csv.GridReport;
+import java.io.IOException;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -31,9 +36,30 @@ public class InstructorPaymentController {
 
     private final InstructorPaymentWorkflowService workflow;
 
-    public InstructorPaymentController(InstructorPaymentService service, InstructorPaymentWorkflowService workflow) {
+    private final GridCsvService csv;
+
+    public InstructorPaymentController(InstructorPaymentService service, InstructorPaymentWorkflowService workflow, GridCsvService csv) {
+        this.csv = csv;
         this.service = service;
         this.workflow = workflow;
+    }
+
+    @GetMapping("/export")
+    @RequirePermission(resource = "INSTRUCTOR_PAYMENT", action = "DOWNLOAD")
+    public void exportCsv(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam(required = false) @Min(2000) @Max(2200) Integer year,
+            @RequestParam(required = false) Season season,
+            @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam(defaultValue = "businessYear,desc") String sort,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String taxMode,
+            @RequestParam(defaultValue = "false") boolean mismatchOnly,
+            @RequestParam(required = false) String missingAmount,
+            @RequestParam(required = false) @Min(1) Integer batchNo,
+            @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        csv.export(actor, GridReport.INSTRUCTOR_PAYMENT, organizationId == null ? null : "ORGANIZATION_HISTORY",
+                columns, response, (page, size) -> list(actor, year, season, keyword, page, size, organizationId, sort, status, taxMode, mismatchOnly, missingAmount, batchNo));
     }
 
     @GetMapping

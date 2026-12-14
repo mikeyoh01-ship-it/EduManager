@@ -3,6 +3,7 @@ import { Alert, Button, Form, Input, InputNumber, Modal, Select, Tag } from 'ant
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import type { ApiPageResponse } from '../../types/api';
 
 interface Course {
@@ -23,6 +24,7 @@ export function CourseMasterPage() {
   const canUpdate = hasPermission('COURSE_MASTER', 'UPDATE');
   const canDeactivate = hasPermission('COURSE_MASTER', 'DEACTIVATE');
   const [result, setResult] = useState<ApiPageResponse<Course>>();
+  const { rememberQuery, onExportCsv } = useGridCsv(endpoint);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
@@ -51,7 +53,7 @@ export function CourseMasterPage() {
     if (active !== 'all') params.set('active', active);
     setLoading(true); setError(''); setListError('');
     apiRequest<ApiPageResponse<Course>>(`${endpoint}?${params}`, { signal: controller.signal })
-      .then((response) => { if (!controller.signal.aborted) setResult(response); })
+      .then((response) => { if (!controller.signal.aborted) { rememberQuery(params); setResult(response); } })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setResult(undefined);
@@ -129,6 +131,9 @@ export function CourseMasterPage() {
     {listError && <Alert type="error" showIcon message={listError}
       action={<Button size="small" disabled={loading} onClick={() => setRevision((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="admin-courses" columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
+      canDownload={hasPermission('COURSE_MASTER', 'DOWNLOAD')}
+      onExportCsv={onExportCsv}
+      printFilters={[search && `검색어 ${search}`, active !== 'all' && (active === 'true' ? '활성' : '비활성')]}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!listError}
       onKeywordChange={setKeyword} onSearchSubmit={() => { setSearch(keyword.trim()); setPage(1); setRevision((value) => value + 1); }}
       onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} onSortChange={(value) => { setSort(value); setPage(1); }}

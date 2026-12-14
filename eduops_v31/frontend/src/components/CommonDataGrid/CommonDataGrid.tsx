@@ -49,6 +49,7 @@ export interface CommonDataGridProps<T extends { id?: string | number }> {
   loading?: boolean;
   loadFailed?: boolean;
   canDownload?: boolean;
+  printFilters?: (string | false | null | undefined)[];
   selectedRowId?: string | number | null;
   filters?: React.ReactNode;
   actions?: React.ReactNode;
@@ -91,6 +92,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
   loading = false,
   loadFailed = false,
   canDownload = false,
+  printFilters = [],
   selectedRowId = null,
   filters,
   actions,
@@ -190,8 +192,11 @@ export function CommonDataGrid<T extends { id?: string | number }>({
 
   const visibleColumns = table.getVisibleLeafColumns();
   const visibleKeys = visibleColumns.map((c) => c.id);
-  const printCount = visibleKeys.filter(isPrintable).length;
-  const printLayout = printCount >= 16 ? 'wide compact' : printCount >= 9 ? 'wide' : undefined;
+  const outputKeys = visibleKeys.filter(isPrintable);
+  const printCount = outputKeys.length;
+  const printWidth = columns.reduce((sum, column) =>
+    sum + (outputKeys.includes(column.key) ? column.width ?? 0 : 0), 0);
+  const printLayout = printCount >= 16 ? 'wide compact' : printCount >= 9 || printWidth > 1000 ? 'wide' : undefined;
 
   const handleToggleColumn = (key: string, checked: boolean) => {
     const next = { ...columnVisibility, [key]: checked };
@@ -235,10 +240,18 @@ export function CommonDataGrid<T extends { id?: string | number }>({
   const resultSummary = showRange ? `${resultCount} 중 ${rangeStart}${end.toLocaleString('ko-KR')}번째` : resultCount;
   const effectiveSize = pageSize === 0 ? Math.max(totalCount, 1) : pageSize;
   const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(totalCount / effectiveSize));
-  const missingEntries = Object.entries(missingCounts).filter(([, cnt]) => cnt > 0);
+  const missingEntries = Object.entries(missingCounts).filter(([key, cnt]) => cnt > 0 && outputKeys.includes(key));
+  const printNotes = [
+    ...printFilters,
+    ...missingEntries.map(([key, count]) =>
+      `${columns.find(column => column.key === key)?.title} 미확인 ${count.toLocaleString('ko-KR')}건`),
+    excludedCount > 0 && `합계 제외 ${excludedCount.toLocaleString('ko-KR')}건`,
+    partialResult && Object.keys(totals).length > 0 && '합계는 검색 결과 전체 기준입니다.',
+  ].filter(Boolean).join(' · ');
+  const outputDisabled = loading || loadFailed || printCount === 0;
 
   return (
-    <div>
+    <div className={!canDownload || outputDisabled ? 'edu-no-print' : undefined}>
       <div className="edu-grid-toolbar edu-no-print">
         <div className="edu-grid-toolbar-left">
           <Input
@@ -260,16 +273,16 @@ export function CommonDataGrid<T extends { id?: string | number }>({
           {canDownload && onExportCsv && (
             <Button
               icon={<DownloadOutlined />}
-              disabled={loading || loadFailed}
-              onClick={() => onExportCsv(visibleKeys)}
+              disabled={outputDisabled}
+              onClick={() => onExportCsv(outputKeys)}
             >
               CSV 다운로드
             </Button>
           )}
-          <Button icon={<PrinterOutlined />} disabled={loading || loadFailed || printCount === 0}
+          {canDownload && <Button icon={<PrinterOutlined />} disabled={outputDisabled}
             title={printCount === 0 ? '인쇄할 데이터 열을 선택하세요.' : undefined} onClick={() => window.print()}>
             인쇄
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -321,6 +334,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
 
       <div className="edu-table-wrap">
         <table className="edu-table" data-print-layout={printLayout} aria-busy={loading}>
+          {canDownload && !outputDisabled && printNotes && <caption className="edu-print-filters">{printNotes}</caption>}
           <colgroup>
             {visibleColumns.map((col) => {
               const meta = col.columnDef.meta as GridColumnMeta<T>;
@@ -397,7 +411,7 @@ export function CommonDataGrid<T extends { id?: string | number }>({
                     {row.getVisibleCells().map((cell) => {
                       const meta = cell.column.columnDef.meta as GridColumnMeta<T>;
                       return (
-                        <td key={cell.id} className={cellClass(cell.column.id, meta.align)}>
+                        <td key={cell.id} data-column={cell.column.id} className={cellClass(cell.column.id, meta.align)}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       );

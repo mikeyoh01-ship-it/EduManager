@@ -1,0 +1,5 @@
+# Preserve the byte-for-byte review artifacts referenced by SHA256SUMS.
+*.json -text
+*.csv -text
+*.txt -text
+SHA256SUMS -text

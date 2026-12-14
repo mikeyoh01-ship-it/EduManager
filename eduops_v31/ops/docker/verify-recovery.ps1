@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$DbImage = 'eduops-db:restore-check',
-    [string]$BaoImage = 'quay.io/openbao/openbao:2.5.0',
+    [string]$BaoImage = 'eduops-bao:review-v51-p1',
     [string]$ResticImage = 'restic/restic:0.18.0',
     [string]$MavenCache = 'eduops-m2'
 )

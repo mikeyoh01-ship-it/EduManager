@@ -301,6 +301,8 @@
             <arg column="reimbursed_amount" javaType="java.math.BigDecimal"/>
             <arg column="source_net" javaType="java.math.BigDecimal"/>
             <arg column="actual_paid" javaType="java.math.BigDecimal"/>
+            <arg column="supply_amount" javaType="java.math.BigDecimal"/>
+            <arg column="vat_amount" javaType="java.math.BigDecimal"/>
         </constructor>
     </resultMap>
     <resultMap id="transition" type="kr.co.eduinsoft.eduops.payment.InstructorPaymentWorkflow$SavedTransition">
@@ -325,7 +327,7 @@
                 ORDER BY review.payment_version DESC LIMIT 1
             ), FALSE) AS has_tax_review, ip.account_version_id, ip.payee_id, ip.tax_mode, ip.tax_rule_version,
             ip.gross_amount, ip.income_tax, ip.local_tax, ip.net_expected, ip.base_fee, ip.material_fee,
-            ip.other_amount, ip.reimbursed_amount, ip.source_net, ip.actual_paid
+            ip.other_amount, ip.reimbursed_amount, ip.source_net, ip.actual_paid, ip.supply_amount, ip.vat_amount
         FROM edu.instructor_payment ip JOIN edu.organization org ON org.id = ip.organization_id
         JOIN edu.payee payee ON payee.id = ip.payee_id
         WHERE ip.id = #{id} <include refid="editableOrganization"/>

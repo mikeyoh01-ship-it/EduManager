@@ -1,0 +1,181 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 07:10:27.921487845 +0000 UTC\n  NextUpdate: 2026-12-15 07:10:27.921487385 +0000 UTC\n  DownloadedAt: 2026-12-14 08:31:28.968429057 +0000 UTC",
+    "started": "2026-12-14T08:37:51.277396+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-web:review-v51-1214",
+        "id": "sha256:43c33afb5f2c40bd645cabaa07e781a11fd7550f16e1e9bab092af0aa9391df4",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "13.8"
+        },
+        "packages": 112,
+        "severity": {
+          "LOW": 130,
+          "HIGH": 59,
+          "MEDIUM": 110,
+          "UNKNOWN": 18,
+          "CRITICAL": 1
+        },
+        "withFix": {
+          "LOW": 2
+        },
+        "report": "43c33afb5f2c40bd645cabaa07e781a11fd7550f16e1e9bab092af0aa9391df4.json",
+        "sha256": "7768310dc01cb5cfb7033999d36aeb9b5c128e6f075bbbed7df5f5bbe561a9ed"
+      },
+      {
+        "image": "eduops-app:review-v51-1214",
+        "id": "sha256:cf5a33934c6f601ee6b6f872e0b164f7c635f63149c71d1b4c4ff03f0daee1ba",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "ubuntu",
+          "Name": "26.04"
+        },
+        "packages": 140,
+        "severity": {
+          "MEDIUM": 168,
+          "LOW": 12,
+          "HIGH": 4
+        },
+        "withFix": {
+          "MEDIUM": 78,
+          "HIGH": 4
+        },
+        "report": "cf5a33934c6f601ee6b6f872e0b164f7c635f63149c71d1b4c4ff03f0daee1ba.json",
+        "sha256": "11b5089b06d6cf520a0828f47659a7d022ba1548494351dbdefba4fd016d04b4"
+      },
+      {
+        "image": "eduops-review-1214-db:latest",
+        "id": "sha256:4709338f0340edfde4d5fee3411e85a47b2e11856497bf2c526f77625f5ddc3e",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "12.15"
+        },
+        "packages": 157,
+        "severity": {
+          "LOW": 212,
+          "HIGH": 101,
+          "MEDIUM": 244,
+          "UNKNOWN": 25,
+          "CRITICAL": 3
+        },
+        "withFix": {
+          "HIGH": 20,
+          "MEDIUM": 31,
+          "LOW": 13
+        },
+        "report": "4709338f0340edfde4d5fee3411e85a47b2e11856497bf2c526f77625f5ddc3e.json",
+        "sha256": "9f34614e2739f34dc09ba4f5d44d7fad68517af489dc0a9ed38ae110f1db13fd"
+      },
+      {
+        "image": "quay.io/openbao/openbao:2.5.0",
+        "id": "sha256:d24890f589bc57658a43c18faab2afc4fbedaadad3806d5a638e1adaed2dff8d",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.23.3"
+        },
+        "packages": 24,
+        "severity": {
+          "HIGH": 30,
+          "CRITICAL": 2,
+          "MEDIUM": 32,
+          "LOW": 42
+        },
+        "withFix": {
+          "HIGH": 30,
+          "CRITICAL": 2,
+          "MEDIUM": 32,
+          "LOW": 42
+        },
+        "report": "d24890f589bc57658a43c18faab2afc4fbedaadad3806d5a638e1adaed2dff8d.json",
+        "sha256": "0061aea515da5c82b73de048e53261861ee3f221e5e61eb70a7de43293456eb0"
+      },
+      {
+        "image": "clamav/clamav-debian:latest",
+        "id": "sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "13.8"
+        },
+        "packages": 112,
+        "severity": {
+          "LOW": 154,
+          "HIGH": 64,
+          "MEDIUM": 134,
+          "UNKNOWN": 17,
+          "CRITICAL": 1
+        },
+        "withFix": {
+          "HIGH": 9,
+          "MEDIUM": 28,
+          "LOW": 21
+        },
+        "report": "5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf.json",
+        "sha256": "1793dbace5ffa7327f7fc17a706f588b51501ca1c3433e8c38d4764ba2b79740"
+      }
+    ]
+  },
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 07:10:27.921487845 +0000 UTC\n  NextUpdate: 2026-12-15 07:10:27.921487385 +0000 UTC\n  DownloadedAt: 2026-12-14 08:31:28.968429057 +0000 UTC",
+    "started": "2026-12-14T08:45:25.782093+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-app:review-v51-1214-p1",
+        "id": "sha256:b202b6309728e74c09b2630d33937425492558bfbd09c149f8e7845039ded5cb",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "ubuntu",
+          "Name": "26.04"
+        },
+        "packages": 140,
+        "severity": {
+          "MEDIUM": 90,
+          "LOW": 12
+        },
+        "withFix": {},
+        "report": "b202b6309728e74c09b2630d33937425492558bfbd09c149f8e7845039ded5cb.json",
+        "sha256": "e0ab73021ae2848e372959339b66d56bc5df57a0073a831aed2187c8b3c0f825"
+      }
+    ]
+  },
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 07:10:27.921487845 +0000 UTC\n  NextUpdate: 2026-12-15 07:10:27.921487385 +0000 UTC\n  DownloadedAt: 2026-12-14 08:31:28.968429057 +0000 UTC",
+    "started": "2026-12-14T08:48:16.676631+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-review-1214-p1-db:latest",
+        "id": "sha256:9c37ed46102bfd74e04a7c62d37772e8a868b8b392d92738cd5a3000bd664679",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "12.15"
+        },
+        "packages": 157,
+        "severity": {
+          "LOW": 199,
+          "MEDIUM": 213,
+          "HIGH": 81,
+          "UNKNOWN": 25,
+          "CRITICAL": 3
+        },
+        "withFix": {},
+        "report": "9c37ed46102bfd74e04a7c62d37772e8a868b8b392d92738cd5a3000bd664679.json",
+        "sha256": "8e6ee36976feb4aeb73058e3885b6dd58a5e5966174c37c108b2aa4e610d240a"
+      }
+    ]
+  }
+]

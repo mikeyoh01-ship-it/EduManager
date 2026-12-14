@@ -73,5 +73,23 @@ public final class InstructorPaymentWorkflow {
     public record State(String status, long version, UUID requestedBy, boolean payeeActive, boolean hasAccountVersion,
             boolean hasTaxReview, UUID accountVersionId, UUID payeeId, String taxMode, String taxRuleVersion, BigDecimal grossAmount, BigDecimal incomeTax, BigDecimal localTax,
             BigDecimal netExpected, BigDecimal baseFee, BigDecimal materialFee, BigDecimal otherAmount,
-            BigDecimal reimbursedAmount, BigDecimal sourceNet, BigDecimal actualPaid) { }
+            BigDecimal reimbursedAmount, BigDecimal sourceNet, BigDecimal actualPaid,
+            BigDecimal supplyAmount, BigDecimal vatAmount) {
+        public boolean matchesGross(String mode, BigDecimal supply, BigDecimal vat, BigDecimal gross) {
+            BigDecimal fees = orZero(baseFee).add(orZero(materialFee)).add(orZero(otherAmount));
+            BigDecimal expenses = orZero(reimbursedAmount);
+            if ("VAT_EXTRA".equals(mode) || "VAT_INCLUDED".equals(mode)) {
+                if (supply == null || vat == null || supply.signum() < 0 || vat.signum() < 0) return false;
+                BigDecimal inclusive = supply.add(vat);
+                return fees.compareTo("VAT_EXTRA".equals(mode) ? supply : inclusive) == 0
+                        && inclusive.add(expenses).compareTo(gross) == 0;
+            }
+            return ("PERSON_33".equals(mode) || "PERSON_88".equals(mode) || "EXEMPT".equals(mode))
+                    && orZero(vat).signum() == 0 && fees.add(expenses).compareTo(gross) == 0;
+        }
+
+        private static BigDecimal orZero(BigDecimal amount) {
+            return amount == null ? BigDecimal.ZERO : amount;
+        }
+    }
 }

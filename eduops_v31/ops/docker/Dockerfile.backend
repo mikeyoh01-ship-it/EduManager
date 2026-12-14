@@ -9,7 +9,9 @@ RUN chmod +x mvnw \
     && test "$#" -eq 1 && test -f "$1" \
     && mkdir /out && cp "$1" /out/app.jar
 FROM ${JAVA_BASE}
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+# Refresh installed runtime packages together, including the matching libc and locale packages.
+RUN apt-get update && apt-get -y --no-install-recommends upgrade \
+    && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 10001 eduops && useradd -u 10001 -g 10001 -M eduops \
     && install -d -m 0700 -o 10001 -g 10001 /var/lib/eduops/files

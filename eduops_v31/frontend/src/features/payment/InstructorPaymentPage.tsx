@@ -4,6 +4,7 @@ import { Alert, Button, Checkbox, InputNumber, Select, Space } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import type { ApiPageResponse } from '../../types/api';
 import { InstructorPaymentDraftModal } from './InstructorPaymentDraftModal';
 import { InstructorBatchModal } from './InstructorBatchModal';
@@ -69,6 +70,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
   const [sort, setSort] = useState(defaultSort);
   const [size, setSize] = useState(20);
   const [result, setResult] = useState<ApiPageResponse<PaymentRow>>();
+  const { rememberQuery, onExportCsv } = useGridCsv('/api/instructor-payments');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reviewEditor, setReviewEditor] = useState<{ paymentId: string; mode: 'tax' | 'account' }>();
@@ -115,6 +117,7 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
           setPage(lastPage);
           return;
         }
+        rememberQuery(params);
         setResult(data);
       })
       .catch((cause: unknown) => {
@@ -211,6 +214,12 @@ export function InstructorPaymentPage({ organizationId }: { organizationId?: str
     {error && <Alert type="error" showIcon message={error}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="instructor-payments" historyType={organizationId ? 'organization-history' : undefined}
+      canDownload={hasPermission('INSTRUCTOR_PAYMENT', 'DOWNLOAD') && (!organizationId || hasPermission('ORGANIZATION_HISTORY', 'DOWNLOAD'))}
+      onExportCsv={onExportCsv}
+      printFilters={[search && `검색어 ${search}`, year != null && `${year}년`, season && seasons[season],
+        status !== 'all' && statuses[status], taxMode !== 'all' && taxes[taxMode],
+        canReadFinance && batchNo != null && `${batchNo}차`, canReadFinance && mismatchOnly && '금액 불일치',
+        canReadFinance && missingTitle && `${missingTitle} 미확인`]}
       columns={columns} rows={result?.rows ?? []}
       totalCount={result?.totalCount ?? 0} totals={result?.totals} page={page} pageSize={size} sort={sort}
       keyword={keyword} loading={loading} loadFailed={!!error}

@@ -3,6 +3,11 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 
 const { output } = await build({ build: { write: false }, logLevel: 'warn' });
+const notices = output.find(item => item.fileName === 'THIRD-PARTY-NOTICES.txt');
+assert.ok(notices);
+for (const text of ['2017 sudodoki', 'Ant UED', 'Apache ECharts', 'Mike Bostock']) {
+  assert.ok(notices.source.includes(text), 'Missing notice: ' + text);
+}
 const chunks = output.filter((item) => item.type === 'chunk');
 const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
 function collectStaticImports(chunk, seen = new Set()) {

@@ -1,5 +1,11 @@
 package kr.co.eduinsoft.eduops.books;
 
+import jakarta.servlet.http.HttpServletResponse;
+import kr.co.eduinsoft.eduops.common.csv.GridCsvService;
+import kr.co.eduinsoft.eduops.common.csv.GridReport;
+import java.io.IOException;
+import java.util.List;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -37,7 +43,10 @@ public class BookOrderController {
     private final BookOrderCreationService creation;
     private final BookOrderUpdateService updates;
 
-    public BookOrderController(BookOrderMapper mapper, BookOrderCreationService creation, BookOrderUpdateService updates) {
+    private final GridCsvService csv;
+
+    public BookOrderController(BookOrderMapper mapper, BookOrderCreationService creation, BookOrderUpdateService updates, GridCsvService csv) {
+        this.csv = csv;
         this.mapper = mapper;
         this.creation = creation;
         this.updates = updates;
@@ -63,6 +72,18 @@ public class BookOrderController {
     public BookOrderCreationService.Created create(@AuthenticationPrincipal EduUserPrincipal actor,
             @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody BookOrderCreationService.Request request) {
         return creation.create(actor, key, request);
+    }
+
+    @GetMapping("/export")
+    @RequirePermission(resource = "BOOK_ORDER", action = "DOWNLOAD")
+    public void exportCsv(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam(required = false) @Min(2000) @Max(2200) Integer year,
+            @RequestParam(required = false) @Min(2000) @Max(2200) Integer orderYear,
+            @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        csv.export(actor, GridReport.BOOK_ORDER, organizationId == null ? null : "ORGANIZATION_HISTORY",
+                columns, response, (page, size) -> list(actor, year, orderYear, keyword, page, size, organizationId));
     }
 
     @GetMapping

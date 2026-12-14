@@ -3,6 +3,7 @@ import { Alert, Button, Checkbox, Modal, Select, Space, Tag } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import type { ApiPageResponse } from '../../types/api';
 
 interface TaskRow {
@@ -43,6 +44,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
   const { hasPermission } = useAuth();
   const canUpdate = hasPermission('TASK', 'UPDATE');
   const [result, setResult] = useState<ApiPageResponse<TaskRow>>();
+  const { rememberQuery, onExportCsv } = useGridCsv(endpoint);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -77,6 +79,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       .then((response) => {
         if (controller.signal.aborted) return;
         if (page > 1 && !response.rows.length) setPage(1);
+        rememberQuery(query);
         setResult(response);
       })
       .catch((cause: unknown) => {
@@ -138,6 +141,9 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
     {error && <Alert type="error" showIcon message={error}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="tasks" historyType={runId ? 'course-run' : undefined} columns={visibleColumns}
+      canDownload={hasPermission('TASK', 'DOWNLOAD') && (!runId || hasPermission('COURSE_RUN', 'DOWNLOAD'))}
+      onExportCsv={onExportCsv}
+      printFilters={[search && `검색어 ${search}`, status && statusLabels[status], overdue && '기한 초과']}
       rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!error}
       onKeywordChange={(value) => setKeyword(value.slice(0, 200))}

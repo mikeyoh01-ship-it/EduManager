@@ -1,5 +1,11 @@
 package kr.co.eduinsoft.eduops.instructor;
 
+import jakarta.servlet.http.HttpServletResponse;
+import kr.co.eduinsoft.eduops.common.csv.GridCsvService;
+import kr.co.eduinsoft.eduops.common.csv.GridReport;
+import java.io.IOException;
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
@@ -33,8 +39,22 @@ import java.util.UUID;
 public class InstructorController {
     private final InstructorService service;
 
-    public InstructorController(InstructorService service) {
+    private final GridCsvService csv;
+
+    public InstructorController(InstructorService service, GridCsvService csv) {
+        this.csv = csv;
         this.service = service;
+    }
+
+    @GetMapping("/export")
+    @RequirePermission(resource = "INSTRUCTOR", action = "DOWNLOAD")
+    public void exportCsv(@AuthenticationPrincipal EduUserPrincipal actor,
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "name,asc") String sort,
+            @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        csv.export(actor, GridReport.INSTRUCTOR, null,
+                columns, response, (page, size) -> list(keyword, active, page, size, sort));
     }
 
     @GetMapping

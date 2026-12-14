@@ -9,6 +9,7 @@ import { Alert, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, P
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
+import { useGridCsv } from '../../components/CommonDataGrid/useGridCsv';
 import type { ApiPageResponse } from '../../types/api';
 import { ContractDeadlineModal } from './ContractDeadlineModal';
 import { CourseEvidenceModal } from './CourseEvidenceModal';
@@ -72,6 +73,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [evidenceRun, setEvidenceRun] = useState<CourseRun>();
   const [checklistRun, setChecklistRun] = useState<CourseRun>();
   const [result, setResult] = useState<ApiPageResponse<CourseRun>>();
+  const { rememberQuery, onExportCsv } = useGridCsv(endpoint);
   const [listError, setListError] = useState('');
   const [options, setOptions] = useState<Options>();
   const [filterOptionsError, setFilterOptionsError] = useState('');
@@ -138,6 +140,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     apiRequest<ApiPageResponse<CourseRun>>(`${endpoint}?${params}`, { signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
+        rememberQuery(params);
         setResult(data);
         const lastPage = pageSize === 0 ? 1 : Math.max(1, Math.ceil(data.totalCount / pageSize));
         if (page > lastPage) setPage(lastPage);
@@ -456,6 +459,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     {!options && filterOptionsError && <Alert type="warning" showIcon message={filterOptionsError}
       action={<Button size="small" onClick={() => setFilterOptionsRefresh((value) => value + 1)}>연도·분기 다시 시도</Button>} />}
     <CommonDataGrid menuKey="course-runs" historyType={organizationId ? 'organization-history' : undefined}
+      canDownload={hasPermission('COURSE_RUN', 'DOWNLOAD') && (!organizationId || hasPermission('ORGANIZATION_HISTORY', 'DOWNLOAD'))}
+      onExportCsv={onExportCsv}
+      printFilters={[search && `검색어 ${search}`, year != null && `${year}년`, season !== 'all' && (listSeasons.get(season) ?? season), canFinance && settlementDelayedOnly && '정산 지연']}
       columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       totals={result?.totals} missingCounts={result?.missingCounts}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!listError}

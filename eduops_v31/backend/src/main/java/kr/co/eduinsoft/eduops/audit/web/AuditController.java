@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import kr.co.eduinsoft.eduops.audit.domain.AuditEventRecord;
 import kr.co.eduinsoft.eduops.audit.service.AuditService;
 import kr.co.eduinsoft.eduops.common.api.ApiPageResponse;
+import kr.co.eduinsoft.eduops.common.api.BusinessException;
+import org.springframework.http.HttpStatus;
 import kr.co.eduinsoft.eduops.common.util.CsvSafeUtil;
 import kr.co.eduinsoft.eduops.common.util.KoreanBusinessDate;
 import kr.co.eduinsoft.eduops.security.auth.EduUserPrincipal;
@@ -68,36 +70,29 @@ public class AuditController {
             HttpServletResponse response
     ) throws IOException {
         List<String> selectedColumns = resolveExportColumns(columns);
-        List<AuditEventRecord> rows = auditService.findForExport(action, outcome, actor, keyword, from, to, sort);
-        auditService.record(
-                principal.getId(),
-                principal.getLoginId(),
-                "AUDIT_EXPORT",
-                "AUDIT",
-                null,
-                "SUCCESS",
-                Map.of("rowCount", rows.size())
-        );
-
         response.setContentType("text/csv; charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=\"audit-events.csv\"");
         try (PrintWriter writer = new PrintWriter(new OutputStreamWriter(response.getOutputStream(), StandardCharsets.UTF_8))) {
-            writer.write('\uFEFF');
-            writer.println(String.join(",", selectedColumns.stream().map(AuditController::headerLabel).map(CsvSafeUtil::escapeCsvCell).toList()));
-            for (AuditEventRecord row : rows) {
+            auditService.streamExport(action, outcome, actor, keyword, from, to, sort, count -> {
+                auditService.recordIndependent(principal.getId(), principal.getLoginId(), "AUDIT_EXPORT",
+                        "AUDIT", null, "SUCCESS", Map.of("rowCount", count));
+                writer.write('\uFEFF');
+                writer.println(String.join(",", selectedColumns.stream().map(AuditController::headerLabel).map(CsvSafeUtil::escapeCsvCell).toList()));
+            }, row -> {
                 List<String> cells = selectedColumns.stream().map(col -> CsvSafeUtil.escapeCsvCell(cellValue(row, col))).toList();
                 writer.println(String.join(",", cells));
-            }
+            });
+            if (writer.checkError()) throw new IOException("Audit CSV output failed");
         }
     }
 
     private static List<String> resolveExportColumns(List<String> requested) {
         List<String> allowed = List.of("occurredAt", "actorLoginId", "action", "outcome", "targetType", "targetId", "requestId", "safeDetails");
-        if (requested == null || requested.isEmpty()) {
-            return allowed;
+        if (requested == null) return allowed;
+        if (requested.isEmpty() || !allowed.containsAll(requested) || requested.stream().distinct().count() != requested.size()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_AUDIT_COLUMNS", "감사 이력 출력 열을 확인하세요.");
         }
-        List<String> filtered = requested.stream().filter(allowed::contains).toList();
-        return filtered.isEmpty() ? allowed : filtered;
+        return requested;
     }
 
     private static String headerLabel(String col) {
@@ -109,7 +104,7 @@ public class AuditController {
         labels.put("targetType", "대상유형");
         labels.put("targetId", "대상ID");
         labels.put("requestId", "요청ID");
-        labels.put("safeDetails", "상세정보");
+        labels.put("safeDetails", "안전 상세정보");
         return labels.getOrDefault(col, col);
     }
 
