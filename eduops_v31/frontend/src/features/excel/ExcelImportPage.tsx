@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from 'react';
 import { Alert, Button, Select, Space, Table } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
+import { ExcelImportHistoryModal } from './ExcelImportHistoryModal';
 
 const templates = [
   { value: 'EDUCATION', label: '교육현황', resource: 'COURSE_RUN', registrationLabel: '교육' },
@@ -34,6 +35,7 @@ interface Validation {
 
 export function ExcelImportPage() {
   const { hasPermission } = useAuth();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const canValidate = hasPermission('EXCEL_IMPORT', 'EXECUTE');
   const [type, setType] = useState(templates[0].value);
   const registration = templates.find((template) => template.value === type);
@@ -113,6 +115,9 @@ export function ExcelImportPage() {
       <Select aria-label="엑셀 양식" value={type} options={templates} disabled={loading}
         style={{ width: 175 }} onChange={(value) => { setType(value); setFile(undefined); resetResult(); }} />
       <Button href={`${endpoint}/template`}>양식 다운로드</Button>
+      {hasPermission('EXCEL_IMPORT', 'READ') &&
+        <Button disabled={loading} onClick={() => setHistoryOpen(true)}>업로드 이력</Button>}
+      {historyOpen && <ExcelImportHistoryModal templates={templates} onClose={() => setHistoryOpen(false)} />}
       {type === 'PAYMENTS' && canCommit && <Button href={`${endpoint}/identifiers`}>지급 식별자 목록 다운로드</Button>}
     </Space>
     {canValidate && registration && !canCommit && <Alert showIcon type="info"

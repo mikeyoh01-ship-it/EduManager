@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface OrganizationMapper {
+    Boolean directoryAccess(@Param("id") UUID id, @Param("userId") UUID userId,
+                            @Param("globalAccess") boolean globalAccess, @Param("lock") boolean lock);
 
     int insert(@Param("id") UUID id, @Param("name") String name,
                @Param("actorId") UUID actorId, @Param("key") UUID key);

@@ -1,6 +1,54 @@
 # Docker 설치·배포·복구 가이드 V3.1
 2026-12-07 | 구현 후 적용할 템플릿 | Rocky Linux 9 단일 서버 + 독립 백업
 
+## 배포 전 회귀 검사
+
+프로젝트 루트에서 PowerShell로 실행한다. 아래 검사는 운영 DB에 연결하지 않는다. 로컬에 `postgres:17-bookworm` 이미지가 있어야 한다.
+
+1. `./ops/docker/verify-upgrade.ps1`은 격리된 PostgreSQL에 V48까지 적용하고 가상 데이터를 넣은 다음 V49~V51 SQL을 순서대로 실행한다. 공급처 변경 전후 주문명, 기관별 부서 연결과 원문 보존, 엑셀 검증·등록 이력과 실행 계정의 변경 제한을 확인한다. 이어서 V51에서 [교재 결제 이관의 오류 처리와 재실행](migration_review.md)을 검사한다. 종료 시 임시 컨테이너를 정리한다.
+2. `./ops/docker/verify-backend.ps1`은 별도 PostgreSQL과 ClamAV를 사용해 백엔드 테스트를 실행한다. 로컬 Maven 이미지와 의존성 캐시 볼륨, ClamAV 이미지가 필요하다.
+
+업그레이드 검사는 합성 데이터에 대한 SQL 회귀 검사다. 운영 이관 전에는 백업 복구 환경에서 Flyway 이력과 실제 이관 전후 건수를 추가로 대조한다.
+
+### 배포 이미지 기동 검사
+
+프로젝트 루트의 PowerShell에서 다음 명령을 실행한다. Docker 빌드용 네트워크와 로컬 이미지 `postgres:17-bookworm`, `quay.io/openbao/openbao:2.5.0`, `clamav/clamav-debian:latest`를 준비한다. 예시의 로컬 이미지 태그는 검증 전용이다.
+
+```powershell
+docker build -f ops/docker/Dockerfile.backend -t eduops-app:qa-v51 .
+docker build -f ops/docker/Dockerfile.web -t eduops-web:qa-v51 .
+./ops/docker/verify-images.ps1
+```
+
+스크립트는 내부망에 임시 서비스를 만들고 합성 자격증명으로 V51 마이그레이션, 실행 계정의 DDL 제한, 준비 상태, Apache 화면과 CSRF 응답을 확인한다. 호스트 포트를 공개하지 않는다. 검증 후 임시 컨테이너와 네트워크를 정리하며 빌드한 이미지는 남긴다. [검사 범위와 인수 조건](release_review_v51.md)을 확인한다.
+
+### OpenBao 실연동 검사
+
+프로젝트 루트에서 PowerShell로 `./ops/docker/verify-openbao.ps1`을 실행한다. PostgreSQL과 Maven은 백엔드 검사와 같은 로컬 이미지와 캐시를 사용한다. OpenBao 테스트 이미지는 `quay.io/openbao/openbao:2.5.0`이며 운영 이미지 선정은 별도로 진행한다.
+
+- 외부 네트워크와 호스트 포트를 열지 않는다. 일회용 OpenBao 개발 서버와 PostgreSQL을 사용하며, 테스트용 CA와 암호화·복호화 전용 AppRole 자격증명을 임시 볼륨에서 읽는다. 서버가 발급한 인증서를 검증하며 운영 비밀 파일을 연결하지 않는다.
+- `OpenBaoLiveIT`를 별도로 실행한다. 지급대상·계좌 버전·필드·첨부파일 식별자가 달라지면 복호화를 거부하는지 확인한다. 두 필드에 같은 키를 지정해 필드 이름만 바뀌는 경우도 검사한다.
+- 계좌 키를 교체하고 새 암호문의 버전과 기존 계좌의 복호화를 확인한다. 서버 프로세스를 일시 정지한 동안 상태 점검 실패, 저장·열람 요청의 HTTP 503 응답, 추가 저장 차단을 검사한다. 재개 후 재인증 열람과 캐시 금지, 계좌 및 감사 테이블의 가상 원문 잔존 여부를 검사한다.
+- 테스트 종료 시 임시 컨테이너와 익명 볼륨을 정리한다. 운영 전에는 별도 환경에서 실제 발급 정책, 인증서와 SecretID 교체, 장기 토큰 갱신, Raft 백업 복원과 이전 키 복구를 검증한다. 개발 서버 설정은 운영에 사용하지 않는다.
+
+### 격리 복구 훈련
+
+테스트 전용 Docker 환경과 PowerShell을 사용한다. Maven 캐시 볼륨 `eduops-m2`와 `maven:3.9-eclipse-temurin-21` 이미지를 준비하고 프로젝트 루트에서 실행한다. 빌드와 이미지 다운로드 이후 훈련은 외부 네트워크 없이 진행한다.
+
+```powershell
+Get-Content ops/docker/Dockerfile.db -Raw -Encoding utf8 | docker build -t eduops-db:restore-check -
+docker pull quay.io/openbao/openbao:2.5.0
+docker pull restic/restic:0.18.0
+./ops/docker/verify-recovery.ps1
+```
+
+1. 예시 환경으로 Compose 기본 구성과 백업·마이그레이션 조합을 검사한다. 임시 마운트와 모의 Docker 명령으로 백업 경로가 루트이거나 미마운트 상태일 때, 실행 중인 DB가 다른 저장소를 참조할 때 백업이 중단되는지 확인한다.
+2. 임시 PostgreSQL 17에 암호화된 pgBackRest 전체 백업을 만들고 이후 변경을 WAL로 보관한다. 앱에서 가상 PNG를 등록한다. OpenBao가 TLS와 AppRole로 파일 키를 보호한다. 이 검사에서는 ClamAV 판정만 모의 처리한다.
+3. 파일과 키가 바뀌지 않는 동안 OpenBao Raft 스냅샷을 만들고 가상 결제 900원을 저장한 후 복구 지점 `eduops_consistent`를 생성한다. 이후 77원을 추가하고 아카이브를 확인한다. restic으로 스냅샷과 암호화된 파일을 백업하고 `check --read-data` 후 새 경로에 복원해 SHA-256을 비교한다.
+4. 새 PostgreSQL에 지정 시점까지 복구해 900원 한 건과 첨부 메타데이터 한 건을 확인한다. 새 OpenBao에 스냅샷을 복원하고 최초 테스트 키로 봉인을 해제한다. Flyway가 꺼진 새 앱 프로세스에서 MockMvc로 로그인하고 복원 경로의 파일을 다운로드해 원본 바이트와 DB의 SHA-256을 대조한다.
+
+정상 종료 시 임시 컨테이너와 익명 볼륨을 정리한다. 이 훈련에서는 일회용 자격증명, 단일 봉인 해제 키, 가상 데이터만 사용한다. 운영에서는 독립 백업 장치와 키의 별도 보관, 운영 인증서, 다인 봉인 해제, 실제 장애 알림과 RPO/RTO를 인수 환경에서 별도 검증한다. 운영 볼륨에 이 훈련의 복구 명령을 실행하지 않는다.
+
 ## 1. 배포 형태와 구성도
 직접 설치 방식은 deployment_native.md에 유지한다. Docker 방식은 Docker Engine Community + Compose v2를 사용하며 Docker Desktop은 필요 없다. 호스트 Apache/Certbot/firewalld/SELinux/Fail2ban과 독립 백업 스케줄러는 그대로 유지한다. 호스트 Apache가 HTTPS를 종료하고 컨테이너 Apache가 정적 SPA 및 API 프록시를 수행한다. 기존 Apache를 재활용할 수 있는 하이브리드 구성이다. Kubernetes는 도입하지 않는다.
 
@@ -82,22 +130,24 @@ sudo docker run --rm --user 0 --network none --cap-drop ALL --cap-add CHOWN \
 ```
 
 ```bash
-# ops/docker 디렉터리에서
-sudo docker compose config --quiet
-sudo docker compose build db
-sudo docker compose up -d db bao clamav
-sudo docker compose exec db pg_isready -U postgres -d eduops
-sudo docker compose exec bao bao status
+# ops/docker에서 6절의 독립 백업 장치와 설정 파일을 준비한 뒤 실행
+sudo bash ./preflight.sh || exit 1
+compose=(sudo docker compose --env-file .env -f compose.yaml -f compose.backup.yaml)
+"${compose[@]}" config --quiet
+"${compose[@]}" build db
+"${compose[@]}" up -d db bao clamav
+"${compose[@]}" exec db pg_isready -U postgres -d eduops
+"${compose[@]}" exec bao bao status
 ```
 Migration runs once through `ops/docker/migrate.sh` using the dedicated `edu_migrate` account; app startup keeps Flyway disabled. Operators still create initial roles and prepare the protected credentials.
 
 OpenBao는 dev 모드 금지. 신규 빈 볼륨에서만 `bao operator init`, 분산 보관한 share로 `bao operator unseal` 수행. 초기 root token은 보안 콘솔에서만 사용하고 일상 운영 금지. Transit 키, AppRole 단기 토큰, 최소 정책은 native 가이드 §3 및 통합 명세 §11을 따르며 실제 앱 설정 키와 CA trust를 구현한다. 암호화 키 백업/복구 완료 후 실제 민감정보 등록 가능. 컨테이너 재기동 시 sealed 상태를 확인하고 unseal 완료 후 readiness를 통과해야 한다. 앱은 키 장애 시 평문 fallback 금지. ClamAV DB 최신성 및 PING 검사 후 업로드 허용.
 ```bash
 # migration 및 키/스캔 초기화 성공 이후
-sudo docker compose build app web
-sudo docker compose up -d
-sudo docker compose ps
-sudo docker compose logs --tail=100 app web
+"${compose[@]}" build app web
+"${compose[@]}" up -d
+"${compose[@]}" ps
+"${compose[@]}" logs --tail=100 app web
 curl -I http://127.0.0.1:18080/
 ```
 Compose gates app startup on healthy DB, unsealed OpenBao, and healthy ClamAV. The app readiness endpoint checks readiness state, DB, OpenBao TLS health, and ClamAV PING. Sensitive account writes/reveals call Transit and return 503 on crypto failure. Runtime unhealthy dependencies turn readiness down, but Compose does not stop an already-running app. Excel upload validation and registration stream the file to ClamAV before parsing and require a clean result. Do not publish app or management ports. Validate profile precedence, secure cookies, and proxy headers on the deployment host.
@@ -119,19 +169,24 @@ ProxyPassReverse / http://127.0.0.1:18080/
 ```
 mod_proxy/mod_proxy_http/mod_headers 사용, `apachectl configtest` 후 reload, 필요 시 승인된 SELinux httpd_can_network_connect 정책 사용. 80 ACME/리다이렉트, 443 HTTPS. 실제 SSL 갱신 dry-run과 외부 포트 스캔 수행. Grafana는 관리망 SSH 터널에서만 접속: `ssh -L 13000:127.0.0.1:13000 admin@서버` 후 브라우저 localhost:13000. 공개 프록시 금지. node_exporter는 호스트 native 설치 후 내부 수집 경로/ACL 구성; 현재 Compose에는 미포함. Fail2ban은 호스트 Apache 접근 로그 및 앱의 안전한 인증 실패 로그를 연계하고 신뢰 IP 추출을 검증한다.
 
+운영 호스트의 `preflight.sh`는 파일을 변경하거나 서비스를 기동하지 않는다. 설정 누락, 미교체 예시 값, 일부 비밀 환경변수, 백업 마운트, 저장소 암호화 설정, OpenBao 인증서의 신뢰 체인·호스트 이름·키 일치와 Compose 구성을 검사한다. 정상 종료 후에도 이미지 승인, 실행 계정의 파일 접근 권한, 물리적 백업 장치 분리와 실제 서비스 연결은 별도 확인한다.
+
 ## 6. 영속성, 백업, 복구
 
 교육 증빙은 V47 적용 후 `appfiles` 볼륨의 `course-evidence` 디렉터리에 암호문으로 저장한다. 기존 볼륨은 UID 10001의 읽기·쓰기 권한을 확인한다. 웹 컨테이너에는 이 볼륨을 연결하지 않는다. OpenBao에 `attachment-dek` 키를 `aes256-gcm96`으로 생성하고 암호화 역할에는 `transit/encrypt/attachment-dek`, 복호화 역할에는 `transit/decrypt/attachment-dek`에 대한 update 권한만 각각 추가한다.
 
 운영 인수 때 합성 파일을 등록하고 복구한 DB의 `edu.attachment.id`와 파일명을 대조한다. 해당 키 버전도 복구한 뒤 다운로드한 파일의 SHA-256을 원본과 비교한다. 중단 시 남은 파일은 DB 백업과 대조하기 전 삭제하지 않는다. 보존 기한과 파기 절차를 확정하기 전에는 실제 개인정보가 포함된 파일을 등록하지 않는다.
 볼륨 pgdata, baodata, appfiles, grafdata, promdata는 배포와 독립 유지. `docker compose down -v`, `docker volume prune` 운영 금지. 서로 다른 배포 방식 간 DB 데이터 디렉터리를 직접 복사하지 않는다. 백업 마운트가 없으면 작업 중단하고 로컬 디스크에 대체 저장 금지. `compose.backup.yaml`은 pgBackRest overlay로 기본 구성에 추가한다. `BACKUP_DIR`를 실제 독립 마운트로 지정하고 postgres UID 권한 및 SELinux 확인. pgbackrest.conf.example을 secrets/pgbackrest.conf로 복제 후 암호화 패스프레이즈 별도 설정. 최초 기동 전에 overlay를 적용하고 모든 이후 명령에 동일 -f 옵션 사용한다. 새 stanza 초기화 후 WAL 아카이빙 성공 확인 전 운영 데이터 입력 금지.
+최초 기동 전에 `.env`의 `BACKUP_DIR` 아래에 실제 디렉터리 `pgbackrest`를 준비한다. 백업 장치가 마운트된 상태에서 PostgreSQL 계정의 쓰기 권한을 확인한다. Compose는 누락된 저장소와 설정 파일을 자동 생성하지 않는다. 아래 예시는 기본 마운트 경로를 사용한다. 예약 실행 시 `backup.sh`는 Linux 호스트와 실행 중인 컨테이너가 가리키는 저장소의 장치 번호와 inode를 대조한다. 불일치하면 마운트 상태와 DB 컨테이너의 연결 경로를 먼저 점검한다.
+
 ```bash
-# 예시: 별도 백업 장치 마운트 및 권한 확인 후
+# 별도 백업 장치 마운트 및 권한 확인 후
 mountpoint -q /mnt/eduops-backup || exit 1
+test -d /mnt/eduops-backup/pgbackrest || exit 1
 sudo docker compose -f compose.yaml -f compose.backup.yaml up -d db
 sudo docker compose -f compose.yaml -f compose.backup.yaml exec -u postgres db pgbackrest --stanza=eduops stanza-create
 sudo docker compose -f compose.yaml -f compose.backup.yaml exec -u postgres db pgbackrest --stanza=eduops check
-sudo docker compose -f compose.yaml -f compose.backup.yaml exec -u postgres db pgbackrest --stanza=eduops --type=full backup
+sudo bash ./backup.sh full
 ```
 주 1회 full, 매일 diff, WAL 지속. 호스트 systemd timer로 실행하며 백업 실패 경보를 연결한다. restic은 호스트에서 독립 저장소에 암호화된 appfiles의 일관된 export, OpenBao Raft snapshot, 설정 파일을 백업한다. OpenBao snapshot은 별도 최소 권한 토큰으로 `bao operator raft snapshot save` 실행 후 안전한 경로로 추출(운영 키를 CLI 로그/컨테이너 레이어에 남기지 않음). appfiles는 쓰기 중지/일관성 스냅샷을 사용하고 임시 export는 제한된 암호화 경로에서 파기한다. 백업 암호와 unseal share는 별도 오프라인 관리. 키 순환 시 즉시 snapshot. 파일/DB/키 백업 세대와 복구 지점의 정합성 대조. 월 1회 격리 서버에서 pgBackRest PITR, OpenBao 복구/unseal, 파일 복원 후 샘플 복호화까지 검증. 실제 데이터 복구는 운영 볼륨에 직접 덮어쓰지 않는다. RPO/RTO는 V3.0 목표 유지, 실측 확정.
 
@@ -160,10 +215,10 @@ The app readiness probe checks the readiness state and database connection at `/
 
 Flyway is disabled during normal app startup. After preparing the database roles and the dedicated migration password file at `secrets/migrate/spring.datasource.password`, run the one-shot migration with the same app image:
 ```bash
-docker compose -f ops/docker/compose.yaml up -d db bao clamav
 cd ops/docker
+docker compose --env-file .env -f compose.yaml -f compose.backup.yaml up -d db bao clamav
 bash ./migrate.sh
-docker compose --env-file .env up -d
+docker compose --env-file .env -f compose.yaml -f compose.backup.yaml up -d
 ```
 The runtime `edu_app` role must not receive DDL privileges. The migration overlay mounts the dedicated migration secret, connects as `edu_migrate`, and runs `SET ROLE edu_owner` when each migration connection opens. Grant `edu_owner` to `edu_migrate` with permission to set the role. Prepare the roles and secrets and complete the migration before starting the app.
 

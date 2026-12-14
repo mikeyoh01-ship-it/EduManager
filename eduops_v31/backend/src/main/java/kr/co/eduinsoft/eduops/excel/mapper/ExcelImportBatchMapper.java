@@ -5,9 +5,35 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public interface ExcelImportBatchMapper {
+    record Event(UUID id, OffsetDateTime occurredAt, String actorName, String template,
+                 String outcome, Integer rowCount, Integer errorCount) {}
+
+    @Insert("""
+            INSERT INTO edu.excel_import_history (actor_id, template, outcome, row_count, error_count)
+            VALUES (#{actor}, #{template}, #{outcome}, #{rows}, #{errors})
+            """)
+    void recordEvent(@Param("actor") UUID actor, @Param("template") String template, @Param("outcome") String outcome,
+                     @Param("rows") Integer rows, @Param("errors") Integer errors);
+
+    @Select("""
+            <script>
+            SELECT h.id, h.occurred_at, u.display_name AS actor_name, h.template, h.outcome, h.row_count, h.error_count
+            FROM edu.excel_import_history h JOIN edu.employee_user u ON u.id = h.actor_id
+            <where>
+              <if test="template != null">AND h.template = #{template}</if>
+              <if test="outcome != null">AND h.outcome = #{outcome}</if>
+            </where>
+            ORDER BY h.occurred_at DESC, h.id DESC LIMIT #{limit} OFFSET #{offset}
+            </script>
+            """)
+    List<Event> history(@Param("template") String template, @Param("outcome") String outcome,
+                        @Param("limit") int limit, @Param("offset") long offset);
+
     @Insert("""
             INSERT INTO edu.excel_import_batch (id, actor_id, template, file_hash, schema_version, expires_at)
             VALUES (#{id}, #{actorId}, #{template}, #{hash}, #{schemaVersion}, clock_timestamp() + interval '30 minutes')

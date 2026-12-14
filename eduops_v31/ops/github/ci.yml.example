@@ -48,6 +48,6 @@ jobs:
         run: bash mvnw -B clean verify
       - name: Frontend checks
         working-directory: frontend
-        run: npm ci && npm run typecheck && npm run test:ci -- --maxWorkers=2 --testTimeout=25000 && npm run build
+        run: npm ci && npm run typecheck && npm run test:ci && npm run build
       - name: Compose build configuration
         run: docker compose --env-file ops/docker/.env.example -f ops/docker/compose.yaml config --quiet

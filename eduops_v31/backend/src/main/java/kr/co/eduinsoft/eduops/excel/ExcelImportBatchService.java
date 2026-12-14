@@ -51,7 +51,15 @@ public class ExcelImportBatchService {
         this.audit = audit;
     }
 
-    ExcelImportService.Validation preview(ImportTemplate template, EduUserPrincipal actor, MultipartFile file) {
+    @Transactional
+    public ExcelImportService.Validation preview(ImportTemplate template, EduUserPrincipal actor, MultipartFile file) {
+        var result = template.registrationResource() == null ? excel.validate(template, file) : check(template, actor, file);
+        batches.recordEvent(actor.getId(), template.name(), result.errorCount() == 0 ? "VALIDATED" : "VALIDATION_FAILED",
+                result.rowCount(), result.errorCount());
+        return result;
+    }
+
+    private ExcelImportService.Validation check(ImportTemplate template, EduUserPrincipal actor, MultipartFile file) {
         byte[] content = excel.scan(file);
         var parsed = excel.parse(template, content);
         var checked = excel.validateReferences(parsed);
@@ -105,6 +113,7 @@ public class ExcelImportBatchService {
             if (batches.complete(validationId, result.rowCount()) != 1) {
                 throw conflict("EXCEL_IMPORT_CONFLICT", "등록 상태가 바뀌었습니다. 파일을 다시 검증해 주세요.");
             }
+            batches.recordEvent(actor.getId(), template.name(), "REGISTERED", result.rowCount(), 0);
             audit.record(actor.getId(), actor.getLoginId(), "EXCEL_" + template.name() + "_COMMIT", "EXCEL_IMPORT", validationId.toString(),
                     "SUCCESS", Map.of("registeredCount", result.rowCount(), "schemaVersion", SCHEMA_VERSION));
         } catch (DataAccessException ex) {

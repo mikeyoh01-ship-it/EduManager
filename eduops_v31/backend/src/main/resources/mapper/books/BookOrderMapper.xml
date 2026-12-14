@@ -132,7 +132,6 @@
         FROM edu.book_order orders
         JOIN edu.organization org ON org.id = orders.organization_id
         LEFT JOIN edu.course_run run ON run.id = orders.run_id AND run.organization_id = orders.organization_id
-        LEFT JOIN edu.supplier supplier ON supplier.id = orders.supplier_id
         LEFT JOIN edu.book_order_item item ON item.order_id = orders.id AND item.removed_at IS NULL
         <where>
             <if test="!filter.globalAccess">
@@ -160,7 +159,7 @@
                 AND (STRPOS(LOWER(org.name), LOWER(#{filter.keyword})) > 0
                     OR STRPOS(LOWER(run.course_name), LOWER(#{filter.keyword})) > 0
                     OR STRPOS(LOWER(item.title_snapshot), LOWER(#{filter.keyword})) > 0
-                    OR STRPOS(LOWER(supplier.name), LOWER(#{filter.keyword})) > 0)
+                    OR STRPOS(LOWER(orders.supplier_name_snapshot), LOWER(#{filter.keyword})) > 0)
             </if>
         </where>
     </sql>
@@ -175,7 +174,7 @@
                 <when test="readFinance">item.unit_price, item.amount,</when>
                 <otherwise>NULL::numeric AS unit_price, NULL::numeric AS amount,</otherwise>
             </choose>
-            orders.order_date, supplier.name AS supplier_name,
+            orders.order_date, orders.supplier_name_snapshot AS supplier_name,
             (SELECT (MAX(shipment.shipped_at) AT TIME ZONE 'Asia/Seoul')::date
                 FROM edu.shipment shipment WHERE shipment.order_id = orders.id) AS shipped_date,
             orders.status, orders.note, orders.version

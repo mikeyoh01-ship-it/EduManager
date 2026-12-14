@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
@@ -9,6 +9,26 @@ vi.mock('../../api/client', async (importOriginal) => ({
   apiRequest: vi.fn(),
 }));
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
+
+it('loads upload history on demand and retries the selected page', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'EXCEL_IMPORT' && action === 'READ',
+  });
+  vi.mocked(apiRequest).mockReset().mockResolvedValueOnce({
+    items: [{ id: 'event', actorName: '테스트 관리자', template: 'COURSES', outcome: 'REGISTERED',
+      occurredAt: '2026-12-12T15:00:00Z', rowCount: 7, errorCount: 0 }], hasNext: true,
+  }).mockRejectedValueOnce(new Error()).mockResolvedValueOnce({ items: [], hasNext: false });
+  render(<ExcelImportPage />);
+  expect(apiRequest).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '업로드 이력' }));
+  await waitFor(() => expect(screen.getByText('테스트 관리자')).toBeVisible(), { timeout: 5000 });
+  expect(screen.getByText('등록 완료')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /다\s*음/ }));
+  fireEvent.click(await screen.findByRole('button', { name: '다시 조회' }));
+  expect(await screen.findByText('조회된 이력이 없습니다.')).toBeVisible();
+  expect(apiRequest).toHaveBeenLastCalledWith('/api/admin/excel-import/history?page=2',
+    expect.objectContaining({ cache: 'no-store' }));
+});
 
 it.each([
   { reason: 'expired validation', code: 'EXCEL_VALIDATION_REQUIRED', errorMessage: '같은 파일을 다시 사전 검증해 주세요.' },

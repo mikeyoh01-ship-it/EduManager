@@ -51,10 +51,11 @@ mixed_hash=$(mapping_hash "$fixture/mixed.csv")
 mixed=$(bash "$tool" preview "$fixture/mixed.csv" "$batch" "$source_hash" "$approver" 2 150)
 grep -q 'ORDER_OR_ORGANIZATION_INELIGIBLE' <<< "$mixed"
 mixed_ledger=$(field "$mixed_hash" 4 <<< "$mixed")
-if bash "$tool" apply "$fixture/mixed.csv" "$batch" "$source_hash" "$approver" 2 150 "$mixed_hash" "$mixed_ledger"; then
+if rejected=$(bash "$tool" apply "$fixture/mixed.csv" "$batch" "$source_hash" "$approver" 2 150 "$mixed_hash" "$mixed_ledger" 2>&1); then
   echo 'An invalid member must reject the entire batch.' >&2
   exit 1
 fi
+grep -q 'ORDER_OR_ORGANIZATION_INELIGIBLE' <<< "$rejected"
 [[ "$(link_count)" == 0 ]]
 
 valid_hash=$(mapping_hash "$fixture/valid.csv")
@@ -62,11 +63,19 @@ valid=$(bash "$tool" preview "$fixture/valid.csv" "$batch" "$source_hash" "$appr
 valid_ledger=$(field "$valid_hash" 4 <<< "$valid")
 [[ "$(field "$valid_hash" 6 <<< "$valid")" == 0 && "$(link_count)" == 0 ]]
 
+if rejected=$(bash "$tool" apply "$fixture/valid.csv" "$batch" "$source_hash" "$approver" 1 101 "$valid_hash" "$valid_ledger" 2>&1); then
+  echo 'The approved amount must match the ledger.' >&2
+  exit 1
+fi
+grep -q 'EXPECTED_TOTAL_MISMATCH' <<< "$rejected"
+[[ "$(link_count)" == 0 ]]
 psql -X -v ON_ERROR_STOP=1 -c "UPDATE edu.payment_allocation SET amount = 76 WHERE payment_id = '$payment'"
-if bash "$tool" apply "$fixture/valid.csv" "$batch" "$source_hash" "$approver" 1 100 "$valid_hash" "$valid_ledger"; then
+if rejected=$(bash "$tool" apply "$fixture/valid.csv" "$batch" "$source_hash" "$approver" 1 100 "$valid_hash" "$valid_ledger" 2>&1); then
   echo 'The approved ledger fingerprint must detect changed allocation rows.' >&2
   exit 1
 fi
+grep -q 'APPROVED_LEDGER_CHANGED' <<< "$rejected"
+[[ "$(psql -XAtc 'SELECT count(*) FROM edu.book_payment_import_batch')" == 0 ]]
 [[ "$(link_count)" == 0 ]]
 psql -X -v ON_ERROR_STOP=1 -c "UPDATE edu.payment_allocation SET amount = 75 WHERE payment_id = '$payment'"
 

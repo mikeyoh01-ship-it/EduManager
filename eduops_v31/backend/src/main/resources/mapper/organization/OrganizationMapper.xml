@@ -51,6 +51,12 @@
         </if>
     </sql>
 
+    <select id="directoryAccess" resultType="java.lang.Boolean" useCache="false" flushCache="true">
+        SELECT org.active FROM edu.organization org WHERE org.id = #{id}
+        <include refid="organizationScope"/>
+        <if test="lock">FOR UPDATE OF org</if>
+    </select>
+
     <select id="findVersion" resultType="java.lang.Long">
         SELECT org.version FROM edu.organization org
         WHERE org.id = #{id}

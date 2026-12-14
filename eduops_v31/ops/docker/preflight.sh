@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Read-only checks on the Linux Compose host. Never source .env or print its values.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+failures=0
+block() { printf 'BLOCK %s\n' "$1" >&2; failures=$((failures + 1)); }
+present() { [[ -f "$1" && -s "$1" && -r "$1" ]]; }
+
+if ! present .env; then
+    block 'Missing or unreadable ops/docker/.env'
+else
+    if grep -qE '^[[:space:]]*[^#[:space:]][^=]*=.*REPLACE_' .env; then
+        block 'Resolve deployment placeholders in .env'
+    fi
+    if grep -qiE '^[[:space:]]*(export[[:space:]]+)?[[:alnum:]_]*(PASSWORD|SECRET|TOKEN|PASSPHRASE)[[:alnum:]_]*=' .env; then
+        block 'Keep credentials out of .env'
+    fi
+    backup_dir=$(sed -n 's/^BACKUP_DIR=//p' .env | tail -n 1)
+    if [[ "$backup_dir" != /* || "$(realpath -e -- "$backup_dir" 2>/dev/null)" == / ]] ||
+        ! mountpoint -q "$backup_dir" || [[ ! -d "$backup_dir/pgbackrest" || -L "$backup_dir/pgbackrest" ]]; then
+        block 'Independent backup mount or pgbackrest directory unavailable'
+    fi
+    compose=(docker compose --env-file .env -f compose.yaml -f compose.backup.yaml)
+    if ! "${compose[@]}" config --quiet >/dev/null 2>&1 ||
+        ! "${compose[@]}" -f compose.migrate.yaml config --quiet >/dev/null 2>&1; then
+        block 'Check Docker Compose and required variables for backup and migration'
+    fi
+fi
+for file in db_admin grafana_admin monitor_password pgbackrest.conf \
+    app/spring.datasource.password migrate/spring.datasource.password \
+    app/bao-ca.crt bao-tls/{server.crt,server.key,ca.crt} \
+    app/eduops.bao.{encryption,decryption}-{role,secret}-id; do
+    if ! present "secrets/$file"; then block "Missing or unreadable secrets/$file"; fi
+done
+if present secrets/pgbackrest.conf; then
+    if ! grep -Eq '^repo1-cipher-type=aes-256-cbc[[:space:]]*$' secrets/pgbackrest.conf ||
+        ! grep -Eq '^repo1-cipher-pass=[^[:space:]]' secrets/pgbackrest.conf ||
+        grep -q 'REPLACE_IN_PROTECTED_FILE' secrets/pgbackrest.conf; then
+        block 'Check repository encryption settings'
+    fi
+fi
+if present secrets/bao-tls/server.crt && present secrets/bao-tls/server.key; then
+    for ca in secrets/app/bao-ca.crt secrets/bao-tls/ca.crt; do
+        if ! openssl verify -CAfile "$ca" -verify_hostname bao -purpose sslserver secrets/bao-tls/server.crt >/dev/null 2>&1; then
+            block "OpenBao certificate validation failed with $ca"
+        fi
+    done
+    if ! cert=$(openssl x509 -in secrets/bao-tls/server.crt -pubkey -noout 2>/dev/null) ||
+        ! key=$(openssl pkey -in secrets/bao-tls/server.key -passin pass: -pubout 2>/dev/null) ||
+        [[ "$cert" != "$key" ]]; then
+        block 'OpenBao certificate and server key check failed'
+    fi
+fi
+if (( failures )); then
+    printf 'Deployment prerequisites not met (%d checks).\n' "$failures" >&2
+    exit 1
+fi
+echo 'Local file, backup mount, TLS and Compose checks passed. Operator acceptance is still required.'

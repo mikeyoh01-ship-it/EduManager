@@ -1,6 +1,7 @@
 package kr.co.eduinsoft.eduops.excel;
 
 import kr.co.eduinsoft.eduops.common.api.BusinessException;
+import kr.co.eduinsoft.eduops.excel.mapper.ExcelImportBatchMapper;
 import kr.co.eduinsoft.eduops.security.auth.EduUserPrincipal;
 import kr.co.eduinsoft.eduops.security.rbac.RequirePermission;
 import org.springframework.http.ContentDisposition;
@@ -15,6 +16,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -24,10 +27,31 @@ public class ExcelImportController {
     private final ExcelImportBatchService batches;
     private final ExcelPaymentDrafts payments;
 
-    public ExcelImportController(ExcelImportService service, ExcelImportBatchService batches, ExcelPaymentDrafts payments) {
+    private final ExcelImportBatchMapper history;
+    private static final int PAGE_SIZE = 20;
+    private static final Set<String> OUTCOMES = Set.of("VALIDATED", "VALIDATION_FAILED", "REGISTERED", "COMMIT_FAILED");
+
+    public ExcelImportController(ExcelImportService service, ExcelImportBatchService batches, ExcelPaymentDrafts payments,
+                                 ExcelImportBatchMapper history) {
+        this.history = history;
         this.service = service;
         this.batches = batches;
         this.payments = payments;
+    }
+
+    public record History(List<ExcelImportBatchMapper.Event> items, boolean hasNext) {}
+
+    @GetMapping("/history")
+    @RequirePermission(resource = "EXCEL_IMPORT", action = "READ")
+    public History history(@AuthenticationPrincipal EduUserPrincipal actor, @RequestParam(required = false) String template,
+                           @RequestParam(required = false) String outcome, @RequestParam(defaultValue = "1") int page) {
+        requireSuperAdmin(actor);
+        if (template != null) resolve(template);
+        if (page < 1 || (outcome != null && !OUTCOMES.contains(outcome))) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_HISTORY_FILTER", "조회 조건을 확인해 주세요.");
+        }
+        var rows = history.history(template, outcome, PAGE_SIZE + 1, (page - 1L) * PAGE_SIZE);
+        return new History(rows.stream().limit(PAGE_SIZE).toList(), rows.size() > PAGE_SIZE);
     }
 
     @GetMapping("/{type}/template")
@@ -61,7 +85,12 @@ public class ExcelImportController {
             @PathVariable String type, @RequestParam("file") MultipartFile file) {
         requireSuperAdmin(actor);
         ImportTemplate template = resolve(type);
-        return template.registrationResource() == null ? service.validate(template, file) : batches.preview(template, actor, file);
+        try {
+            return batches.preview(template, actor, file);
+        } catch (BusinessException ex) {
+            history.recordEvent(actor.getId(), template.name(), "VALIDATION_FAILED", null, null);
+            throw ex;
+        }
     }
 
     @PostMapping(path = "/{type}/commit", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -73,7 +102,13 @@ public class ExcelImportController {
         String resource = template.registrationResource();
         if (resource == null) throw new BusinessException(HttpStatus.NOT_FOUND, "EXCEL_COMMIT_UNAVAILABLE", "일괄 등록을 지원하지 않는 양식입니다.");
         if (!template.canRegister(actor)) throw new AccessDeniedException("Missing import registration permission");
-        return batches.commit(template, actor, validationId, file);
+        try {
+            return batches.commit(template, actor, validationId, file);
+        } catch (BusinessException ex) {
+            // The registration transaction has already rolled back.
+            history.recordEvent(actor.getId(), template.name(), "COMMIT_FAILED", null, null);
+            throw ex;
+        }
     }
 
     private static ImportTemplate resolve(String type) {

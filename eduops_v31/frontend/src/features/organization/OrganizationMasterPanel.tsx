@@ -4,6 +4,7 @@ import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { CommonDataGrid, type GridColumnMeta } from '../../components/CommonDataGrid/CommonDataGrid';
 import type { ApiPageResponse } from '../../types/api';
+import { OrganizationDirectoryModal } from './OrganizationDirectoryModal';
 
 interface Organization {
   id: string;
@@ -23,6 +24,8 @@ export function OrganizationMasterPanel() {
   const { hasPermission } = useAuth();
   const canCreate = hasPermission('ORGANIZATION', 'CREATE');
   const canUpdate = hasPermission('ORGANIZATION', 'UPDATE');
+  const canReadContacts = hasPermission('ORGANIZATION', 'READ_CONTACT');
+  const [directory, setDirectory] = useState<Organization>();
 
   const [result, setResult] = useState<ApiPageResponse<Organization>>();
   const [loading, setLoading] = useState(true);
@@ -118,15 +121,20 @@ export function OrganizationMasterPanel() {
       renderCell: (row) => row.active ? <Tag color="green">사용중</Tag> : <Tag>사용중지</Tag>,
     },
   ];
-  if (canUpdate) {
+  if (canUpdate || canReadContacts) {
     columns.push({
-      key: 'actions', title: '관리', align: 'center', width: 120,
-      renderCell: (row) => <Button size="small" onClick={() => openEditor(row)}>수정</Button>,
+      key: 'actions', title: '관리', align: 'center', width: 210,
+      renderCell: row => <>
+        {canUpdate && <Button size="small" onClick={() => openEditor(row)}>수정</Button>}
+        {canReadContacts && <Button size="small" onClick={() => setDirectory(row)}>부서·담당자</Button>}
+      </>,
     });
   }
 
   return (
     <>
+      {directory && canReadContacts && <OrganizationDirectoryModal organization={directory}
+        canManage={hasPermission('ORGANIZATION', 'MANAGE_CONTACT')} onClose={() => setDirectory(undefined)} />}
       {listError && <Alert type="error" showIcon message={listError}
         action={<Button size="small" disabled={loading} onClick={() => setRevision((current) => current + 1)}>다시 시도</Button>} />}
       <CommonDataGrid

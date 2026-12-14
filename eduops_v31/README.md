@@ -4,12 +4,12 @@
 
 ## 개발 검증
 
-프런트엔드는 `frontend/`에서 아래 명령을 실행한다. 화면 테스트에는 CI 템플릿과 동일한 실행 옵션을 사용한다.
+프런트엔드는 `frontend/`에서 아래 명령을 실행한다. 로컬과 CI 모두 `vitest.config.ts`에서 동시 실행 수를 2개로 제한하며 테스트별 기본 제한 시간은 25초다.
 
 ```sh
 npm ci
 npm run typecheck
-npm run test:ci -- --maxWorkers=2 --testTimeout=25000
+npm run test:ci
 npm run check:bundles
 npm run build
 ```
@@ -26,13 +26,28 @@ PowerShell에서 이 README가 있는 디렉터리를 열고 실행한다.
 
 ```powershell
 ./ops/docker/verify-backend.ps1
+./ops/docker/verify-upgrade.ps1
 ```
+
+`verify-upgrade.ps1`은 임시 PostgreSQL에서 V48 가상 데이터를 V51로 이관해 주문·부서·업로드 이력을 검사한다. [업그레이드 검사 범위](docs/docker_deployment.md#배포-전-회귀-검사)를 참고한다.
 
 Docker의 로컬 이미지 `postgres:17-bookworm`, `maven:3.9-eclipse-temurin-21`, `clamav/clamav-debian:latest`와 Maven 의존성이 채워진 Docker 볼륨 `eduops-m2`가 필요하다. 다른 로컬 ClamAV 이미지나 캐시 볼륨을 사용하려면 `-ClamImage`, `-MavenCache`로 지정한다. 캐시 볼륨의 루트에는 `repository` 디렉터리가 있어야 한다.
 
 스크립트는 소스와 캐시를 읽기 전용으로 연결하고 외부 네트워크 없이 임시 PostgreSQL과 ClamAV에서 Maven `verify`를 실행한다. ClamAV에는 테스트용 합성 서명만 넣는다. 이 검증은 엑셀 업로드 차단과 장애 복구 동작을 확인하며 운영 서명의 최신 여부는 별도로 점검한다. 실연동 테스트가 보고서에 없거나 건너뛴 테스트가 있으면 실패로 처리한다. 종료 시 임시 컨테이너를 정리하며 빌드 결과는 보관하지 않는다.
 
+### OpenBao 실연동 검사
+
+PowerShell에서 `./ops/docker/verify-openbao.ps1`을 실행한다. 백엔드 검사용 PostgreSQL 17, Maven 이미지와 캐시, 로컬 `quay.io/openbao/openbao:2.5.0` 이미지가 필요하다. 이미지 변경 시 `-BaoImage`를 지정한다. [격리 환경과 검사 범위](docs/docker_deployment.md#openbao-실연동-검사)를 참고한다.
+
+### 백업과 복구 시점 대조
+
+프로젝트 루트에서 PowerShell로 `./ops/docker/verify-recovery.ps1`을 실행한다. 검증용 이미지 준비 방법과 복구 성공 조건은 [격리 복구 훈련](docs/docker_deployment.md#격리-복구-훈련)에 있다. DB·OpenBao·증빙 파일을 함께 복원해 앱에서 내려받은 파일을 원본과 비교한다.
+
 ## 프로젝트 문서
+
+- [V51 배포 전 점검과 공정률 산정표](docs/release_review_v51.md)
+
+- [이관 후보 대조표 및 검사 명령](docs/migration_review.md)
 
 - [통합 개발 명세](docs/education_management_plan_v31.md)
 - [직접 설치·운영](docs/deployment_native.md)

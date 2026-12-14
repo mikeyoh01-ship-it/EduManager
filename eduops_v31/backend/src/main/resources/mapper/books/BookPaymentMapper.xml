@@ -104,10 +104,10 @@
         ON CONFLICT (payment_id, payable_id) DO NOTHING
     </insert>
     <select id="candidates" resultMap="candidate">
-        SELECT orders.id, CONCAT_WS(' · ', orders.order_date::text, supplier.name,
+        SELECT orders.id, CONCAT_WS(' · ', orders.order_date::text, orders.supplier_name_snapshot,
             (SELECT MIN(item.title_snapshot) FROM edu.book_order_item item WHERE item.order_id = orders.id AND item.removed_at IS NULL),
             LEFT(orders.id::text, 8)) AS label
-        FROM edu.book_order orders LEFT JOIN edu.supplier supplier ON supplier.id = orders.supplier_id
+        FROM edu.book_order orders
         WHERE orders.organization_id = #{organization} AND orders.status = 'CONFIRMED'
         ORDER BY orders.order_date DESC NULLS LAST, orders.id
     </select>

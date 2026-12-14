@@ -24,6 +24,7 @@ const InstructorPage = lazy(() => import('../features/instructor/InstructorPage'
 const InstructorPaymentPage = lazy(() => import('../features/payment/InstructorPaymentPage').then((module) => ({ default: module.InstructorPaymentPage })));
 const PlatformContractPage = lazy(() => import('../features/platform/PlatformContractPage').then((module) => ({ default: module.PlatformContractPage })));
 const BookOrderPage = lazy(() => import('../features/books/BookOrderPage').then((module) => ({ default: module.BookOrderPage })));
+const BookCatalogPanel = lazy(() => import('../features/books/BookCatalogPanel').then(module => ({ default: module.BookCatalogPanel })));
 const TaskChecklistPage = lazy(() => import('../features/task/TaskChecklistPage').then((module) => ({ default: module.TaskChecklistPage })));
 
 const ROUTE_SUBTITLES: Record<string, string> = {
@@ -116,7 +117,11 @@ function WorkspaceRoutes({ user }: { user: AuthMeResponse }) {
           path="/book-orders"
           element={
             <PermissionGate resource="BOOK_ORDER" action="READ">
-              <BookOrderPage />
+              {hasPermission('BOOK_ORDER', 'MANAGE_CATALOG') ? <Tabs items={[
+                { key: 'orders', label: '교재 주문', children: <BookOrderPage /> },
+                { key: 'books', label: '도서 기준정보', children: <BookCatalogPanel kind="BOOK" /> },
+                { key: 'suppliers', label: '공급처 기준정보', children: <BookCatalogPanel kind="SUPPLIER" /> },
+              ]} /> : <BookOrderPage />}
             </PermissionGate>
           }
         />

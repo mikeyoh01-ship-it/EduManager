@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.co.eduinsoft.eduops.books.mapper.BookCatalogMapper">
+    <select id="lockCatalog" resultType="int" flushCache="true" useCache="false">
+        SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('book-catalog:' || #{kind}, 0))
+    </select>
+    <sql id="catalog">
+        <choose>
+            <when test="book">
+                SELECT id, title AS name, edition, isbn, list_price, NULL::text AS contact,
+                    COALESCE(active, false) AS active, version FROM edu.book
+            </when>
+            <otherwise>
+                SELECT id, name, NULL::text AS edition, NULL::text AS isbn, NULL::numeric AS list_price,
+                    contact, COALESCE(active, false) AS active, version FROM edu.supplier
+            </otherwise>
+        </choose>
+    </sql>
+    <sql id="filtered">
+        FROM (<include refid="catalog"/>) c WHERE TRUE
+        <if test="active != null">AND active = #{active}</if>
+        <if test="keyword != ''">
+            AND (STRPOS(lower(name), lower(#{keyword})) > 0
+            <if test="book">
+                OR STRPOS(lower(edition), lower(#{keyword})) > 0
+                OR (translate(#{keyword}, ' -', '') != '' AND
+                    STRPOS(upper(translate(isbn, ' -', '')), upper(translate(#{keyword}, ' -', ''))) > 0)
+            </if>)
+        </if>
+    </sql>
+    <select id="list" resultType="kr.co.eduinsoft.eduops.books.BookCatalogService$Entry">
+        SELECT * <include refid="filtered"/> ORDER BY name, edition, id LIMIT 20 OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="filtered"/>
+    </select>
+    <select id="find" resultType="kr.co.eduinsoft.eduops.books.BookCatalogService$Entry">
+        <include refid="catalog"/> WHERE id = #{id}
+    </select>
+    <select id="duplicate" resultType="boolean">
+        SELECT EXISTS (
+            <choose>
+                <when test="book">
+                    SELECT 1 FROM edu.book WHERE id != #{id} AND active AND (
+                        upper(translate(isbn, ' -', '')) = #{v.isbn}
+                        OR (lower(btrim(title)) = lower(#{v.name})
+                            AND lower(btrim(COALESCE(edition, ''))) = lower(COALESCE(#{v.edition}, ''))
+                            AND (NULLIF(btrim(isbn), '') IS NULL OR CAST(#{v.isbn} AS text) IS NULL)))
+                </when>
+                <otherwise>
+                    SELECT 1 FROM edu.supplier WHERE id != #{id} AND active AND lower(btrim(name)) = lower(#{v.name})
+                </otherwise>
+            </choose>
+        )
+    </select>
+    <insert id="insert">
+        <choose>
+            <when test="book">
+                INSERT INTO edu.book(id, title, edition, isbn, list_price, active, updated_at, updated_by)
+                VALUES (#{id}, #{v.name}, #{v.edition}, #{v.isbn}, #{v.listPrice}, true, now(), #{actor})
+            </when>
+            <otherwise>
+                INSERT INTO edu.supplier(id, name, contact, active, updated_at, updated_by)
+                VALUES (#{id}, #{v.name}, #{v.contact}, true, now(), #{actor})
+            </otherwise>
+        </choose>
+    </insert>
+    <update id="update">
+        <choose>
+            <when test="book">
+                UPDATE edu.book SET title = #{v.name}, edition = #{v.edition}, isbn = #{v.isbn}, list_price = #{v.listPrice},
+            </when>
+            <otherwise>
+                UPDATE edu.supplier SET name = #{v.name}, contact = #{v.contact},
+            </otherwise>
+        </choose>
+        active = #{v.active}, version = version + 1, updated_at = now(), updated_by = #{actor}
+        WHERE id = #{id} AND version = #{v.version}
+    </update>
+</mapper>

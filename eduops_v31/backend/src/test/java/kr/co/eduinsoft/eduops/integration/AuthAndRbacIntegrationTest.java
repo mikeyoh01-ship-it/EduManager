@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
@@ -241,6 +242,16 @@ class AuthAndRbacIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(multipart(path + "/validate").file(invalid).session(superAdmin).with(csrf()))
                 .andExpect(status().isUnprocessableEntity());
+        String history = "/api/admin/excel-import/history";
+        mockMvc.perform(get(history).session(admin)).andExpect(status().isForbidden());
+        mockMvc.perform(get(history).session(superAdmin).param("page", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get(history).session(superAdmin).param("outcome", "UNKNOWN")).andExpect(status().isBadRequest());
+        var response = mockMvc.perform(get(history).session(superAdmin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].outcome").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.items[0].actorName").isNotEmpty())
+                .andExpect(jsonPath("$.hasNext").value(false)).andReturn().getResponse();
+        assertThat(response.getContentAsString()).doesNotContain("fixture.txt", "fileHash", "validationId");
     }
 
     @Test
@@ -433,6 +444,14 @@ class AuthAndRbacIntegrationTest {
         }
         mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", secondJob).session(session).with(csrf()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_FILE_ALREADY_REGISTERED"));
+        String history = "/api/admin/excel-import/history";
+        mockMvc.perform(get(history).session(session).param("template", "COURSES").param("outcome", "REGISTERED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].rowCount").value(2));
+        mockMvc.perform(get(history).session(session).param("outcome", "COMMIT_FAILED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(5));
+        mockMvc.perform(get(history).session(session).param("template", "BOOKS"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.course_revision WHERE name LIKE ?", Integer.class,
                 prefix + "%")).isEqualTo(2);
     }
@@ -1688,6 +1707,141 @@ class AuthAndRbacIntegrationTest {
             jdbcTemplate.update("DELETE FROM edu.instructor WHERE id IN (?, ?)", instructor, otherInstructor);
             jdbcTemplate.update("DELETE FROM edu.employee_scope WHERE organization_id IN (?, ?)", org, otherOrg);
             jdbcTemplate.update("DELETE FROM edu.organization WHERE id IN (?, ?)", org, otherOrg);
+        }
+    }
+
+    @Test
+    void directoryEnforcesOrganizationBoundariesAndActiveDepartments() throws Exception {
+        UUID org = UUID.randomUUID(), other = UUID.randomUUID(), department = UUID.randomUUID(), contact = UUID.randomUUID();
+        String path = "/api/organizations/" + org + "/directory";
+        String second = "/api/organizations/" + other + "/directory";
+        String dep = path + "/departments/" + department, person = path + "/contacts/" + contact;
+        var admin = loginAs("admin.tester", "TestPass!2026#");
+        String team = "{\"name\":\"가상부서\",\"active\":true}";
+        String stop = "{\"name\":\"가상부서\",\"active\":false,\"version\":0}";
+        String body = """
+                {"name":"가상담당자","departmentId":"%s","email":"synthetic@example.invalid","active":true}
+                """.formatted(department);
+        jdbcTemplate.update("INSERT INTO edu.organization(id,name) VALUES (?,?),(?,?)", org, "Org " + org, other, "Org " + other);
+        try {
+            jdbcTemplate.update("INSERT INTO edu.employee_scope(user_id,organization_id) VALUES (?,?)", viewerId, org);
+            mockMvc.perform(get(path).session(loginAs("viewer.tester", "TestPass!2026#"))).andExpect(status().isForbidden());
+            jdbcTemplate.update("INSERT INTO edu.role_permission VALUES ('VIEWER','ORGANIZATION','READ_CONTACT')");
+            var viewer = loginAs("viewer.tester", "TestPass!2026#");
+            mockMvc.perform(get(second).session(viewer)).andExpect(status().isNotFound());
+            mockMvc.perform(put(dep).session(viewer).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(team))
+                    .andExpect(status().isForbidden());
+            for (int i = 0; i < 2; i++) {
+                mockMvc.perform(put(dep).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(team))
+                        .andExpect(status().isNoContent());
+                mockMvc.perform(put(person).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                        .andExpect(status().isNoContent());
+            }
+            mockMvc.perform(put(second + "/contacts/" + UUID.randomUUID()).session(admin).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("INVALID_DEPARTMENT"));
+            mockMvc.perform(put(path + "/departments/" + UUID.randomUUID()).session(admin).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(team)).andExpect(status().isConflict());
+            mockMvc.perform(get(path).session(viewer)).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", containsString("no-store")))
+                    .andExpect(jsonPath("$.contacts.length()").value(1))
+                    .andExpect(jsonPath("$.contacts[0].departmentId").value(department.toString()));
+            mockMvc.perform(put(dep).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(stop))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DEPARTMENT_IN_USE"));
+            String move = "{\"name\":\"가상담당자\",\"active\":true,\"version\":0}";
+            mockMvc.perform(put(person).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(move))
+                    .andExpect(status().isNoContent());
+            mockMvc.perform(put(person).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(move))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DIRECTORY_STALE"));
+            mockMvc.perform(put(dep).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(stop))
+                    .andExpect(status().isNoContent());
+            mockMvc.perform(put(path + "/contacts/" + UUID.randomUUID()).session(admin).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+            jdbcTemplate.update("UPDATE edu.organization SET active=false WHERE id=?", org);
+            mockMvc.perform(put(person).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(move))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION_INACTIVE"));
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM edu.audit_event WHERE target_id=? AND safe_details::text LIKE '%synthetic@example.invalid%'
+                    """, Integer.class, contact.toString())).isZero();
+        } finally {
+            jdbcTemplate.update("DELETE FROM edu.role_permission WHERE role_code='VIEWER' AND resource='ORGANIZATION' AND action='READ_CONTACT'");
+            jdbcTemplate.update("DELETE FROM edu.employee_scope WHERE organization_id=?", org);
+            jdbcTemplate.update("DELETE FROM edu.organization_contact WHERE organization_id IN (?,?)", org, other);
+            jdbcTemplate.update("DELETE FROM edu.organization_department WHERE organization_id IN (?,?)", org, other);
+            jdbcTemplate.update("DELETE FROM edu.organization WHERE id IN (?,?)", org, other);
+        }
+    }
+
+    @Test
+    void bookCatalogProtectsPermissionsVersionsAndHistoricalOrders() throws Exception {
+        var admin = loginAs("admin.tester", "TestPass!2026#");
+        var viewer = loginAs("viewer.tester", "TestPass!2026#");
+        UUID org = UUID.randomUUID(), book = UUID.randomUUID(), supplier = UUID.randomUUID();
+        String books = "/api/book-catalog/BOOK", suppliers = "/api/book-catalog/SUPPLIER";
+        String bookPath = books + "/" + book, supplierPath = suppliers + "/" + supplier;
+        String title = "Synthetic " + book, vendor = "Supplier " + supplier;
+        String bookBody = """
+                {"name":"%s","edition":"2판","isbn":"978-0-306-40615-7","listPrice":"12000","active":true}
+                """.formatted(title);
+        String supplierBody = """
+                {"name":"%s","contact":"test@example.invalid","active":true}
+                """.formatted(vendor);
+        jdbcTemplate.update("INSERT INTO edu.education_year (business_year) VALUES (2026) ON CONFLICT DO NOTHING");
+        jdbcTemplate.update("INSERT INTO edu.organization(id,name) VALUES (?,?)", org, "Catalog " + org);
+        try {
+            mockMvc.perform(get(suppliers).session(viewer)).andExpect(status().isForbidden());
+            mockMvc.perform(put(bookPath).session(viewer).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(bookBody)).andExpect(status().isForbidden());
+            mockMvc.perform(put(bookPath).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(bookBody.replace("40615-7","40615-8"))).andExpect(status().isBadRequest());
+            for (int i = 0; i < 2; i++) {
+                mockMvc.perform(put(bookPath).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(bookBody)).andExpect(status().isNoContent());
+                mockMvc.perform(put(supplierPath).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(supplierBody)).andExpect(status().isNoContent());
+            }
+            mockMvc.perform(put(books + "/" + UUID.randomUUID()).session(admin).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(bookBody)).andExpect(status().isConflict());
+            mockMvc.perform(put(suppliers + "/" + UUID.randomUUID()).session(admin).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(supplierBody)).andExpect(status().isConflict());
+            mockMvc.perform(get(books).session(admin).param("keyword","978-0-306").param("active","true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].isbn").value("9780306406157"))
+                    .andExpect(jsonPath("$.rows[0].listPrice").value("12000"));
+            String order = """
+                    {"organizationId":"%s","businessYear":2026,"orderDate":"2026-01-01","supplierId":"%s",
+                     "items":[{"bookId":"%s","quantity":2,"unitPrice":10000}]}
+                    """.formatted(org, supplier, book);
+            mockMvc.perform(post("/api/book-orders").session(admin).with(csrf()).header("Idempotency-Key", UUID.randomUUID())
+                    .contentType(MediaType.APPLICATION_JSON).content(order)).andExpect(status().isCreated());
+            String bookChange = """
+                    {"name":"%s revised","listPrice":"0","active":false,"version":0}
+                    """.formatted(title);
+            mockMvc.perform(put(bookPath).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(bookChange)).andExpect(status().isNoContent());
+            mockMvc.perform(put(bookPath).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(bookChange)).andExpect(status().isConflict());
+            mockMvc.perform(put(supplierPath).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"New " + supplier + "\",\"active\":false,\"version\":0}"))
+                    .andExpect(status().isNoContent());
+            mockMvc.perform(get(suppliers).session(admin).param("keyword", supplier.toString()).param("active","false"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                    .andExpect(jsonPath("$.rows[0].version").value(1));
+            String options = mockMvc.perform(get("/api/book-orders/options").session(admin)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(options).doesNotContain(book.toString(), supplier.toString());
+            mockMvc.perform(get("/api/book-orders").session(admin).param("keyword",vendor))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                    .andExpect(jsonPath("$.rows[0].supplierName").value(vendor));
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT title_snapshot=? AND list_price=12000 AND amount=20000
+                    FROM edu.book_order_item WHERE book_id=?
+                    """, Boolean.class, title, book)).isTrue();
+        } finally {
+            jdbcTemplate.update("DELETE FROM edu.book_order_item WHERE book_id=?", book);
+            jdbcTemplate.update("DELETE FROM edu.book_order WHERE organization_id=?", org);
+            jdbcTemplate.update("DELETE FROM edu.supplier WHERE id=?", supplier);
+            jdbcTemplate.update("DELETE FROM edu.book WHERE id=?", book);
+            jdbcTemplate.update("DELETE FROM edu.organization WHERE id=?", org);
         }
     }
 

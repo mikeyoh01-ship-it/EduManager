@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Only invoked in the private recovery drill containers.
+set -euo pipefail
+umask 077
+export PGDATA=/var/lib/postgresql/data PGUSER=postgres
+if [[ $1 == prepare ]]; then
+    mkdir -p /drill/{pgrepo,credentials,source,transit}
+    chown postgres:postgres /drill/pgrepo
+    openssl rand -hex 32 >/drill/restic-pass
+    openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+        -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' \
+        -keyout /drill/server.key -out /drill/ca.crt 2>/dev/null
+    sed "s/REPLACE_IN_PROTECTED_FILE/$(openssl rand -hex 32)/" /template.conf >/drill/pg.conf
+    chown postgres:postgres /drill/pg.conf
+fi
+if [[ $1 == prepare || $1 == restore ]]; then
+    mkdir -p /etc/pgbackrest /backup
+    chmod 755 /etc/pgbackrest /backup
+    ln -s /drill/pgrepo /backup/pgbackrest
+    install -o postgres -m 600 /drill/pg.conf /etc/pgbackrest/pgbackrest.conf
+    chown postgres:postgres "$PGDATA"
+    chmod 700 "$PGDATA"
+    exec gosu postgres bash "$0" "pg-$1"
+fi
+
+case "$1" in
+pg-prepare)
+    initdb --no-locale --encoding=UTF8 --auth=trust >/dev/null
+    cat >>"$PGDATA/postgresql.conf" <<'CONF'
+listen_addresses = '127.0.0.1'
+archive_mode = on
+archive_command = 'pgbackrest --stanza=eduops archive-push %p'
+CONF
+    pg_ctl -l /tmp/postgres.log -w start
+    psql -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE edu_owner NOLOGIN; CREATE ROLE edu_migrate NOLOGIN; CREATE ROLE edu_app NOLOGIN;'
+    createdb eduops_test
+    pgbackrest --stanza=eduops stanza-create
+    pgbackrest --stanza=eduops check
+    pgbackrest --stanza=eduops --type=full --start-fast backup
+    ;;
+point)
+    psql -Xq -v ON_ERROR_STOP=1 -d eduops_test <<'SQL'
+INSERT INTO edu.payment (amount,paid_at) VALUES (900, now());
+SELECT pg_create_restore_point('eduops_consistent');
+INSERT INTO edu.payment (amount,paid_at) VALUES (77, now());
+SELECT pg_switch_wal();
+SQL
+    test "$(psql -XAt -d eduops_test -c 'SELECT sum(amount) FROM edu.payment')" = 977
+    gosu postgres pgbackrest --stanza=eduops check
+    gosu postgres pgbackrest --stanza=eduops info
+    gosu postgres pg_ctl -m fast -w stop
+    ;;
+pg-restore)
+    pgbackrest --stanza=eduops --type=name --target=eduops_consistent --target-action=promote restore
+    pg_ctl -l /tmp/postgres.log -o '-c archive_mode=off' -w start || { tail -20 /tmp/postgres.log; exit 1; }
+    for i in {1..60}; do
+        if [[ $(psql -XAt -c 'SELECT pg_is_in_recovery()') == f ]]; then break; fi
+        sleep 1
+    done
+    test "$(psql -XAt -c 'SELECT pg_is_in_recovery()')" = f
+    test "$(psql -XAt -d eduops_test -c 'SELECT count(*),sum(amount) FROM edu.payment')" = '1|900'
+    test "$(psql -XAt -d eduops_test -c 'SELECT count(*) FROM edu.attachment')" = 1
+    echo 'Named recovery point verified. Later payment excluded.'
+    ;;
+*) exit 2 ;;
+esac
