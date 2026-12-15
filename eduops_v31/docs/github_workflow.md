@@ -38,7 +38,7 @@ git push -u origin feature/course-master
 | 작업 | 검증 범위 |
 |---|---|
 | `frontend` | Node 24에서 `npm ci` 후 `npm run verify`로 타입, 전체 테스트, 배포 빌드, 번들 및 고지문 확인 |
-| `backend` | PostgreSQL 17 임시 서비스에서 역할 준비, Temurin 21과 Maven Wrapper로 기본 테스트 및 MigrationBridgeIT 실행. 합성 서명 전용 ClamAV는 루프백의 임시 포트로 연결. 필수 연동 결과 누락 또는 건너뛴 시험이 있으면 실패 |
+| `backend` | PostgreSQL 17 임시 서비스에서 역할 준비, Temurin 21과 러너에 설치된 Maven으로 기본 테스트 및 MigrationBridgeIT 실행. Maven 버전을 로그에 기록한다. 합성 서명 전용 ClamAV는 루프백의 임시 포트로 연결. 필수 연동 결과 누락 또는 건너뛴 시험이 있으면 실패 |
 | `deployment-checks` | Python·Node 이관 도구, V48~V51 업그레이드, 교재 결제 이관, 기본·백업·DB 변경·이관 검토 Compose 설정, 임시 파일 기반 사전점검 회귀 시험 |
 
 GitHub Actions에서 대상 커밋과 세 작업의 결론을 함께 확인한다. 실패 시 해당 로그로 원인을 수정하고 변경 커밋에서 다시 검증한다. 로컬 검사는 `actionlint .github/workflows/ci.yml`로 저장소 루트에서 시작한다. Linux에서는 `eduops_v31`에서 `bash ops/github/verify-compose.sh`를 실행할 수 있다. 백엔드 스크립트는 임시 서비스 역할과 테스트 DB 주소를 준비한 CI 전용이다. 운영 비밀정보는 입력하지 않는다.

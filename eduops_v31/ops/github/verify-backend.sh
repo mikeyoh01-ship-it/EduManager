@@ -30,7 +30,9 @@ for _ in range(60):
 else:
     raise SystemExit("ClamAV fixture not ready")
 PY
-bash mvnw -B -ntp clean verify '-Dtest=*Test,MigrationBridgeIT'
+# Use the hosted runner's Maven installation instead of downloading a second distribution.
+mvn --version
+mvn -B -ntp clean verify '-Dtest=*Test,MigrationBridgeIT'
 python3 -IB - <<'PY'
 from pathlib import Path
 from xml.etree import ElementTree as ET
