@@ -49,6 +49,25 @@ python ops/docker/export-image-review.py backend/target/os-report backend/target
 
 검사 도구는 HIGH 또는 CRITICAL이 있으면 종료 코드 1을 반환한다. 보고서 생성 성공만으로 배포를 승인하지 않는다. 패키지별 수정 버전과 배포판 공지를 확인하고 새 이미지로 재검사한다. 잔여 위험과 예외 승인 근거를 기록한다. OS 패키지 외에 JRE·Apache·OpenBao 등 별도 설치된 바이너리와 앱 의존성은 각각 점검한다.
 
+### 모니터링과 백업 도구 재검사
+
+12월 15일 [검수 후보](release_review_v51.md)는 운영 승인 전이다. eduops_v31에서 로컬 이미지와 검사 DB를 준비한 뒤 실행한다. 검사 폴더는 매번 새로 지정한다.
+
+```powershell
+docker run --rm -v eduops-trivy-1215:/root/.cache/trivy $scanner image --download-db-only --no-progress
+docker build -f ops/docker/Dockerfile.restic-review -t eduops-restic:review-v51-1215 ops/docker
+docker build -f ops/docker/Dockerfile.grafana-review -t eduops-grafana:review-v51-1215 ops/docker
+$tools = @('restic/restic:0.18.0', 'restic/restic:0.20.0', 'eduops-restic:review-v51-1215',
+           'prom/node-exporter:v1.13.1', 'prometheuscommunity/postgres-exporter:v0.21.1',
+           'prom/prometheus:v3.17.0', 'grafana/grafana:13.4.0', 'eduops-grafana:review-v51-1215')
+$scan = 'backend/target/review1215/tools-repeat'
+python ops/docker/scan-images.py --go-tools --cache-volume eduops-trivy-1215 $scan @tools
+python ops/docker/export-image-review.py --targets backend/target/review1215/tools-export $scan
+./ops/docker/verify-recovery.ps1 -DbImage eduops-db:review-v51-1215 -ResticImage eduops-restic:review-v51-1215
+```
+
+Go 실행 파일의 패키지 목록이 없으면 검사가 중단된다. 심각 또는 높음 등급이 있으면 결과를 저장하고 1로 종료한다. 내보낼 때 완료 여부와 원본 해시를 검사한다. 버전이 보고되지 않은 행은 빈칸으로 유지한다. OS 미식별 이미지에서는 실행 파일 검사만 확인한다. UNKNOWN은 심각도 미분류로 별도 검토한다.
+
 ### 배포 이미지 기동 검사
 
 프로젝트 루트의 PowerShell에서 다음 명령을 실행한다. 앞의 회귀 검사 절차에서 준비한 OpenBao와 ClamAV를 사용한다. 예시의 로컬 이미지 태그는 검증 전용이다.
@@ -62,9 +81,154 @@ docker build -f ops/docker/Dockerfile.db -t eduops-db:qa-v51 .
 
 스크립트는 내부망에 임시 서비스를 만들고 합성 자격증명으로 V51 마이그레이션, 실행 계정의 DDL 제한, 준비 상태, Apache 화면과 CSRF 응답을 확인한다. 호스트 포트를 공개하지 않는다. 검증 후 임시 컨테이너와 네트워크를 정리하며 빌드한 이미지는 남긴다. [검사 범위와 인수 조건](release_review_v51.md)을 확인한다.
 
+### 이관 검토 이미지 격리 검사
+
+기존 검사에 쓰는 DB·OpenBao·ClamAV 이미지를 준비한다. 빌드 시 예시 설정의 기본 태그와 겹치지 않게 별도 태그를 지정한다. 아래 경로는 Compose 구문 검사용이며 실제 폴더를 연결하거나 Compose 서비스를 시작하지 않는다.
+
+```powershell
+$env:EDUOPS_TAG='migration-qa-v51'
+$env:MIGRATION_REVIEW_DIR='/srv/eduops-test-fixtures'
+docker compose --env-file ops/docker/.env.example -f ops/docker/compose.yaml -f ops/docker/compose.migration-review.yaml build app web
+if ($LASTEXITCODE) { throw 'Image build failed' }
+./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:migration-qa-v51 -DbImage eduops-db:review-v51-1215 -MigrationReview
+```
+
+검사기는 임시 Docker 볼륨에 가상 교육 13건과 지급 26건을 만든다. 앱에서 원본은 읽기만 가능하고 이력 폴더에는 쓸 수 있어야 한다. Apache를 경유해 비로그인·CSRF 누락 요청 차단, 반려와 재승인, 순번 충돌, 이력 및 감사 기록을 검사한다. 비교 결과는 전부 일치, 지급 1건·26원 누락, 잘못된 결과 파일의 세 경우로 확인한다. 검사 전용 클라이언트는 내부 HTTP에서만 쿠키를 메모리에 보관한다. 브라우저의 HTTPS 쿠키 처리와 대상 호스트의 SELinux 권한은 별도로 확인한다. [실제 배치 연결과 해제 절차](migration_review.md)를 참고한다.
+
+### Chromium 관리자 업무 시나리오
+
+앞에서 빌드한 검토용 이미지와 같은 DB·OpenBao·ClamAV를 사용한다. 프로젝트 루트에서 브라우저 검사 도구를 앱 의존성과 분리해 설치한다.
+
+```powershell
+npm.cmd install --ignore-scripts --no-audit --no-fund --no-save --prefix frontend/target/browser-qa playwright@1.65.2
+node frontend/target/browser-qa/node_modules/playwright/cli.js install chromium --only-shell
+./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:migration-qa-v51 -DbImage eduops-db:review-v51-1215 -BrowserReview
+```
+
+`-BrowserReview`는 별도의 가상 배치를 만들고 검사 중에만 Apache를 127.0.0.1의 임의 포트에 연결한다. 가상 계정으로 로그인할 수 있으므로 신뢰할 수 있는 단독 검증 PC에서 실행한다. 실제 원본이나 운영 서비스를 연결하지 않는다. 기본 API 검사는 별도로 `-MigrationReview`로 실행한다.
+
+Chromium에서 관리자 메뉴 진입, 입력 누락 안내, 반려, 두 탭 간 중복 저장 차단 및 재조회, 재승인, 새로고침 후 상세 이력, 결과 일치·누락·파일 오류, 로그아웃을 확인한다. 각 비교 단계마다 별도 로그인하고 마지막에 DB의 성공 감사 기록을 대조한다. 화면은 `frontend/target/browser-qa/`에 저장하며 실패 시 `failure.png`를 확인한다. 임시 컨테이너와 볼륨은 종료 시 정리한다. 이 검사는 로컬 HTTP 환경에서 실행하므로 운영 HTTPS와 실제 사용자 인수 검사는 별도다.
+
+### HTTPS 로그인과 세션 만료 검사
+
+위 Chromium 검사와 같은 이미지와 도구를 준비한다. 아래 명령은 각각 새 배치와 임시 인증서를 만든다. 두 검사는 같은 이름의 검증 화면을 저장하므로 기록을 구분하려면 실행 사이에 화면을 별도 보관한다.
+
+```powershell
+$images = @{
+    AppImage = 'eduops-app:migration-qa-v51'
+    WebImage = 'eduops-web:migration-qa-v51'
+    DbImage = 'eduops-db:review-v51-1215'
+}
+./ops/docker/verify-images.ps1 @images -HttpsReview -QuickSession
+./ops/docker/verify-images.ps1 @images -HttpsReview
+```
+
+- 검사용 Apache가 로컬 임시 포트에서 TLS를 종료한다. 검사기는 127.0.0.1 인증서의 주소, 신뢰 여부와 발급한 인증서 일치를 확인한다. Chromium은 해당 임시 공개키에만 인증서 예외를 적용한다. 시스템 신뢰 저장소를 수정하지 않으며 검사 후 키 볼륨을 정리한다.
+- 가상 슈퍼관리자로 로그인하고 이관 업무를 수행한다. 새로고침 후 인증 유지와 로그아웃 후 다른 탭의 재조회 거부를 확인한다. 유휴 상태가 끝난 뒤 첫 재조회에서 401과 로그인 화면을 확인하고 다시 로그인한다. 이 검사는 요청 없이 화면 자체가 잠기는지를 검사하지 않는다.
+- `-QuickSession`은 검사용 앱 컨테이너에만 1분 제한을 적용한다. 35초 간격의 조회 두 번이 성공하고 이후 65초 동안 요청을 멈추면 재조회가 거부돼야 한다. 기본 검사는 서버 시간 설정을 변경하지 않고 15분 5초 동안 요청을 멈춘다.
+- 실제 호스트 Apache와 Certbot 인증서 체인, 도메인, 갱신, 브라우저의 기본 신뢰 여부는 운영 인수 환경에서 별도 확인한다. 이 명령은 운영 호스트에 접속하지 않는다.
+
+### HTTPS 역할별 메뉴와 조회 권한 검사
+
+위 검토용 앱·DB 이미지와 Chromium을 준비하고 현재 소스에서 웹 이미지를 빌드한다.
+
+```powershell
+docker build -f ops/docker/Dockerfile.web -t eduops-web:roles-qa-v51 .
+if ($LASTEXITCODE) { throw 'Image build failed' }
+./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -RoleReview
+```
+
+검사는 임시 DB에 기본 역할별 가상 계정을 만든다. 동일한 브라우저에서 로그아웃 후 다음 계정으로 전환하며 14개 메뉴를 대조한다. 교육 재무 집계, 엑셀 이력, 이관 검토, 직원, 역할, 감사 이력의 조회 응답을 확인하고 제한된 관리자 주소를 직접 열어 접근 거부 화면과 데이터 표 부재를 확인한다. 마지막으로 임시 DB의 조회 직원에게 엑셀 조회·실행 권한을 추가하고 슈퍼관리자 전용 제한을 다시 검사한다. 실제 권한표는 변경하지 않는다.
+
+같은 `-RoleReview` 검사에서 가상 기관에 7개 계정의 조회 범위를 설정하고 교육 개설과 회차의 작업 권한을 확인한다. 검사용 `role-fixtures.sql`은 임시 DB 전용이다. Chromium에서 작업 버튼과 다운로드 파일을 확인하고 내부망의 별도 클라이언트가 각 역할로 로그인해 API의 처리 결과와 거부 응답을 대조한다.
+
+| 기본 역할 | 교육 등록·수정 및 회차 추가·수정·삭제 | 교육 목록 CSV | 매출 열 CSV | 엑셀 양식 6종 |
+|---|---|---|---|---|
+| 슈퍼관리자 | 허용 | 허용 | 허용 | 허용 |
+| 관리자 | 허용 | 허용 | 허용 | 차단 |
+| 운영 직원 | 허용 | 허용 | 차단 | 차단 |
+| 정산 담당 | 차단 | 허용 | 허용 | 차단 |
+| 조회 직원·지급 승인·감사 담당 | 차단 | 차단 | 차단 | 차단 |
+
+교육 개설 등록은 `COURSE_RUN:CREATE`, 교육 수정 및 회차 변경은 `COURSE_RUN:UPDATE`를 사용한다. 교육 개설 자체의 삭제 기능은 제공하지 않는다. 검사기는 작업별 성공 감사 기록을 대조하고 조회 직원에게 엑셀 권한을 추가해도 6종 양식 다운로드가 거부되는지 확인한다.
+
+### 교재·강사·플랫폼·지급 초안 권한 검사
+
+위 역할 검사와 동일한 이미지와 Chromium을 준비한 뒤 아래 명령을 별도로 실행한다.
+
+```powershell
+./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -BusinessReview
+```
+
+임시 V51 DB에 가상 교재, 공급처, 강사 배정, 지급대상을 만든다. 내부망 클라이언트에서 7개 역할의 등록과 수정, 일반 열과 재무 열의 CSV 응답을 검사한다. 허용된 변경은 작업 종류와 계정별 성공 감사 이력에 대조한다. HTTPS Chromium에서 같은 가상 자료를 조회해 등록·수정 버튼과 CSV 파일 내용을 확인한다.
+
+| 업무 | 등록 | 수정 | 일반 열 다운로드 | 재무 열 다운로드 |
+|---|---|---|---|---|
+| 교재 주문 초안 | 슈퍼관리자·관리자·운영·정산 | 등록과 동일 | 등록과 동일 | 슈퍼관리자·관리자·정산 |
+| 강사 기본 정보 | 슈퍼관리자·관리자·운영 | 등록과 동일 | 등록과 동일 | 해당 없음 |
+| 플랫폼 계약 | 슈퍼관리자·관리자·운영 | 등록과 동일 | 슈퍼관리자·관리자·운영·정산 | 슈퍼관리자·관리자·정산 |
+| 강사료 지급 초안 | 슈퍼관리자·운영·정산 | 슈퍼관리자·정산 | 슈퍼관리자·정산·승인 | 일반 열과 동일 |
+
+운영 직원의 플랫폼 매출과 지급 기본금액 입력은 별도 거부 사례로 확인한다. 실제 지급 승인·송금·세무 신고를 수행하지 않는다. 두 SQL 파일은 검사기 전용이며 운영 DB에서 실행하지 않는다.
+
+### 강사료 지급 단계별 권한과 중복 처리 검사
+
+앞의 역할 검사와 동일한 이미지, Chromium을 준비하고 아래 명령을 실행한다.
+
+```powershell
+./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -PaymentReview
+```
+
+임시 DB에서만 요청자에게 승인 역할을 겸임시키고 정산 담당자에게 가상 지급대상 한 건의 계좌 버전 연결 권한을 준다. 검사용 앱에서만 `fixture-v27`을 허용한다. 계좌 버전은 모의 암호문이고 검토 금액은 동작 확인용이다. 실제 세무 정책이나 계좌 유효성을 검증하지 않는다.
+
+내부망에서 요청자 제출, 재무 검토, 세무 결과와 계좌 버전 연결, 별도 승인자 승인, 부분·잔액 이체 확인 및 두 번의 취소를 실행한다. 두 세션에 같은 키를 쓰면 같은 처리 결과가 반환되고 서로 다른 키로 같은 버전을 처리하면 한 요청만 성공해야 한다. 이후 키와 본문이 일치하는 재시도, 변경된 본문, 이전 버전 요청도 확인한다.
+
+검사기는 DB에서 승인 상태 복귀, 순지급액 0원, 이체 원본과 취소 기록, 작업별 감사 이력을 대조한다. HTTPS Chromium에서 정산 담당자·승인자·감사 담당자의 이체 확인 버튼과 이력 조회 범위를 확인한다. 가상 이체 기록만 처리하며 외부 금융기관과 통신하지 않는다. 검사 종료 시 임시 컨테이너와 데이터 볼륨을 정리한다.
+
+### 세무 검토 금액과 원천징수 신고·납부 기록 검사
+
+위 지급 검사와 같은 이미지와 Chromium을 준비한다. 프로젝트 루트에서 별도 실행한다.
+
+```powershell
+./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -TaxReview
+```
+
+검사용 서버와 임시 DB에서만 가상 세무 버전 `fixture-v27`과 모의 계좌 버전을 사용한다. 검증 자료는 `ops/docker/check_tax.py`에 있다. 5개 유형의 입력 사례 9건으로 기본 강사료·교안비·기타 금액·실비의 합산과 부가세 포함·별도 처리, 총지급액에서 소득세와 지방소득세를 뺀 실지급액을 대조한다. 세액과 원천징수 기준액은 미리 정한 입력값이다. 세율, 과세 대상과 절사 기준의 적정성은 별도 승인이 필요하다.
+
+가상 이체 확인 후 신고·납부 기록을 두 세션에서 동시에 저장하고 원장과 감사 이력을 대조한다. 납부 기록 후 이체 한 건을 취소해 재검토 표시와 추가 납부 차단을 확인한다. HTTPS 브라우저에서는 정산·승인·감사 역할로 신고 대기, 납부 완료, 재검토 필요, 기록 불가 상태의 표시와 저장 권한을 확인한다. 실제 신고, 세금 납부, 은행 이체는 수행하지 않는다.
+
+### 플랫폼 계약 갱신 알림과 담당자 인계 검사
+
+위 역할별 검사와 같은 이미지와 Chromium을 준비한다. 프로젝트 루트에서 실행한다.
+
+```powershell
+./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -RenewalReview
+```
+
+검사용 앱에만 3초 주기를 지정한다. 임시 DB의 한국 날짜를 기준으로 가상 계약 7건을 만들고 실제 예약 작업이 업무를 생성할 때까지 기다린다. 업무를 직접 삽입하거나 운영 스케줄을 변경하지 않는다.
+
+종료 60일 전 계약에는 1건, 30일 전에는 2건, 7일 전에는 3건이 생성돼야 한다. 61일 전, 종료일 경과, 취소, 종료일 미정 계약은 제외한다. Chromium에서 담당자가 **업무 체크리스트 → 내 담당만**으로 기한을 확인하고 7일 전 계약의 가장 이른 업무를 완료한다. 이후 임시 DB에서 해당 계약의 담당자를 변경한다. 다음 실행 후 기존 담당자에게 완료 업무가 남고 새 담당자에게 미완료 2건이 배정되는지 검사한다. 기한·중복·담당자와 완료 감사 기록은 DB에서 대조한다.
+
+검증 화면은 `frontend/target/browser-qa/`의 `renewal-staff.png`, `handover-staff.png`, `handover-finance.png`에 저장한다. 실제 담당자 확인은 [사용자 매뉴얼](user_manual.md)의 플랫폼 도입현황 절차를 따른다.
+
+### 격리 지표 수집과 경보 수신 검사
+
+검수 이미지와 prom/prometheus:v3.17.0, prometheuscommunity/postgres-exporter:v0.21.1, eduops-grafana:review-v51-1215, maven:3.9-eclipse-temurin-21 및 아래 Alertmanager를 로컬에 준비한다. eduops_v31에서 실행한다.
+
+```powershell
+docker pull prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+./ops/docker/verify-images.ps1 -AppImage eduops-app:review-v51-1214-p1 -WebImage eduops-web:review-v51-1215 -DbImage eduops-db:review-v51-1215 -Monitoring
+```
+
+검수용 내부 네트워크에만 임시 계정과 수신기를 만든다. Grafana에서 Prometheus의 앱·Exporter 수집 상태와 DB 연결 지표를 조회한다. 임시 Exporter를 중지하고 경보가 도착하면 다시 생성한다. 수신한 발생·해제 알림의 업무명, 인스턴스와 시작 시각을 대조한다. 검수에서는 수집·평가 주기를 3초로 단축하며 1분 지속 조건은 유지한다. 실제 담당자에게 발송하지 않는다.
+
+Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 주기로 평가하며 1분간 수집에 실패하면 EduOpsTargetDown이 발생한다. 수집이 정상이고 pg_up이 0이면 EduOpsPostgresUnavailable을 평가한다. 운영 임계시간은 인수 시 조정한다. 운영 수신 경로는 설정하지 않았다. 검수용 monitoring 폴더의 임시 계정, 데이터 소스와 웹훅은 운영에 사용하지 않는다. 이전 구성으로 복귀하려면 두 설정 파일의 마운트와 prometheus.yml을 이전 버전으로 함께 복원한다.
+
 ### OpenBao 실연동 검사
 
 프로젝트 루트에서 PowerShell로 `./ops/docker/verify-openbao.ps1`을 실행한다. PostgreSQL과 Maven은 백엔드 검사와 같은 로컬 이미지와 캐시를 사용한다. 기본 OpenBao 테스트 이미지는 `eduops-bao:review-v51-p1`이다.
+
+첫 연결 지연은 기본 검사 종료 후 `./ops/docker/verify-openbao.ps1 -HalfCpu`로 재검사한다. Maven과 테스트 JVM이 있는 컨테이너만 0.5 CPU로 제한한다. OpenBao와 PostgreSQL은 같은 방식으로 별도 실행한다. 두 모드 모두 운영 프로필과 동일하게 요청별 제한 시간 3,000ms를 적용한다. 로그의 `OpenBao first login and encrypt`는 새 클라이언트의 AppRole 로그인과 첫 암호화에 걸린 합산 시간이다. 개별 요청의 시간 제한과 직접 비교하지 않는다. 실패할 경우 테스트 종료 코드와 실패한 메서드를 함께 확인한다.
 
 - 외부 네트워크와 호스트 포트를 열지 않는다. 일회용 OpenBao 개발 서버와 PostgreSQL을 사용하며, 테스트용 CA와 암호화·복호화 전용 AppRole 자격증명을 임시 볼륨에서 읽는다. 서버가 발급한 인증서를 검증하며 운영 비밀 파일을 연결하지 않는다.
 - `OpenBaoLiveIT`를 별도로 실행한다. 지급대상·계좌 버전·필드·첨부파일 식별자가 달라지면 복호화를 거부하는지 확인한다. 두 필드에 같은 키를 지정해 필드 이름만 바뀌는 경우도 검사한다.

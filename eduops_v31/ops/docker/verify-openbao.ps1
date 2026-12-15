@@ -1,6 +1,7 @@
 # Disposable, offline integration test. No production credentials or host ports.
 [CmdletBinding()]
-param([string]$BaoImage = 'eduops-bao:review-v51-p1', [string]$MavenCache = 'eduops-m2')
+param([string]$BaoImage = 'eduops-bao:review-v51-p1', [string]$MavenCache = 'eduops-m2',
+      [switch]$HalfCpu)
 $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path (Join-Path $PSScriptRoot '../../backend')).Path
 $database = $null
@@ -78,7 +79,9 @@ try {
     # The temporary initialization server accepts socket connections before the final TCP server starts.
     Invoke-BaoTestDocker exec $database sh -ec 'for i in $(seq 1 90); do pg_isready -q -h 127.0.0.1 -U postgres -d eduops_test && exit 0; sleep 1; done; exit 1'
     Invoke-BaoTestDocker exec $database psql -U postgres -d eduops_test -v ON_ERROR_STOP=1 -c 'CREATE ROLE edu_owner NOLOGIN; CREATE ROLE edu_migrate NOLOGIN; CREATE ROLE edu_app NOLOGIN;'
-    Invoke-BaoTestDocker run --pull=never --rm --network $shared --volumes-from $server -v "${backend}:/source:ro" -v "${MavenCache}:/cache:ro" -w /work maven:3.9-eclipse-temurin-21 bash -ec $test.Replace("`r", '')
+    $limits = @()
+    if ($HalfCpu) { $limits = @('--cpus=0.5') }
+    Invoke-BaoTestDocker run @limits --pull=never --rm --network $shared --volumes-from $server -v "${backend}:/source:ro" -v "${MavenCache}:/cache:ro" -w /work maven:3.9-eclipse-temurin-21 bash -ec $test.Replace("`r", '')
     Write-Output 'OpenBao Transit integration passed.'
 } finally {
     if ($server) { docker stop -t 2 $server | Out-Null }

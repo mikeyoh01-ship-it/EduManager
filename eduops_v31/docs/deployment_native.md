@@ -339,14 +339,14 @@ The account API appends account-number and holder ciphertext revisions; it does 
 이미 DB에 저장된 `payment`, `payable`, `payment_allocation`을 교재현황 결제 이력에 연결한다. 실제 입금·이체 증빙을 대조한 기존 확정 결제만 배치에 넣는다. 외부 엑셀에서 새 결제나 배분을 생성하는 도구와 별개이며, 교재 외 배분이 섞인 결제, 취소·정정된 결제, 맵핑 미확정 행은 별도 검토한다.
 
 1. 보호된 운영 경로에서 읽기 전용 원본의 SHA-256을 계산한다. 한 원본과 한 승인 범위마다 배치 UUID를 부여하고, 확인한 결제 건수와 총 결제액을 원 단위 정수로 기록한다. 결제액은 미배분액을 포함한 원 결제 금액이다.
-2. 헤더를 `payment_id,organization_id,source_locator`로 한 UTF-8 및 LF 파일을 작성한다. 첫 두 값은 기존 DB의 결제 및 기관 UUID다. 마지막 값은 원본의 숫자 시트 순번과 행 번호를 `1:2`처럼 기록한다. 한 결제당 대표 원본 위치 한 행을 사용한다. 같은 결제의 다른 증빙 위치와 미매칭 행은 보호된 원본 대조표에서 관리한다. 파일에 고객명, 계좌, 이체 참조번호, 자유 텍스트를 넣지 않는다.
+2. 헤더를 `payment_id,organization_id,source_locator,source_amount`로 한 UTF-8 및 LF 파일을 작성한다. 첫 두 값은 기존 DB의 결제 및 기관 UUID다. 세 번째 값은 원본의 숫자 시트 순번과 행 번호를 `1:2`처럼 기록한다. 네 번째 값은 해당 원본에서 확인한 미배분액 포함 결제액이다. 1~18자리 양의 정수로 입력하며 쉼표·선행 0·소수는 허용하지 않는다. 원본에 소수가 있으면 원문을 보존하고 검토를 보류한다. 한 결제당 대표 원본 위치 한 행을 사용한다. 같은 결제의 다른 증빙 위치와 미매칭 행은 보호된 원본 대조표에서 관리한다. 파일에 고객명, 계좌, 이체 참조번호, 자유 텍스트를 넣지 않는다. 이미 적용된 3열 배치는 재실행 시 원래 파일과 승인 해시를 유지한다. 미적용 3열 파일은 원본 금액을 추가하고 미리보기와 승인을 다시 진행한다.
 3. 현재 DB에 V19를 적용한 후, 승인된 마이그레이션 연결에서 아래 명령을 미리보기 모드로 실행한다. 접속 설정은 조직의 승인된 libpq 서비스와 보호된 인증 파일을 사용한다. 기존 설치의 `edu_migrate` 연결은 서비스의 libpq `options=-c role=edu_owner` 설정으로 소유자 역할을 사용한다. Native 환경은 PostgreSQL 클라이언트가 설치된 운영 도구 호스트에서 실행한다. 컨테이너 환경에서도 Docker 내부 테스트와 동일하게 PostgreSQL 클라이언트가 있는 운영 도구 환경에서 실행할 수 있다.
 
 ```bash
 bash ops/migration/book-payments.sh preview "$mapping" "$batch_id" "$source_sha256" "$approver_id" "$count" "$total_won"
 ```
 
-4. 결과의 결제 건수, 결제·배분 금액, `mapping_sha256`, `ledger_sha256`, 오류 코드를 대조표와 비교한다. 오류를 해결한 뒤 미리보기를 다시 실행한다. 활성 SUPER_ADMIN 승인자의 ID와 승인된 두 해시를 기록한다. 운영 적용 전 복구점을 확인하고 배분·반품 등 원장 쓰기를 중지한다. 적용 명령은 쓰기 잠금을 즉시 얻을 수 없으면 종료한다.
+4. 결과의 결제 건수, 원본 합계 `source_total`, 결제·배분 금액, `mapping_sha256`, `ledger_sha256`, 오류 코드를 대조표와 비교한다. 미리보기는 오류가 있어도 정상 종료할 수 있으므로 `issue_count`가 0인지 확인한다. 오류를 해결한 뒤 미리보기를 다시 실행한다. 활성 SUPER_ADMIN 승인자의 ID와 승인된 두 해시를 기록한다. 운영 적용 전 복구점을 확인하고 배분·반품 등 원장 쓰기를 중지한다. 적용 명령은 쓰기 잠금을 즉시 얻을 수 없으면 종료한다.
 
 ```bash
 bash ops/migration/book-payments.sh apply "$mapping" "$batch_id" "$source_sha256" "$approver_id" "$count" "$total_won" "$mapping_sha256" "$ledger_sha256"

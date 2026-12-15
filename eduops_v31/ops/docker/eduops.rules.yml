@@ -1,0 +1,17 @@
+groups:
+  - name: eduops-availability
+    rules:
+      - alert: EduOpsTargetDown
+        expr: up{job=~"eduops|postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.job }} metrics unavailable on {{ $labels.instance }}'
+      - alert: EduOpsPostgresUnavailable
+        expr: (pg_up{job="postgres"} == 0) and on(job, instance) (up{job="postgres"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'PostgreSQL connection failed on {{ $labels.instance }}'

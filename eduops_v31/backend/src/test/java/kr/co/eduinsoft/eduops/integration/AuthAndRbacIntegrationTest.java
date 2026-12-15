@@ -2,6 +2,8 @@ package kr.co.eduinsoft.eduops.integration;
 
 import kr.co.eduinsoft.eduops.common.integration.ClamAvScanner;
 import kr.co.eduinsoft.eduops.common.config.EduOpsProperties;
+import kr.co.eduinsoft.eduops.migration.MigrationReviewController;
+import kr.co.eduinsoft.eduops.migration.MigrationReviewRunner;
 import kr.co.eduinsoft.eduops.platform.PlatformRenewalService;
 import kr.co.eduinsoft.eduops.task.EducationTaskService;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +58,43 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AuthAndRbacIntegrationTest {
+    @MockitoBean
+    private MigrationReviewRunner reviewRunner;
+
+    @Test
+    void migrationReviewRequiresSuperAdminCsrfAndUsesAuthenticatedReviewer() throws Exception {
+        String path = "/api/admin/migration-review";
+        var admin = loginAs("admin.tester", "TestPass!2026#");
+        var session = loginAs("super.tester", "TestPass!2026#");
+        String batch = "a".repeat(64);
+        String request = """
+                {"batch":"%s","locator":"1:1:2","revision":1,"decision":"REJECT",
+                 "evidenceId":"00000000-0000-4000-8000-000000000001","mapping":null}
+                """.formatted(batch);
+        var report = objectMapper.readTree("{\"batch\":\"" + batch + "\",\"queue\":[],\"status\":\"HOLD\"}");
+        when(reviewRunner.execute(null)).thenReturn(report);
+        when(reviewRunner.execute(any(MigrationReviewController.Event.class))).thenAnswer(invocation -> {
+            MigrationReviewController.Event event = invocation.getArgument(0);
+            assertThat(event.reviewerId()).isEqualTo(superAdminId);
+            return report;
+        });
+        mockMvc.perform(get(path).session(admin)).andExpect(status().isForbidden());
+        mockMvc.perform(get(path).session(session)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        mockMvc.perform(post(path).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(request)).andExpect(status().isForbidden());
+        mockMvc.perform(post(path).session(session).contentType(MediaType.APPLICATION_JSON)
+                .content(request)).andExpect(status().isForbidden());
+        mockMvc.perform(post(path).session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(request.replace("REJECT", "APPROVE"))).andExpect(status().isBadRequest());
+        mockMvc.perform(post(path).session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(request)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("HOLD"));
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM edu.audit_event WHERE target_type='MIGRATION' AND target_id=?
+                    AND action='MIGRATION_REJECT' AND actor_id=? AND outcome='SUCCESS'
+                """, Integer.class, batch, superAdminId)).isEqualTo(1);
+    }
+
     @MockitoBean
     private kr.co.eduinsoft.eduops.common.integration.OpenBaoTransitClient transit;
 
@@ -1228,14 +1267,18 @@ class AuthAndRbacIntegrationTest {
 
     private void verifyTaxExamples(UUID org, UUID payee, UUID requester, MockHttpSession finance) throws Exception {
         // Synthetic review results only. No rounding or tax eligibility policy is inferred.
-        record Example(String mode, int income, int local, Integer supply, int vat, int expenses, int gross, int net) {}
+        record Example(String mode, int base, int income, int local, Integer supply, int vat, int expenses, int gross, int net) {}
         for (var example : List.of(
-                new Example("PERSON_33", 30000, 3000, null, 0, 0, 1000000, 967000),
-                new Example("PERSON_88", 80000, 8000, null, 0, 0, 1000000, 912000),
-                new Example("VAT_EXTRA", 0, 0, 1000000, 100000, 0, 1100000, 1100000),
-                new Example("VAT_INCLUDED", 0, 0, 909091, 90909, 0, 1000000, 1000000),
-                new Example("EXEMPT", 0, 0, null, 0, 0, 1000000, 1000000),
-                new Example("VAT_EXTRA", 0, 0, 1000000, 100000, 15000, 1115000, 1115000))) {
+                new Example("PERSON_33", 1000000, 30000, 3000, null, 0, 0, 1000000, 967000),
+                new Example("PERSON_88", 1000000, 80000, 8000, null, 0, 0, 1000000, 912000),
+                new Example("VAT_EXTRA", 0, 0, 0, 1000000, 100000, 0, 1100000, 1100000),
+                new Example("VAT_INCLUDED", 0, 0, 0, 909091, 90909, 0, 1000000, 1000000),
+                new Example("EXEMPT", 0, 0, 0, null, 0, 0, 1000000, 1000000),
+                new Example("VAT_EXTRA", 0, 0, 0, 1000000, 100000, 15000, 1115000, 1115000),
+                // Same contract, independently reviewed amounts on either side of a won boundary.
+                new Example("PERSON_33", 1000333, 30009, 3000, null, 0, 333, 1000333, 967324),
+                new Example("PERSON_33", 1000334, 30010, 3001, null, 0, 334, 1000334, 967323),
+                new Example("PERSON_33", 1000000, 30000, 3000, null, 0, 334, 1000334, 967334))) {
             UUID id = UUID.randomUUID();
             String path = "/api/instructor-payments/" + id + "/review-result";
             jdbcTemplate.update("""
@@ -1248,8 +1291,25 @@ class AuthAndRbacIntegrationTest {
                         {"version":0,"taxMode":"%s","taxRuleVersion":"fixture-v27","evidenceRef":"synthetic",
                          "withholdingBase":%d,"incomeTax":%d,"localTax":%d,"supplyAmount":%s,"vatAmount":%d,
                          "grossAmount":%d,"netExpected":%d}
-                        """.formatted(example.mode(), example.income() > 0 ? 1000000 : 0, example.income(),
+                        """.formatted(example.mode(), example.base(), example.income(),
                                 example.local(), example.supply(), example.vat(), example.gross(), example.net());
+                for (int delta : List.of(-1, 1)) {
+                    String offByOne = body.replace("\"netExpected\":" + example.net(),
+                            "\"netExpected\":" + (example.net() + delta));
+                    mockMvc.perform(patch(path).session(finance).with(csrf())
+                                    .contentType(MediaType.APPLICATION_JSON).content(offByOne))
+                            .andExpect(status().isUnprocessableEntity())
+                            .andExpect(jsonPath("$.code").value("INSTRUCTOR_PAYMENT_TAX_TOTAL_MISMATCH"));
+                }
+                if ("VAT_INCLUDED".equals(example.mode())) {
+                    for (String field : List.of("withholdingBase", "incomeTax", "localTax", "supplyAmount",
+                            "vatAmount", "grossAmount", "netExpected")) {
+                        String fractional = body.replaceFirst("(\"" + field + "\":\\d+)", "$1.1");
+                        mockMvc.perform(patch(path).session(finance).with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON).content(fractional))
+                                .andExpect(status().isBadRequest());
+                    }
+                }
                 int extra = Math.max(1, example.vat());
                 String inflated = body.replace("\"grossAmount\":" + example.gross(), "\"grossAmount\":" + (example.gross() + extra))
                         .replace("\"netExpected\":" + example.net(), "\"netExpected\":" + (example.net() + extra));
@@ -1268,6 +1328,10 @@ class AuthAndRbacIntegrationTest {
                         .andExpect(status().isNoContent());
                 mockMvc.perform(get(path).session(finance)).andExpect(status().isOk())
                         .andExpect(jsonPath("$.version").value(1))
+                        .andExpect(jsonPath("$.result.withholdingBase").value(String.valueOf(example.base())))
+                        .andExpect(jsonPath("$.result.incomeTax").value(String.valueOf(example.income())))
+                        .andExpect(jsonPath("$.result.localTax").value(String.valueOf(example.local())))
+                        .andExpect(jsonPath("$.result.grossAmount").value(String.valueOf(example.gross())))
                         .andExpect(jsonPath("$.result.netExpected").value(String.valueOf(example.net())));
             } finally {
                 jdbcTemplate.update("DELETE FROM edu.instructor_payment_tax_review WHERE payment_id = ?", id);
@@ -2803,6 +2867,8 @@ class AuthAndRbacIntegrationTest {
                     SELECT id FROM edu.task WHERE platform_contract_id = ? AND renewal_lead_days = 7
                     """, UUID.class, contract);
             mockMvc.perform(get(checklist).session(reader)).andExpect(status().isForbidden());
+            mockMvc.perform(get(checklist).session(admin).param("keyword", keyword).param("mine", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(3));
             mockMvc.perform(get(checklist).session(viewer).param("keyword", keyword))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(0));
             jdbcTemplate.update("INSERT INTO edu.employee_scope (user_id, organization_id) VALUES (?, ?)", viewerId, org);
@@ -2840,6 +2906,14 @@ class AuthAndRbacIntegrationTest {
                     .andExpect(jsonPath("$.rows[2].id").value(taskId.toString()))
                     .andExpect(jsonPath("$.rows[2].status").value("COMPLETED"))
                     .andExpect(jsonPath("$.rows[2].version").value(1));
+            mockMvc.perform(get(checklist).session(viewer).param("keyword", keyword).param("mine", "true")
+                            .param("overdue", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(2))
+                    .andExpect(jsonPath("$.rows[0].renewalLeadDays").value(60))
+                    .andExpect(jsonPath("$.rows[1].renewalLeadDays").value(30));
+            mockMvc.perform(get(checklist).session(admin).param("keyword", keyword).param("mine", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                    .andExpect(jsonPath("$.rows[0].id").value(taskId.toString()));
             assertThat(jdbcTemplate.queryForObject("SELECT owner_id FROM edu.task WHERE id = ?",
                     UUID.class, taskId)).isEqualTo(adminId);
 

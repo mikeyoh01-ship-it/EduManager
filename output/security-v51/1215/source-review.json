@@ -1,0 +1,322 @@
+{
+  "components": [
+    {
+      "purl": "pkg:maven/ch.qos.logback/logback-classic@1.5.38",
+      "jarSha256": "afb439c61fa287c9e1925523b13baab03617e724406a389d48b61c2c3e46b700",
+      "declared": [
+        "EPL-2.0",
+        "LGPL-2.1-only"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/ch/qos/logback/logback-classic/1.5.38/logback-classic-1.5.38-sources.jar",
+      "sourceSha256": "7f0a30657cb7b63379686419924e73851fa7e5159e0c3d7c653646030a142643",
+      "javaFiles": 170,
+      "headerMatches": {
+        "Eclipse Public": {
+          "count": 169,
+          "example": "ch/qos/logback/classic/AsyncAppender.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/ch.qos.logback/logback-core@1.5.38",
+      "jarSha256": "a855a0fc97b1d06f4efb1c3bba5ebd0eb508d8b58e68e89e4bbc23a85135c883",
+      "declared": [
+        "EPL-2.0",
+        "LGPL-2.1-only"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/ch/qos/logback/logback-core/1.5.38/logback-core-1.5.38-sources.jar",
+      "sourceSha256": "682355ce7b96b8c6350ae20df86fe13ea262ef6b5d863833f26da1f700d6800a",
+      "javaFiles": 430,
+      "headerMatches": {
+        "Eclipse Public": {
+          "count": 429,
+          "example": "ch/qos/logback/core/Appender.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/com.github.virtuald/curvesapi@1.08",
+      "jarSha256": "ad95b08b8bbf9d7d17e5e00814898fa23324f32bc5b62f1a37801e6a56ce0079",
+      "declared": [
+        "BSD License"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/com/github/virtuald/curvesapi/1.08/curvesapi-1.08-sources.jar",
+      "sourceSha256": "9e57375e8ee46f543297c2e9272be0aab05caab885202378c653c48d792f6d09",
+      "javaFiles": 79,
+      "headerMatches": {
+        "Apache License": {
+          "count": 1,
+          "example": "com/graphbuilder/org/apache/harmony/awt/gl/Crossing.java"
+        },
+        "Redistribution": {
+          "count": 78,
+          "example": "com/graphbuilder/math/FuncNode.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/com.zaxxer/HikariCP@7.0.2",
+      "jarSha256": "f1e612fa27345be3107a85431e8a8aeb205c15364ab2f2d411e40a9d7bb08095",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/com/zaxxer/HikariCP/7.0.2/HikariCP-7.0.2-sources.jar",
+      "sourceSha256": "9dfb6005ee47bde701c05481b76a56b6eb0abcabc1c46a602eec4ca7b100c99c",
+      "javaFiles": 49,
+      "headerMatches": {
+        "Apache License": {
+          "count": 48,
+          "example": "com/zaxxer/hikari/metrics/micrometer/MicrometerMetricsTracker.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/com.zaxxer/SparseBitSet@1.3",
+      "jarSha256": "f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3-sources.jar",
+      "sourceSha256": "36c10ff58efbd4a3cf8b98043ff2637cc167cef4e3d016f06825d40c91e8eb3a",
+      "javaFiles": 1,
+      "headerMatches": {}
+    },
+    {
+      "purl": "pkg:maven/io.prometheus/prometheus-metrics-config@1.4.3",
+      "jarSha256": "3da2d5f0123af9e313bcf26f04c1248afeacd1b0d5c3a35f220034604ac0ec47",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/io/prometheus/prometheus-metrics-config/1.4.3/prometheus-metrics-config-1.4.3-sources.jar",
+      "sourceSha256": "b926a8a6802d8f1ea9800f9e88cb4b2ff8511b6fb63786ad51d778a5f22bd059",
+      "javaFiles": 12,
+      "headerMatches": {}
+    },
+    {
+      "purl": "pkg:maven/io.prometheus/prometheus-metrics-core@1.4.3",
+      "jarSha256": "7ecd546d5238e3d3f5f312f580eaaab10cb05d147597978ab90b78080cc58255",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/io/prometheus/prometheus-metrics-core/1.4.3/prometheus-metrics-core-1.4.3-sources.jar",
+      "sourceSha256": "48721aa5dd183e912fe82f2c19ebd980a11ed56c9a8296d23fd4011051ec8d96",
+      "javaFiles": 26,
+      "headerMatches": {
+        "Apache License": {
+          "count": 1,
+          "example": "io/prometheus/metrics/core/metrics/CKMSQuantiles.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/io.prometheus/prometheus-metrics-exposition-formats@1.4.3",
+      "jarSha256": "502ad6b37c44b1a6311f6070a18fc921ffa2e26abb43eaaaf7626aa1b97984b6",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/io/prometheus/prometheus-metrics-exposition-formats/1.4.3/prometheus-metrics-exposition-formats-1.4.3-sources.jar",
+      "sourceSha256": "4bc087c844d7dd22799e5466bcd47c7e0feda0a6fbc084c26aaa843af5cee6e9",
+      "javaFiles": 210,
+      "headerMatches": {
+        "Protocol Buffers": {
+          "count": 133,
+          "example": "io/prometheus/metrics/shaded/com_google_protobuf_4_33_0/AbstractMessage.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/io.prometheus/prometheus-metrics-exposition-textformats@1.4.3",
+      "jarSha256": "4aeee30d937ae5baf34ca9daced0f84400ec0f034e7beaa8331d9c519d84e3d7",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/io/prometheus/prometheus-metrics-exposition-textformats/1.4.3/prometheus-metrics-exposition-textformats-1.4.3-sources.jar",
+      "sourceSha256": "a4b5c7b615f221b4fd6dc46a877c9c5b5151a86f03789c21f2d708407d1a9bc3",
+      "javaFiles": 7,
+      "headerMatches": {}
+    },
+    {
+      "purl": "pkg:maven/io.prometheus/prometheus-metrics-model@1.4.3",
+      "jarSha256": "bc3f1825014a14006626086ea779b62893e647e71d1eab075c0bb65057c245f8",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/io/prometheus/prometheus-metrics-model/1.4.3/prometheus-metrics-model-1.4.3-sources.jar",
+      "sourceSha256": "61abe1dd37b1f8caea95ba193e5d85dc4b37861017731524ca155bfb57936cfe",
+      "javaFiles": 31,
+      "headerMatches": {}
+    },
+    {
+      "purl": "pkg:maven/io.prometheus/prometheus-metrics-tracer-common@1.4.3",
+      "jarSha256": "b816aaf84e45d591e5f66c5b94c7a789dedf2d705e5bf3eec2ae8730f76c68cd",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/io/prometheus/prometheus-metrics-tracer-common/1.4.3/prometheus-metrics-tracer-common-1.4.3-sources.jar",
+      "sourceSha256": "797e6e276ccf7d874248b4d779b705ce0a400fe02b54443a04758b393de3f66e",
+      "javaFiles": 1,
+      "headerMatches": {}
+    },
+    {
+      "purl": "pkg:maven/jakarta.validation/jakarta.validation-api@3.1.1",
+      "jarSha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab",
+      "declared": [
+        "Apache License 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1-sources.jar",
+      "sourceSha256": "941cc2028fe8f5e6b912954bca360ed347ace453aca4f8e2fd58dc3845a0c792",
+      "javaFiles": 98,
+      "headerMatches": {
+        "Apache License": {
+          "count": 98,
+          "example": "jakarta/validation/BootstrapConfiguration.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/org.flywaydb/flyway-database-postgresql@11.14.1",
+      "jarSha256": "d7142273706f225e6890ff971f0c8ccc4e7fe253ab6ab9f20556b155c68bca8a",
+      "declared": [
+        "Apache License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/org/flywaydb/flyway-database-postgresql/11.14.1/flyway-database-postgresql-11.14.1-sources.jar",
+      "sourceSha256": "7246cc770e639b06f5e2d924a2bc610a2cf4073a430612b5bf2b8be34e648cb8",
+      "javaFiles": 21,
+      "headerMatches": {
+        "Apache License": {
+          "count": 21,
+          "example": "org/flywaydb/database/postgresql/PostgreSQLDatabaseType.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/org.jboss.logging/jboss-logging@3.6.3.Final",
+      "jarSha256": "7c12ee575508f81e22b1db9334b969d0ec54ef0fd1dcba24eeab1a44235fc366",
+      "declared": [
+        "Apache License 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final-sources.jar",
+      "sourceSha256": "e8a2b9aaac82b0082aa040e6bdf6cd7f225cdbc75d2bd1a79fa7b17007ec1b15",
+      "javaFiles": 27,
+      "headerMatches": {
+        "Apache License": {
+          "count": 27,
+          "example": "org/jboss/logging/AbstractLoggerProvider.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/org.jspecify/jspecify@1.0.1",
+      "jarSha256": "070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66",
+      "declared": [
+        "The Apache License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.1/jspecify-1.0.1-sources.jar",
+      "sourceSha256": "230c491aac6d2a2b7e66b68d4331b1d2626f1bf3a372c33bbe2b077297e46c45",
+      "javaFiles": 5,
+      "headerMatches": {
+        "Apache License": {
+          "count": 5,
+          "example": "org/jspecify/annotations/NonNull.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/org.latencyutils/LatencyUtils@2.0.3",
+      "jarSha256": "a32a9ffa06b2f4e01c5360f8f9df7bc5d9454a5d373cd8f361347fa5a57165ec",
+      "declared": [
+        "Public Domain, per Creative Commons CC0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/org/latencyutils/LatencyUtils/2.0.3/LatencyUtils-2.0.3-sources.jar",
+      "sourceSha256": "717e271b5d67c190afba092795d79bba496434256aca7151cf6a02f83564e724",
+      "javaFiles": 9,
+      "headerMatches": {
+        "public domain": {
+          "count": 9,
+          "example": "org/LatencyUtils/IntervalEstimator.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/org.mybatis.spring.boot/mybatis-spring-boot-autoconfigure@4.0.1",
+      "jarSha256": "8614355026750ff2311040199ebdea4315b0168d3c60ab0f7c5e9ae63442f10a",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/org/mybatis/spring/boot/mybatis-spring-boot-autoconfigure/4.0.1/mybatis-spring-boot-autoconfigure-4.0.1-sources.jar",
+      "sourceSha256": "30e0d9ac7fea78e0686181f0ecc1b02ef1ea5bffb0fb7c37fd02630f5efd052f",
+      "javaFiles": 8,
+      "headerMatches": {
+        "Apache License": {
+          "count": 8,
+          "example": "org/mybatis/spring/boot/autoconfigure/ConfigurationCustomizer.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/org.mybatis.spring.boot/mybatis-spring-boot-starter@4.0.1",
+      "jarSha256": "b9aac0663bc41015371135c60f44efbd5e4ea1ae5aaca61220272e54a9e750ce",
+      "declared": [
+        "The Apache Software License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/org/mybatis/spring/boot/mybatis-spring-boot-starter/4.0.1/mybatis-spring-boot-starter-4.0.1-sources.jar",
+      "sourceSha256": "d84bc339d96cfda77b8beae3343bb0bb0a650801b809955cdee0375ecf3dbd6a",
+      "javaFiles": 1,
+      "headerMatches": {
+        "Apache License": {
+          "count": 1,
+          "example": "org/mybatis/spring/boot/starter/package-info.java"
+        }
+      }
+    },
+    {
+      "purl": "pkg:maven/org.yaml/snakeyaml@2.5",
+      "jarSha256": "e6682acf1ace77508ef13649cbf4f8d09d2cf5457bdb61d25ffb6ac0233d78dd",
+      "declared": [
+        "Apache License, Version 2.0"
+      ],
+      "sources": "https://repo.maven.apache.org/maven2/org/yaml/snakeyaml/2.5/snakeyaml-2.5-sources.jar",
+      "sourceSha256": "7a7d307ca9fe1663219a60045a8e5a113a69331566f9ebbe1d3b12c6781909ac",
+      "javaFiles": 123,
+      "headerMatches": {
+        "Apache License": {
+          "count": 123,
+          "example": "org/yaml/snakeyaml/reader/UnicodeReader.java"
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "url": "https://raw.githubusercontent.com/prometheus/client_java/v1.4.3/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "file": "client_java-LICENSE.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/prometheus/client_java/v1.4.3/NOTICE",
+      "sha256": "3ac53f224952affb6160f29912f6be7472219dd2089f7e2474072ed4f39c230c",
+      "file": "client_java-NOTICE.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/brettwooldridge/SparseBitSet/SparseBitSet-1.3/LICENSE",
+      "sha256": "977abb22c66dec2147faca33904213ccf767e44c6c546c64ba9c00171a01fbc3",
+      "file": "SparseBitSet-LICENSE.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/v33.0/LICENSE",
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "file": "protobuf-LICENSE.txt"
+    }
+  ],
+  "protobufLookup": {
+    "query": {
+      "version": "4.33.0",
+      "package": {
+        "ecosystem": "Maven",
+        "name": "com.google.protobuf:protobuf-java"
+      }
+    },
+    "ids": [],
+    "hasNext": false
+  }
+}

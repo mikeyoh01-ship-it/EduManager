@@ -1,0 +1,11 @@
+route:
+  receiver: isolated
+  group_by: [alertname, job, instance]
+  group_wait: 1s
+  group_interval: 3s
+  repeat_interval: 5m
+receivers:
+  - name: isolated
+    webhook_configs:
+      - url: http://receiver:8099/test
+        send_resolved: true

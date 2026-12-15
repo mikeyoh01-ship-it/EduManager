@@ -25,10 +25,15 @@ VALUES (:'batch_id', :'source_sha256', :'mapping_sha256', :'approver',
 CREATE TEMP TABLE approved_mapping (
     payment_id uuid PRIMARY KEY,
     organization_id uuid NOT NULL,
-    source_locator text NOT NULL UNIQUE CHECK (source_locator ~ '^[1-9][0-9]{0,4}:[1-9][0-9]{0,8}$')
+    source_locator text NOT NULL UNIQUE CHECK (source_locator ~ '^[1-9][0-9]{0,4}:[1-9][0-9]{0,8}$'),
+    source_amount numeric CHECK (source_amount > 0 AND scale(source_amount) = 0)
 ) ON COMMIT DROP;
 
+\if :amounts
 \copy approved_mapping FROM pstdin WITH (FORMAT csv, HEADER MATCH)
+\else
+\copy approved_mapping (payment_id, organization_id, source_locator) FROM pstdin WITH (FORMAT csv, HEADER MATCH)
+\endif
 
 CREATE TEMP VIEW ledger_snapshot AS
 SELECT encode(sha256(convert_to(COALESCE(string_agg(
@@ -70,6 +75,15 @@ WHERE NOT EXISTS (SELECT 1 FROM edu.employee_user actor
 SELECT EXISTS (SELECT 1 FROM existing_batch WHERE matches) AS replayed \gset
 \if :replayed
 \else
+INSERT INTO review_issue
+SELECT source_locator, 'SOURCE_AMOUNT_REQUIRED'
+FROM approved_mapping WHERE source_amount IS NULL;
+
+INSERT INTO review_issue
+SELECT NULL, 'SOURCE_TOTAL_MISMATCH'
+FROM import_settings
+WHERE (SELECT SUM(source_amount) FROM approved_mapping) <> expected_total;
+
 \if :apply
 INSERT INTO review_issue
 SELECT NULL, 'APPROVED_LEDGER_CHANGED' FROM ledger_snapshot snapshot CROSS JOIN import_settings settings
@@ -104,6 +118,7 @@ LEFT JOIN edu.payment payment ON payment.id = mapping.payment_id
 LEFT JOIN allocation_summary allocation ON allocation.payment_id = mapping.payment_id
 CROSS JOIN LATERAL (VALUES
     ('PAYMENT_NOT_FOUND', payment.id IS NULL),
+    ('SOURCE_AMOUNT_MISMATCH', payment.id IS NOT NULL AND mapping.source_amount <> payment.amount),
     ('PAYMENT_NOT_ACTIVE', payment.id IS NOT NULL AND (
         payment.status <> 'CONFIRMED' OR payment.reversed_payment_id IS NOT NULL
         OR EXISTS (SELECT 1 FROM edu.payment reversal WHERE reversal.reversed_payment_id = payment.id))),
@@ -154,7 +169,8 @@ WHERE balances.allocated > LEAST(affected.amount, net_costs.net_cost);
 SELECT settings.mapping_sha256, COUNT(mapping.payment_id) AS mapped_payments, SUM(payment.amount) AS mapped_payment_total,
     (SELECT fingerprint FROM ledger_snapshot) AS ledger_sha256,
     (SELECT allocated_total FROM ledger_snapshot) AS mapped_allocated_total,
-    (SELECT COUNT(*) FROM review_issue) AS issue_count, :'replayed'::boolean AS already_applied
+    (SELECT COUNT(*) FROM review_issue) AS issue_count, :'replayed'::boolean AS already_applied,
+    SUM(mapping.source_amount) AS source_total
 FROM import_settings settings
 LEFT JOIN approved_mapping mapping ON true
 LEFT JOIN edu.payment payment ON payment.id = mapping.payment_id
@@ -183,6 +199,21 @@ FROM import_settings;
 INSERT INTO edu.book_payment_import_item (batch_id, source_sha256, source_locator, payment_id, organization_id)
 SELECT settings.batch_id, settings.source_sha256, mapping.source_locator, mapping.payment_id, mapping.organization_id
 FROM import_settings settings CROSS JOIN approved_mapping mapping;
+
+DO $$
+BEGIN
+    IF (SELECT fingerprint FROM ledger_snapshot) IS DISTINCT FROM
+       (SELECT approved_ledger_sha256 FROM import_settings)
+       OR (SELECT COUNT(*) FROM edu.book_payment_import_item item
+           JOIN import_settings s ON s.batch_id = item.batch_id AND s.source_sha256 = item.source_sha256
+           JOIN approved_mapping m USING (payment_id, organization_id, source_locator)
+           JOIN edu.book_payment link USING (payment_id, organization_id)
+           JOIN edu.payment p ON p.id = m.payment_id AND p.amount = m.source_amount)
+          <> (SELECT expected_count FROM import_settings) THEN
+        RAISE EXCEPTION 'Post-import reconciliation failed. All links rolled back.';
+    END IF;
+END
+$$;
 \endif
 COMMIT;
 \else

@@ -44,11 +44,12 @@ public class TaskController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "false") boolean overdue,
+            @RequestParam(defaultValue = "false") boolean mine,
             @RequestParam(defaultValue = "dueDate,asc") String sort,
             @RequestParam(required = false) UUID runId,
             @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
         csv.export(actor, GridReport.TASK, runId == null ? null : "COURSE_RUN",
-                columns, response, (page, size) -> list(actor, keyword, status, overdue, page, size, sort, runId));
+                columns, response, (page, size) -> list(actor, keyword, status, overdue, mine, page, size, sort, runId));
     }
 
     @GetMapping
@@ -57,11 +58,12 @@ public class TaskController {
                                         @RequestParam(defaultValue = "") String keyword,
                                         @RequestParam(required = false) String status,
                                         @RequestParam(defaultValue = "false") boolean overdue,
+                                        @RequestParam(defaultValue = "false") boolean mine,
                                         @RequestParam(defaultValue = "1") int page,
                                         @RequestParam(defaultValue = "20") int size,
                                         @RequestParam(defaultValue = "dueDate,asc") String sort,
                                         @RequestParam(required = false) UUID runId) {
-        return service.list(actor, keyword, status, overdue, page, size, sort, runId);
+        return service.list(actor, keyword, status, overdue, mine, page, size, sort, runId);
     }
 
     @PatchMapping("/{id}")

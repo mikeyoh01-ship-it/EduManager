@@ -30,7 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Explicitly run by verify-openbao.ps1 against disposable services only.
 @SpringBootTest(properties = {
         "spring.config.import=configtree:/fixture/", "eduops.payee.secure.enabled=true",
-        "eduops.bao.enabled=true", "eduops.bao.ca-file=/fixture/ca.crt", "eduops.bao.timeout-millis=1500",
+        // Match application-prod.yml and application-container.yml on a cold TLS connection.
+        "eduops.bao.enabled=true", "eduops.bao.ca-file=/fixture/ca.crt", "eduops.bao.timeout-millis=3000",
         "eduops.bao.account-key=payee-account", "eduops.bao.holder-key=payee-holder"
 })
 @ActiveProfiles("test")
@@ -54,7 +55,14 @@ class OpenBaoLiveIT {
         // Use the same key for both fields to isolate the associated data check.
         copy.setHolderKey(copy.getAccountKey());
         var sharedKey = new OpenBaoTransitClient(config, json);
-        String cipher = sharedKey.encrypt(payee, record, BANK_ACCOUNT, "fixture");
+        long start = System.nanoTime();
+        String cipher;
+        try {
+            cipher = sharedKey.encrypt(payee, record, BANK_ACCOUNT, "fixture");
+        } finally {
+            System.out.printf("OpenBao first login and encrypt elapsedMs=%d requestTimeoutMs=%d%n",
+                    (System.nanoTime() - start) / 1_000_000, copy.getTimeoutMillis());
+        }
         assertThat(sharedKey.decrypt(payee, record, BANK_ACCOUNT, cipher)).isEqualTo("fixture");
         assertThatExceptionOfType(OpenBaoUnavailableException.class)
                 .isThrownBy(() -> sharedKey.decrypt(payee, record, ACCOUNT_HOLDER, cipher));

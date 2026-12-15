@@ -1,0 +1,42 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 19:30:08.290311424 +0000 UTC\n  NextUpdate: 2026-12-15 19:30:08.290311083 +0000 UTC\n  DownloadedAt: 2026-12-15 00:35:55.488763787 +0000 UTC",
+    "started": "2026-12-15T01:16:11.598837+00:00",
+    "scope": "OS and application libraries",
+    "complete": true,
+    "images": [
+      {
+        "image": "prom/alertmanager:v0.35.1",
+        "id": "sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+        "platform": "linux/amd64",
+        "os": {},
+        "packages": 234,
+        "severity": {
+          "UNKNOWN": 18,
+          "HIGH": 2,
+          "MEDIUM": 2
+        },
+        "withFix": {
+          "UNKNOWN": 18,
+          "HIGH": 2,
+          "MEDIUM": 2
+        },
+        "report": "4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36.json",
+        "sha256": "1ff320f50e8df1a29db069a1b6fd6c2987bfc14165a623f9ffcc0f466b592d46",
+        "targets": [
+          {
+            "target": "bin/alertmanager",
+            "type": "gobinary",
+            "packages": 121
+          },
+          {
+            "target": "bin/amtool",
+            "type": "gobinary",
+            "packages": 113
+          }
+        ]
+      }
+    ]
+  }
+]

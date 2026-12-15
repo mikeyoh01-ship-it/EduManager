@@ -1,0 +1,654 @@
+﻿image,severity,advisory,package,installed,fixed,type,target
+eduops-grafana:review-v51-1215,HIGH,CVE-2026-21728,github.com/grafana/tempo,v1.5.1-0.20260910130453-bcfe9f230c1d,"2.8.4, 2.9.2, 2.10.2",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,HIGH,CVE-2026-28377,github.com/grafana/tempo,v1.5.1-0.20260910130453-bcfe9f230c1d,2.10.3,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/sdk,v1.45.0,1.47.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/trace,v1.45.0,1.47.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+eduops-grafana:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:review-v51-1215,UNKNOWN,GO-2026-5932,golang.org/x/crypto,v0.58.0,0.58.1-0.20261009181718-2f1f834330b2,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+eduops-restic:review-v51-1215,UNKNOWN,GO-2026-5932,golang.org/x/crypto,v0.58.0,0.58.1-0.20261009181718-2f1f834330b2,gobinary,usr/bin/restic
+grafana/grafana:13.4.0,HIGH,CVE-2026-107494,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,HIGH,CVE-2026-107494,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,HIGH,CVE-2026-124709,libcrypto3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,HIGH,CVE-2026-124709,libssl3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,HIGH,CVE-2026-140044,busybox,1.37.0-r31,1.37.0-r32,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,HIGH,CVE-2026-140044,busybox-binsh,1.37.0-r31,1.37.0-r32,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,HIGH,CVE-2026-140044,ssl_client,1.37.0-r31,1.37.0-r32,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,HIGH,CVE-2026-21728,github.com/grafana/tempo,v1.5.1-0.20260910130453-bcfe9f230c1d,"2.8.4, 2.9.2, 2.10.2",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,HIGH,CVE-2026-28377,github.com/grafana/tempo,v1.5.1-0.20260910130453-bcfe9f230c1d,2.10.3,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,LOW,CVE-2026-107493,libcrypto3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-107493,libssl3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-120666,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-120666,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-84785,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-84785,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-88822,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-88822,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-88823,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,LOW,CVE-2026-88823,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-107496,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-107496,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-121482,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-121482,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/sdk,v1.45.0,1.47.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/trace,v1.45.0,1.47.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-4738,zlib,1.3.2-r1,1.4-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-84786,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-84786,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-95691,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-95691,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-95692,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-95692,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/bin/grafana
+grafana/grafana:13.4.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+grafana/grafana:13.4.0,UNKNOWN,GO-2026-5932,golang.org/x/crypto,v0.58.0,0.58.1-0.20261009181718-2f1f834330b2,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/node_exporter
+prom/node-exporter:v1.13.1,UNKNOWN,GO-2026-5932,golang.org/x/crypto,v0.58.0,0.58.1-0.20261009181718-2f1f834330b2,gobinary,bin/node_exporter
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,bin/promtool
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/promtool
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,bin/promtool
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/promtool
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/promtool
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/promtool
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,bin/promtool
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/prometheus
+prom/prometheus:v3.17.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/promtool
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,bin/postgres_exporter
+prometheuscommunity/postgres-exporter:v0.21.1,UNKNOWN,GO-2026-5932,golang.org/x/crypto,v0.58.0,0.58.1-0.20261009181718-2f1f834330b2,gobinary,bin/postgres_exporter
+restic/restic:0.18.0,CRITICAL,CVE-2025-68121,stdlib,v1.24.1,"1.24.13, 1.25.7, 1.26.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,CRITICAL,CVE-2026-123158,openssh-client-common,9.9_p2-r0,9.9_p2-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,CRITICAL,CVE-2026-123158,openssh-client-default,9.9_p2-r0,9.9_p2-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,CRITICAL,CVE-2026-123158,openssh-keygen,9.9_p2-r0,9.9_p2-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,CRITICAL,CVE-2026-31789,libcrypto3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,CRITICAL,CVE-2026-31789,libssl3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,CRITICAL,CVE-2026-33186,google.golang.org/grpc,v1.71.0,1.79.3,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2025-15467,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2025-15467,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2025-22874,stdlib,v1.24.1,1.24.4,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2025-47913,golang.org/x/crypto,v0.36.0,0.43.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2025-48060,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2025-61726,stdlib,v1.24.1,"1.24.12, 1.25.6",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2025-61729,stdlib,v1.24.1,"1.24.11, 1.25.5",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2025-69421,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2025-69421,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-107891,musl,1.2.5-r9,1.2.5-r12,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-107891,musl-utils,1.2.5-r9,1.2.5-r12,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-111943,stdlib,v1.24.1,"1.26.10, 1.27.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-116591,github.com/klauspost/compress,v1.18.0,1.20.2,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-140044,busybox,1.37.0-r12,1.37.0-r15,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-140044,busybox-binsh,1.37.0-r12,1.37.0-r15,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-140044,ssl_client,1.37.0-r12,1.37.0-r15,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-22184,zlib,1.3.1-r2,1.3.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-24051,go.opentelemetry.io/otel/sdk,v1.34.0,1.40.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-25679,stdlib,v1.24.1,"1.25.8, 1.26.1",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-25681,golang.org/x/net,v0.37.0,0.55.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-27136,golang.org/x/net,v0.37.0,0.55.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-27145,stdlib,v1.24.1,"1.25.11, 1.26.4",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-28387,libcrypto3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-28387,libssl3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-28388,libcrypto3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-28388,libssl3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-28389,libcrypto3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-28389,libssl3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-28390,libcrypto3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-28390,libssl3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-32280,stdlib,v1.24.1,"1.25.9, 1.26.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-32281,stdlib,v1.24.1,"1.25.9, 1.26.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-32283,stdlib,v1.24.1,"1.25.9, 1.26.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-32316,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-33811,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-33814,golang.org/x/net,v0.37.0,0.53.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-33814,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-33818,stdlib,v1.24.1,"1.25.13, 1.26.6, 1.27.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39820,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39821,golang.org/x/net,v0.37.0,0.57.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39821,stdlib,v1.24.1,"1.25.13, 1.26.6, 1.27.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39822,stdlib,v1.24.1,"1.25.12, 1.26.5, 1.27.0-rc.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39828,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39829,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39830,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39831,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39832,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39835,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39836,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-39883,go.opentelemetry.io/otel/sdk,v1.34.0,1.43.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-40164,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-40200,musl,1.2.5-r9,1.2.5-r11,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-40200,musl-utils,1.2.5-r9,1.2.5-r11,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-42499,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-42504,stdlib,v1.24.1,"1.25.11, 1.26.4",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-42508,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-45447,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-45447,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-46597,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-46600,golang.org/x/net,v0.37.0,0.56.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56851,golang.org/x/text,v0.23.0,0.41.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56852,golang.org/x/text,v0.23.0,0.39.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56853,stdlib,v1.24.1,"1.25.13, 1.26.6, 1.27.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56854,golang.org/x/crypto,v0.36.0,0.55.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56858,stdlib,v1.24.1,"1.25.13, 1.26.6, 1.27.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56859,stdlib,v1.24.1,"1.25.13, 1.26.6, 1.27.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56860,stdlib,v1.24.1,"1.25.13, 1.26.6, 1.27.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-56862,stdlib,v1.24.1,"1.25.13, 1.26.6, 1.27.0-rc.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-63209,github.com/klauspost/compress,v1.18.0,1.18.7,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-78661,golang.org/x/net,v0.37.0,0.62.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-78667,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-78669,golang.org/x/net,v0.37.0,0.60.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-78669,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-84304,google.golang.org/grpc,v1.71.0,1.83.1,gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-84445,google.golang.org/grpc,v1.71.0,"1.82.2, 1.83.2, 1.84.0-dev.0.20260825144003-d5a41119e0e3, 1.85.0-dev.0.20260825072537-93e31b48545e",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,CVE-2026-84782,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-84782,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-85091,zlib,1.3.1-r2,1.3.2-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,HIGH,CVE-2026-97031,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,HIGH,GHSA-hrxh-6v49-42gf,google.golang.org/grpc,v1.71.0,1.82.1,gobinary,usr/bin/restic
+restic/restic:0.18.0,LOW,CVE-2025-15468,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-15468,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-46394,busybox,1.37.0-r12,1.37.0-r14,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-46394,busybox-binsh,1.37.0-r12,1.37.0-r14,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-46394,ssl_client,1.37.0-r12,1.37.0-r14,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-58186,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,LOW,CVE-2025-66199,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-66199,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-68160,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-68160,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-69418,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-69418,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-69420,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-69420,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-9232,libcrypto3,3.3.3-r0,3.3.5-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2025-9232,libssl3,3.3.3-r0,3.3.5-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-22795,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-22795,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-22796,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-22796,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-27139,stdlib,v1.24.1,"1.25.8, 1.26.1",gobinary,usr/bin/restic
+restic/restic:0.18.0,LOW,CVE-2026-35189,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-35189,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-42766,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-42766,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-42768,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-42768,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-42770,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-42770,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-45446,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-45446,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-56857,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,LOW,CVE-2026-63073,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-63073,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-75803,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-75803,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-81870,go.opentelemetry.io/otel/sdk,v1.34.0,1.45.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,LOW,CVE-2026-9076,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,LOW,CVE-2026-9076,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2024-23337,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2024-53427,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2024-58251,busybox,1.37.0-r12,1.37.0-r14,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2024-58251,busybox-binsh,1.37.0-r12,1.37.0-r14,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2024-58251,ssl_client,1.37.0-r12,1.37.0-r14,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2025-0913,stdlib,v1.24.1,"1.23.10, 1.24.4",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-22871,stdlib,v1.24.1,"1.23.8, 1.24.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-22872,golang.org/x/net,v0.37.0,0.38.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-22873,stdlib,v1.24.1,"1.23.9, 1.24.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-4673,stdlib,v1.24.1,"1.23.10, 1.24.4",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-47906,stdlib,v1.24.1,"1.23.12, 1.24.6",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-47907,stdlib,v1.24.1,"1.23.12, 1.24.6",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-47911,golang.org/x/net,v0.37.0,0.45.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-47912,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-47914,golang.org/x/crypto,v0.36.0,0.45.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-49014,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2025-58181,golang.org/x/crypto,v0.36.0,0.45.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-58183,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-58185,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-58187,stdlib,v1.24.1,"1.24.9, 1.25.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-58188,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-58189,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-58190,golang.org/x/net,v0.37.0,0.45.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-61723,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-61724,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-61725,stdlib,v1.24.1,"1.24.8, 1.25.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-61727,stdlib,v1.24.1,"1.24.11, 1.25.5",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-61728,stdlib,v1.24.1,"1.24.12, 1.25.6",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-61730,stdlib,v1.24.1,"1.24.12, 1.25.6",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2025-69419,libcrypto3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2025-69419,libssl3,3.3.3-r0,3.3.6-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2025-9230,libcrypto3,3.3.3-r0,3.3.5-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2025-9230,libssl3,3.3.3-r0,3.3.5-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2025-9231,libcrypto3,3.3.3-r0,3.3.5-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2025-9231,libssl3,3.3.3-r0,3.3.5-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/sdk,v1.34.0,1.47.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-25680,golang.org/x/net,v0.37.0,0.55.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-27142,stdlib,v1.24.1,"1.25.8, 1.26.1",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-27171,zlib,1.3.1-r2,1.3.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-31790,libcrypto3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-31790,libssl3,3.3.3-r0,3.3.7-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-32282,stdlib,v1.24.1,"1.25.9, 1.26.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-32288,stdlib,v1.24.1,"1.25.9, 1.26.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-32289,stdlib,v1.24.1,"1.25.9, 1.26.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-33947,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-33948,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-34182,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-34182,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-34183,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-34183,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-39823,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-39825,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-39826,stdlib,v1.24.1,"1.25.10, 1.26.3",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-39827,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-39833,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-39834,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-39956,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-39979,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-40612,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-41256,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-41257,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-42502,golang.org/x/net,v0.37.0,0.55.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-42505,stdlib,v1.24.1,"1.25.12, 1.26.5, 1.27.0-rc.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-42506,golang.org/x/net,v0.37.0,0.55.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-42507,stdlib,v1.24.1,"1.25.11, 1.26.4",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-43894,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-43895,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-43896,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-44777,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-45445,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-45445,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-46598,golang.org/x/crypto,v0.36.0,0.52.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-4738,zlib,1.3.1-r2,1.4-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-47770,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-49839,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-54679,jq,1.7.1-r0,1.8.2-r0,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-54872,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-54872,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-54875,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-54875,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-56855,golang.org/x/crypto,v0.36.0,0.56.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-56866,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-6042,musl,1.2.5-r9,1.2.5-r10,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-6042,musl-utils,1.2.5-r9,1.2.5-r10,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-63072,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-63072,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-63076,libcrypto3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-63076,libssl3,3.3.3-r0,3.3.7-r1,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-72897,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-72897,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-75804,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-75804,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-75805,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-75805,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-75806,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-75806,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-77696,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-77696,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-78659,golang.org/x/net,v0.37.0,0.60.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-78659,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-78660,golang.org/x/net,v0.37.0,0.60.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-78660,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-78662,golang.org/x/crypto,v0.36.0,0.56.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-78663,golang.org/x/net,v0.37.0,0.60.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-78663,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-84303,google.golang.org/grpc,v1.71.0,1.83.1,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-84784,libcrypto3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-84784,libssl3,3.3.3-r0,3.3.7-r2,alpine,/input.tar (alpine 3.21.3)
+restic/restic:0.18.0,MEDIUM,CVE-2026-94439,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-94440,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-94448,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-97030,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-97032,golang.org/x/net,v0.37.0,0.60.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-97032,stdlib,v1.24.1,"1.26.9, 1.27.2",gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-97045,golang.org/x/net,v0.37.0,0.62.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,MEDIUM,CVE-2026-97054,stdlib,v1.24.1,"1.26.11, 1.27.4",gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-39824,golang.org/x/sys,v0.31.0,0.44.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.37.0,0.64.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-97044,stdlib,v1.24.1,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.37.0,0.64.0,gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-97047,stdlib,v1.24.1,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-97048,stdlib,v1.24.1,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-97049,stdlib,v1.24.1,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,CVE-2026-97053,stdlib,v1.24.1,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.18.0,UNKNOWN,GO-2026-5932,golang.org/x/crypto,v0.36.0,0.58.1-0.20261009181718-2f1f834330b2,gobinary,usr/bin/restic
+restic/restic:0.20.0,HIGH,CVE-2026-107494,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,HIGH,CVE-2026-107494,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,HIGH,CVE-2026-124709,libcrypto3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,HIGH,CVE-2026-124709,libssl3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,HIGH,CVE-2026-140044,busybox,1.37.0-r31,1.37.0-r32,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,HIGH,CVE-2026-140044,busybox-binsh,1.37.0-r31,1.37.0-r32,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,HIGH,CVE-2026-140044,ssl_client,1.37.0-r31,1.37.0-r32,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-107493,libcrypto3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-107493,libssl3,3.5.9-r0,3.5.9-r2,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-120666,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-120666,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-84785,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-84785,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-88822,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-88822,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-88823,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,LOW,CVE-2026-88823,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-107496,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-107496,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-121482,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-121482,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-4738,zlib,1.3.2-r1,1.4-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-84786,libcrypto3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-84786,libssl3,3.5.9-r0,3.5.10-r0,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-95691,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-95691,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-95692,libcrypto3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,MEDIUM,CVE-2026-95692,libssl3,3.5.9-r0,3.5.9-r1,alpine,/input.tar (alpine 3.24.4)
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/restic
+restic/restic:0.20.0,UNKNOWN,GO-2026-5932,golang.org/x/crypto,v0.58.0,0.58.1-0.20261009181718-2f1f834330b2,gobinary,usr/bin/restic

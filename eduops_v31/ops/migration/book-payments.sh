@@ -34,8 +34,17 @@ read -r mapping_hash _ < <(sha256sum < "$snapshot_dir/mapping.csv")
 
 uuid='[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 header='payment_id,organization_id,source_locator'
-if LC_ALL=C grep -qEv "^($header|$uuid,$uuid,[1-9][0-9]{0,4}:[1-9][0-9]{0,8})$" "$snapshot_dir/mapping.csv"; then
-  echo 'Mapping file must contain the three canonical columns and UUID/row values only.' >&2
+row="$uuid,$uuid,[1-9][0-9]{0,4}:[1-9][0-9]{0,8}"
+case "$(head -n 1 "$snapshot_dir/mapping.csv")" in
+  "$header,source_amount") amounts=true; row="$row,[1-9][0-9]{0,17}" ;;
+  "$header") amounts=false ;; # Historical batches retain their original file hash.
+  *) echo 'Invalid mapping header.' >&2; exit 2 ;;
+esac
+lines=$(awk 'END {print NR}' "$snapshot_dir/mapping.csv")
+if (( lines < 2 || lines > 10001 )) ||
+   ! matched=$(LC_ALL=C grep -aExc "$row" "$snapshot_dir/mapping.csv") ||
+   (( matched != lines - 1 )); then
+  echo 'Expected 1-10000 rows of UUIDs, sheet:row and positive whole won (up to 18 digits).' >&2
   exit 2
 fi
 
@@ -44,7 +53,7 @@ if [[ "$apply" == true && "$mapping_hash" != "$approved_hash" ]]; then
   exit 2
 fi
 
-psql -X --csv --no-password -v ON_ERROR_STOP=1 -v apply="$apply" -v batch_id="$batch" \
+psql -X --csv --no-password -v ON_ERROR_STOP=1 -v apply="$apply" -v amounts="$amounts" -v batch_id="$batch" \
   -v source_sha256="$source_hash" -v mapping_sha256="$mapping_hash" -v approver="$approver" \
   -v approved_ledger_sha256="$approved_ledger_hash" -v expected_count="$count" -v expected_total="$total" \
   -f "$script_dir/book-payments.sql" < "$snapshot_dir/mapping.csv"

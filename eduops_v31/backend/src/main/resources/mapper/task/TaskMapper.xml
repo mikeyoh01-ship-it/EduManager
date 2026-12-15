@@ -48,6 +48,7 @@
               OR strpos(lower(t.task_type), lower(#{filter.keyword})) &gt; 0)
         </if>
         <if test="filter.status != null">AND t.status = #{filter.status}</if>
+        <if test="filter.mine">AND t.owner_id = #{scope.userId}</if>
         <if test="filter.overdueOnly">AND <include refid="overdue"/></if>
     </sql>
 

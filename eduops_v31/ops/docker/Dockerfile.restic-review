@@ -1,0 +1,7 @@
+# Synthetic recovery tests only. Keep the upstream binary and refresh Alpine packages.
+FROM restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+RUN sha256sum /usr/bin/restic > /tmp/restic.sha256 \
+    && apk upgrade --no-cache \
+    && sha256sum -c /tmp/restic.sha256 \
+    && rm /tmp/restic.sha256 \
+    && restic version

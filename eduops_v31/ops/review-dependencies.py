@@ -4,6 +4,7 @@ import hashlib
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 import urllib.request
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
@@ -70,6 +71,39 @@ def inventory(jar, repo, lock):
                    licenses=[{"license": {"name": package["license"]}}] if package.get("license") else [])
 
 
+def notice_index(jar, components):
+    """Index embedded notices without extracting files or guessing license terms."""
+    libraries = {c["hashes"][0]["content"]: c for c in components if c["purl"].startswith("pkg:maven/")}
+    entries = []
+    with ZipFile(jar) as app:
+        for member in sorted(app.namelist()):
+            if not member.startswith("BOOT-INF/lib/") or not member.endswith(".jar"):
+                continue
+            data = app.read(member)
+            digest = hashlib.sha256(data).hexdigest()
+            component = libraries.pop(digest, None)
+            if component is None:
+                raise ValueError(f"Unmatched or duplicate library: {member}")
+            files = {}
+            with ZipFile(BytesIO(data)) as lib:
+                for item in lib.infolist():
+                    if item.is_dir() or item.filename.lower().endswith(".class"):
+                        continue
+                    if not re.match(r"(?i)^(licen[cs]e|notice|copying|copyright|dependencies|third[-_ ]?party)\b",
+                                    Path(item.filename).name):
+                        continue
+                    content = lib.read(item)
+                    if not content.strip() or item.filename in files:
+                        raise ValueError(f"Empty or duplicate notice: {member}/{item.filename}")
+                    files[item.filename] = hashlib.sha256(content).hexdigest()
+            entries.append(dict(purl=component["purl"], jarSha256=digest,
+                                declared=[l["license"]["name"] for l in component["licenses"]],
+                                embeddedSha256=files))
+    if libraries or not entries:
+        raise ValueError("Incomplete backend notice inventory")
+    return sorted(entries, key=lambda entry: entry["purl"])
+
+
 def scan(components, output):
     # Only public Maven coordinates. Never upload the application, lockfile or local paths.
     queries = [{"package": {"ecosystem": "Maven", "name": c["group"] + ":" + c["name"]},
@@ -95,6 +129,7 @@ if __name__ == "__main__":
     parser.add_argument("jar", type=Path)
     parser.add_argument("repo", type=Path)
     parser.add_argument("--osv", action="store_true")
+    parser.add_argument("--notices", action="store_true", help="Index backend license and notice files")
     args = parser.parse_args()
     lock = Path(__file__).resolve().parents[1] / "frontend/package-lock.json"
     components = list(inventory(args.jar, args.repo, lock))
@@ -107,5 +142,9 @@ if __name__ == "__main__":
     print("Components", len(components), "missing declarations", missing)
     if missing:
         raise SystemExit(1)
+    if args.notices:
+        entries = notice_index(args.jar, components)
+        (out / "backend-notices.json").write_text(json.dumps(entries, indent=2, sort_keys=True), encoding="utf8")
+        print("Backend libraries", len(entries), "without matched files", sum(not e["embeddedSha256"] for e in entries))
     if args.osv:
         scan(components, out / "osv.json")

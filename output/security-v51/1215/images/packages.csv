@@ -1,0 +1,264 @@
+﻿image,package,version,arch,licenses
+eduops-db:review-v51-1215,adduser,3.134,all,GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,apt,2.6.2,amd64,GPL-2.0-or-later | GPL-2.0-only | BSD-3-Clause | MIT
+eduops-db:review-v51-1215,base-files,12.4+deb12u15,amd64,GPL-2.0-or-later
+eduops-db:review-v51-1215,base-passwd,3.6.1,amd64,GPL-2.0-only | public-domain
+eduops-db:review-v51-1215,bash,5.2.15,amd64,GPL-3.0-or-later | GPL-3.0-only | GPL-3+ with Bison exception | GPL-2.0-or-later | GPL-2.0-only | GFDL-1.3-no-invariants-only | GFDL-1.3-only | Latex2e | BSD-4-Clause-UC | MIT | permissive
+eduops-db:review-v51-1215,bsdutils,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,coreutils,9.1,amd64,GPL-3.0-or-later | BSD-4-Clause-UC | GPL-3.0-only | ISC | FSFULLR | GFDL-1.3-no-invariants-only | GFDL-1.3-only
+eduops-db:review-v51-1215,dash,0.5.12,amd64,BSD-3-Clause | public-domain | GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,debconf,1.5.82,all,BSD-2-Clause
+eduops-db:review-v51-1215,debian-archive-keyring,2023.3+deb12u2,all,GPL-2.0-or-later
+eduops-db:review-v51-1215,debianutils,5.7,amd64,GPL-2.0-or-later | GPL-2.0-only | public-domain | SMAIL-GPL
+eduops-db:review-v51-1215,diffutils,3.8,amd64,GPL-3.0-or-later | FSFULLR | LGPL-2.1-or-later | GPL-3.0-with-autoconf-exception+ | GPL-3.0-only | GPL-3+ with texinfo exception | LGPL-2.0-or-later | GPL-2.0-or-later | X11 | FSFAP | GFDL-1.3-no-invariants-only | LGPL-3.0-or-later | LGPL-3.0-only | public-domain | LGPL-2.0-only | LGPL-2.1-only | GPL-2.0-only | GFDL-1.3-only
+eduops-db:review-v51-1215,dirmngr,2.2.40,amd64,GPL-3.0-or-later | permissive | LGPL-2.1-or-later | MIT | BSD-3-Clause | LGPL-3.0-or-later | RFC-Reference | TinySCHEME | CC0-1.0 | GPL-3.0-only | LGPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,dmsetup,1.02.185,amd64,GPL-2.0-only | LGPL-2.1-only | LGPL-2.0-only | BSD-2-Clause | GPL-2.0-or-later
+eduops-db:review-v51-1215,dpkg,1.21.23,amd64,GPL-2.0-or-later | GPL-2.0-only | BSD-2-Clause | public-domain-s-s-d
+eduops-db:review-v51-1215,e2fsprogs,1.47.0,amd64,GPL-2.0-only | LGPL-2.0-only | BSD-3-Clause | Apache-2.0 | ISC | GPL-2.0-or-later | MIT-US-export | Kazlib | Latex2e | GPL-2+ with Texinfo exception
+eduops-db:review-v51-1215,findutils,4.9.0,amd64,GFDL-1.3-no-invariants-or-later | GPL-3.0-or-later | FSFAP | GPL-3+ with Autoconf-data exception | FSFULLR | GPL-2+ with Autoconf-data exception | GPL-2.0-or-later | X11 | public-domain | GPL with automake exception | LGPL-2.1-or-later | LGPL-2.0-or-later | LGPL-3.0-or-later | BSD-3-clause and/or GPL-3+ | GPL-3+ with Bison-2.2 exception | LGPL-3.0-only | ISC and/or LGPL-2.1+ | BSD-3-Clause | GFDL-1.3-only | GPL-2.0-only | GPL-3.0-only | ISC | LGPL-2.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,gcc-12-base,12.2.0,amd64,GPL-2.0-or-later | GPL-3.0-only | GFDL-1.2-only | GPL-2.0-only | Artistic-2.0 | LGPL-2.0-or-later
+eduops-db:review-v51-1215,gnupg-l10n,2.2.40,all,GPL-3.0-or-later | permissive | LGPL-2.1-or-later | MIT | BSD-3-Clause | LGPL-3.0-or-later | RFC-Reference | TinySCHEME | CC0-1.0 | GPL-3.0-only | LGPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,gnupg-utils,2.2.40,amd64,GPL-3.0-or-later | permissive | LGPL-2.1-or-later | MIT | BSD-3-Clause | LGPL-3.0-or-later | RFC-Reference | TinySCHEME | CC0-1.0 | GPL-3.0-only | LGPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,gpg-agent,2.2.40,amd64,GPL-3.0-or-later | permissive | LGPL-2.1-or-later | MIT | BSD-3-Clause | LGPL-3.0-or-later | RFC-Reference | TinySCHEME | CC0-1.0 | GPL-3.0-only | LGPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,gpgconf,2.2.40,amd64,GPL-3.0-or-later | permissive | LGPL-2.1-or-later | MIT | BSD-3-Clause | LGPL-3.0-or-later | RFC-Reference | TinySCHEME | CC0-1.0 | GPL-3.0-only | LGPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,gpgsm,2.2.40,amd64,GPL-3.0-or-later | permissive | LGPL-2.1-or-later | MIT | BSD-3-Clause | LGPL-3.0-or-later | RFC-Reference | TinySCHEME | CC0-1.0 | GPL-3.0-only | LGPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,gpgv,2.2.40,amd64,GPL-3.0-or-later | permissive | LGPL-2.1-or-later | MIT | BSD-3-Clause | LGPL-3.0-or-later | RFC-Reference | TinySCHEME | CC0-1.0 | GPL-3.0-only | LGPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,grep,3.8,amd64,GPL-3.0-or-later | GPL-3.0-only
+eduops-db:review-v51-1215,gzip,1.12,amd64,GPL-3.0-or-later | GFDL-1.3+-no-invariant | FSF-manpages | GPL-3.0-only | GFDL-3
+eduops-db:review-v51-1215,hostname,3.23+nmu1,amd64,GPL-2.0-only
+eduops-db:review-v51-1215,init-system-helpers,1.65.2+deb12u1,all,BSD-3-Clause | GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,less,590,amd64,GPL-3.0-or-later | Less | GPL-3.0-only | X11 | Spencer-86 | public-domain
+eduops-db:review-v51-1215,libacl1,2.3.1,amd64,GPL-2.0-or-later | GPL-2.0-only | LGPL-2.0-or-later | LGPL-2.1-only
+eduops-db:review-v51-1215,libapparmor1,3.0.8,amd64,GPL-2.0-or-later | BSD-3-Clause | LGPL-2.1-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,libapt-pkg6.0,2.6.2,amd64,GPL-2.0-or-later | GPL-2.0-only | BSD-3-Clause | MIT
+eduops-db:review-v51-1215,libargon2-1,0~20171227,amd64,CC0-1.0 | Apache-2.0
+eduops-db:review-v51-1215,libassuan0,2.5.5,amd64,LGPL-2.1-or-later | GAP~FSF | LGPL-3.0-or-later | LGPL-3.0-only | GPL-2+ with libtool exception | GPL-2.0-only | GPL-3.0-or-later | GPL-3.0-only | GAP | GPL-2.0-or-later | LGPL-2.1-only
+eduops-db:review-v51-1215,libattr1,2.5.1,amd64,GPL-2.0-or-later | GPL-2.0-only | LGPL-2.0-or-later | LGPL-2.1-only
+eduops-db:review-v51-1215,libaudit-common,3.0.9,all,GPL-2.0-only | LGPL-2.1-only | GPL-1.0-only
+eduops-db:review-v51-1215,libaudit1,3.0.9,amd64,GPL-2.0-only | LGPL-2.1-only | GPL-1.0-only
+eduops-db:review-v51-1215,libblkid1,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,libbsd0,0.11.7,amd64,BSD-3-Clause | BSD-4-clause-Niels-Provos | BSD-3-clause-Regents | BSD-2-Clause-NetBSD | BSD-3-clause-author | BSD-3-clause-John-Birrell | libutil-David-Nugent | BSD-2-Clause | BSD-2-clause-verbatim | BSD-2-clause-author | ISC | ISC-Original | MIT | public-domain | Beerware
+eduops-db:review-v51-1215,libbz2-1.0,1.0.8,amd64,BSD-3-Clause | GPL-2.0-only
+eduops-db:review-v51-1215,libc-bin,2.36,amd64,LGPL-2.1-only | GPL-2.0-only
+eduops-db:review-v51-1215,libc-l10n,2.36,all,LGPL-2.1-only | GPL-2.0-only
+eduops-db:review-v51-1215,libc6,2.36,amd64,LGPL-2.1-only | GPL-2.0-only
+eduops-db:review-v51-1215,libcap-ng0,0.8.3,amd64,LGPL-2.1-or-later | GPL-2.0-or-later | GPL-3.0-only | LGPL-2.1-only | GPL-2.0-only
+eduops-db:review-v51-1215,libcap2,2.66,amd64,BSD-3-Clause | GPL-2.0-only | GPL-2.0-or-later
+eduops-db:review-v51-1215,libcom-err2,1.47.0,amd64,GPL-2.0-only | LGPL-2.0-only | BSD-3-Clause | Apache-2.0 | ISC | GPL-2.0-or-later | MIT-US-export | Kazlib | Latex2e | GPL-2+ with Texinfo exception
+eduops-db:review-v51-1215,libcrypt1,4.4.33,amd64,
+eduops-db:review-v51-1215,libcryptsetup12,2.6.1,amd64,GPL-2+ with OpenSSL exception | GPL-2.0-or-later | GPL-3.0-or-later | LGPL-2.1-or-later | LGPL-2.1+ with OpenSSL exception | CC0-1.0 | Apache-2.0 | public-domain | GPL-2.0-only | GPL-3.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,libdb5.3,5.3.28+dfsg2,amd64,Sleepycat | BSD-3-Clause | MS-PL | GPL-2.0-or-later | Artistic-2.0 | X11 | MIT-old | TCL-like | BSD-3-clause-fjord | GPL-3.0-only | Zlib
+eduops-db:review-v51-1215,libdebconfclient0,0.270,amd64,BSD-2-Clause | GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,libdevmapper1.02.1,1.02.185,amd64,GPL-2.0-only | LGPL-2.1-only | LGPL-2.0-only | BSD-2-Clause | GPL-2.0-or-later
+eduops-db:review-v51-1215,libedit2,3.1-20221030,amd64,BSD-3-Clause
+eduops-db:review-v51-1215,libext2fs2,1.47.0,amd64,GPL-2.0-only | LGPL-2.0-only | BSD-3-Clause | Apache-2.0 | ISC | GPL-2.0-or-later | MIT-US-export | Kazlib | Latex2e | GPL-2+ with Texinfo exception
+eduops-db:review-v51-1215,libfdisk1,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,libffi8,3.4.4,amd64,MIT | X11 | GPL-2.0-or-later | GPL-3.0-or-later | MPL-1.1 | LGPL-2.1-or-later | public-domain
+eduops-db:review-v51-1215,libgcc-s1,12.2.0,amd64,
+eduops-db:review-v51-1215,libgcrypt20,1.10.1,amd64,LGPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,libgdbm-compat4,1.23,amd64,GPL-3.0-or-later | GPL-2.0-or-later | GFDL-1.3-no-invariants-or-later | GPL-3.0-only | GPL-2.0-only
+eduops-db:review-v51-1215,libgdbm6,1.23,amd64,GPL-3.0-or-later | GPL-2.0-or-later | GFDL-1.3-no-invariants-or-later | GPL-3.0-only | GPL-2.0-only
+eduops-db:review-v51-1215,libgmp10,6.2.1+dfsg1,amd64,GPL-2.0-or-later | LGPL-3.0-or-later | GPL-3.0-or-later | GPL-3+ with Bison exception | GPL-2.0-only | GPL-3.0-only | LGPL-3.0-only
+eduops-db:review-v51-1215,libgnutls30,3.7.9,amd64,LGPL-2.1-only | LGPL-2.0-or-later | LGPL-3.0-only | GPL-2.0-or-later | GPL-3.0-only | GFDL-1.3-only | CC0-1.0 | MIT | Apache-2.0 | LGPL-3.0-or-later | LGPL-2.1-or-later | GPL-3.0-or-later | BSD-3-Clause
+eduops-db:review-v51-1215,libgpg-error0,1.46,amd64,LGPL-2.1-or-later | BSD-3-Clause | g10-permissive | GPL-3.0-or-later | LGPL-2.1-only | GPL-3.0-only
+eduops-db:review-v51-1215,libgssapi-krb5-2,1.20.1,amd64,GPL-2.0-only
+eduops-db:review-v51-1215,libhogweed6,3.8.1,amd64,LGPL-3.0-or-later | GPL-2.0-or-later | LGPL-2.0-or-later | LGPL-2.0-only | MIT | GPL-3.0-or-later | GPL-3.0-with-autoconf-exception+ | public-domain | GPL-2.0-only | GAP
+eduops-db:review-v51-1215,libicu72,72.1,amd64,MIT | GPL-3.0-only
+eduops-db:review-v51-1215,libidn2-0,2.3.3,amd64,GPL-3.0-or-later | LGPL-3.0-or-later | GPL-2.0-or-later | Unicode | GPL-3.0-only | GPL-2.0-only | LGPL-3.0-only
+eduops-db:review-v51-1215,libip4tc2,1.8.9,amd64,GPL-2.0-only | Artistic-2.0 | GPL-2.0-or-later | custom
+eduops-db:review-v51-1215,libjson-c5,0.16,amd64,MIT
+eduops-db:review-v51-1215,libjson-perl,4.10000,all,Artistic-2.0 | GPL-1.0-or-later | GPL-1.0-only
+eduops-db:review-v51-1215,libk5crypto3,1.20.1,amd64,GPL-2.0-only
+eduops-db:review-v51-1215,libkeyutils1,1.6.3,amd64,GPL-2.0-or-later | LGPL-2.0-or-later | GPL-2.0-only | LGPL-2.0-only
+eduops-db:review-v51-1215,libkmod2,30+20221128,amd64,LGPL-2.1-or-later | GPL-2.0-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,libkrb5-3,1.20.1,amd64,GPL-2.0-only
+eduops-db:review-v51-1215,libkrb5support0,1.20.1,amd64,GPL-2.0-only
+eduops-db:review-v51-1215,libksba8,1.6.3,amd64,GPL-3.0-only | FSFUL | LGPL-2.1-or-later
+eduops-db:review-v51-1215,libldap-2.5-0,2.5.13+dfsg,amd64,OpenLDAP-2.8 | FSF-unlimited | GPL-2.0-with-autoconf-exception+ | GPL-3.0-with-autoconf-exception+ | GPL-2+ with Libtool exception | GPL-3+ with Libtool exception | GPL-3.0-or-later | GPL-2.0-or-later | UMich | F5 | JCG | MIT-XC | NeoSoft-permissive | BSD-3-Clause | Beerware | public-domain | BSD-4-clause-California | BSD-3-clause-variant | Expat-ISC | Expat-UNM | MIT | BSD-3-clause-California | GPL-2.0-only | GPL-3.0-only
+eduops-db:review-v51-1215,libllvm19,19.1.7,amd64,APACHE-2-LLVM-EXCEPTIONS | Apache-2.0 | MIT | BSD-3-Clause | solar-public-domain | Python-2.0
+eduops-db:review-v51-1215,liblz4-1,1.9.4,amd64,BSD-2-Clause | GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,liblzma5,5.4.1,amd64,PD | probably-PD | GPL-2.0-or-later | LGPL-2.1-or-later | permissive-fsf | Autoconf | permissive-nowarranty | GPL-2.0-only | none | config-h | LGPL-2.0-only | LGPL-2.1-only | noderivs | PD-debian | GPL-3.0-only
+eduops-db:review-v51-1215,libmd0,1.0.4,amd64,BSD-3-Clause | BSD-3-clause-Aaron-D-Gifford | BSD-2-Clause | BSD-2-Clause-NetBSD | ISC | Beerware | public-domain-md4 | public-domain-md5 | public-domain-sha1
+eduops-db:review-v51-1215,libmount1,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,libncursesw6,6.4,amd64,
+eduops-db:review-v51-1215,libnettle8,3.8.1,amd64,LGPL-3.0-or-later | GPL-2.0-or-later | LGPL-2.0-or-later | LGPL-2.0-only | MIT | GPL-3.0-or-later | GPL-3.0-with-autoconf-exception+ | public-domain | GPL-2.0-only | GAP
+eduops-db:review-v51-1215,libnpth0,1.6,amd64,LGPL-2.1-or-later | LGPL-2.1-only
+eduops-db:review-v51-1215,libnss-wrapper,1.1.12,amd64,BSD-3-clauses
+eduops-db:review-v51-1215,libp11-kit0,0.24.1,amd64,BSD-3-Clause | permissive-like-automake-output | ISC | ISC+IBM | LGPL-2.1-or-later | Apache-2.0 | same-as-rest-of-p11kit | LGPL-2.1-only
+eduops-db:review-v51-1215,libpam-modules,1.5.2,amd64,BSD-3-Clause | GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-db:review-v51-1215,libpam-modules-bin,1.5.2,amd64,BSD-3-Clause | GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-db:review-v51-1215,libpam-runtime,1.5.2,all,BSD-3-Clause | GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-db:review-v51-1215,libpam0g,1.5.2,amd64,BSD-3-Clause | GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-db:review-v51-1215,libpcre2-8-0,10.42,amd64,BSD-3-clause-Cambridge with BINARY LIBRARY-LIKE PACKAGES exception | BSD-3-Clause | X11 | BSD-2-Clause | public-domain
+eduops-db:review-v51-1215,libperl5.36,5.36.0,amd64,GPL-1.0-or-later | Artistic-2.0 | MIT | REGCOMP | GPL-2.0-with-bison-exception+ | Unicode | BZIP | Zlib | GPL-2.0-or-later | RRA-KEEP-THIS-NOTICE | BSD-3-clause-with-weird-numbering | CC0-1.0 | TEXT-TABS | BSD-4-clause-POWERDOG | BSD-3-clause-GENERIC | BSD-3-Clause | SDBM-PUBLIC-DOMAIN | DONT-CHANGE-THE-GPL | Artistic-dist | LGPL-2.1-only | GPL-1.0-only | GPL-2.0-only | Artistic-2 | HSIEH-DERIVATIVE | HSIEH-BSD
+eduops-db:review-v51-1215,libpq5,19.0,amd64,PostgreSQL | APACHE-2-LLVM-EXCEPTIONS | Apache-2.0 | Custom-regex | TCL | BSD-3-Clause | Custom-Unicode | Custom-Whitley | Custom-pg_dump | BSL-1.0 | double-metaphone | GPL-1.0-only | Artistic-2.0 | BSD-2-Clause
+eduops-db:review-v51-1215,libreadline8,8.2,amd64,GPL-3.0-or-later | GPL-3.0-only | GPL-2.0-or-later | GPL-2.0-only | GFDL-1.3-no-invariants-or-later | GFDL-1.3-or-later | ISC-no-attribution
+eduops-db:review-v51-1215,libsasl2-2,2.1.28+dfsg,amd64,BSD-4-Clause | OpenSSL | SSLeay | BSD-3-Clause | BSD-2-Clause | GPL-3.0-or-later | GPL-3.0-only | BSD-4-Clause-UC | RSA-MD | BSD-4-clause-KTH | text://BSD-4-clause and IBM-as-is | BSD-3-clause-JANET | BSD-3-clause-PADL | MIT-OpenVision | OpenLDAP | FSFULLR | MIT-CMU | MIT-Export | BSD-2.2-clause | text://IBM-as-is
+eduops-db:review-v51-1215,libsasl2-modules-db,2.1.28+dfsg,amd64,BSD-4-Clause | OpenSSL | SSLeay | BSD-3-Clause | BSD-2-Clause | GPL-3.0-or-later | GPL-3.0-only | BSD-4-Clause-UC | RSA-MD | BSD-4-clause-KTH | text://BSD-4-clause and IBM-as-is | BSD-3-clause-JANET | BSD-3-clause-PADL | MIT-OpenVision | OpenLDAP | FSFULLR | MIT-CMU | MIT-Export | BSD-2.2-clause | text://IBM-as-is
+eduops-db:review-v51-1215,libseccomp2,2.5.4,amd64,LGPL-2.1-only
+eduops-db:review-v51-1215,libselinux1,3.4,amd64,LGPL-2.1-only | GPL-2.0-only
+eduops-db:review-v51-1215,libsemanage-common,3.4,all,LGPL-2.0-or-later | GPL-2.0-or-later
+eduops-db:review-v51-1215,libsemanage2,3.4,amd64,LGPL-2.0-or-later | GPL-2.0-or-later
+eduops-db:review-v51-1215,libsepol2,3.4,amd64,LGPL-2.1-or-later | LGPL-2.1-only | Zlib | GPL-2.0-only | GPL-2.0-or-later
+eduops-db:review-v51-1215,libsmartcols1,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,libss2,1.47.0,amd64,GPL-2.0-only | LGPL-2.0-only | BSD-3-Clause | Apache-2.0 | ISC | GPL-2.0-or-later | MIT-US-export | Kazlib | Latex2e | GPL-2+ with Texinfo exception
+eduops-db:review-v51-1215,libssh2-1,1.10.0,amd64,BSD-3-Clause
+eduops-db:review-v51-1215,libssl3,3.0.22,amd64,Apache-2.0 | Artistic-2.0 | GPL-1.0-or-later | GPL-1.0-only
+eduops-db:review-v51-1215,libstdc++6,12.2.0,amd64,
+eduops-db:review-v51-1215,libsystemd-shared,252.39,amd64,LGPL-2.1-or-later | CC0-1.0 | GPL-2 with Linux-syscall-note exception | MIT | public-domain | GPL-2.0-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,libsystemd0,252.39,amd64,LGPL-2.1-or-later | CC0-1.0 | GPL-2 with Linux-syscall-note exception | MIT | public-domain | GPL-2.0-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,libtasn1-6,4.19.0,amd64,LGPL-2.0-or-later | LGPL-2.1-only | GPL-3.0-only | GFDL-1.3-only
+eduops-db:review-v51-1215,libtinfo6,6.4,amd64,MIT/X11 | X11 | BSD-3-Clause
+eduops-db:review-v51-1215,libudev1,252.39,amd64,LGPL-2.1-or-later | CC0-1.0 | GPL-2 with Linux-syscall-note exception | MIT | public-domain | GPL-2.0-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,libunistring2,1.0,amd64,LGPL-3.0-or-later | GPL-2.0-or-later | FreeSoftware | GPL-3.0-or-later | GFDL-1.2-or-later | GPL-2+ with distribution exception | MIT | LGPL-3.0-only | GPL-3.0-only | GPL-2.0-only | GFDL-1.2-only
+eduops-db:review-v51-1215,libuuid1,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,libxml2,2.9.14+dfsg,amd64,MIT-1 | ISC
+eduops-db:review-v51-1215,libxslt1.1,1.1.35,amd64,
+eduops-db:review-v51-1215,libxxhash0,0.8.1,amd64,BSD-2-Clause | GPL-2.0-only
+eduops-db:review-v51-1215,libz3-4,4.8.12,amd64,MIT | GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,libzstd1,1.5.4+dfsg2,amd64,BSD-3-Clause | GPL-2.0-only | Zlib | MIT
+eduops-db:review-v51-1215,locales,2.36,all,LGPL-2.1-only | GPL-2.0-only
+eduops-db:review-v51-1215,login,4.13+dfsg1,amd64,BSD-3-Clause | GPL-1.0-only | GPL-2.0-or-later | public-domain | GPL-2.0-only
+eduops-db:review-v51-1215,logsave,1.47.0,amd64,GPL-2.0-only | LGPL-2.0-only | BSD-3-Clause | Apache-2.0 | ISC | GPL-2.0-or-later | MIT-US-export | Kazlib | Latex2e | GPL-2+ with Texinfo exception
+eduops-db:review-v51-1215,mawk,1.3.4.20200120,amd64,GPL-2.0-only | X11 | CC-BY-3.0
+eduops-db:review-v51-1215,mount,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,ncurses-base,6.4,all,MIT/X11 | X11 | BSD-3-Clause
+eduops-db:review-v51-1215,ncurses-bin,6.4,amd64,MIT/X11 | X11 | BSD-3-Clause
+eduops-db:review-v51-1215,netbase,6.4,all,GPL-2.0-only
+eduops-db:review-v51-1215,openssl,3.0.22,amd64,Apache-2.0 | Artistic-2.0 | GPL-1.0-or-later | GPL-1.0-only
+eduops-db:review-v51-1215,passwd,4.13+dfsg1,amd64,BSD-3-Clause | GPL-1.0-only | GPL-2.0-or-later | public-domain | GPL-2.0-only
+eduops-db:review-v51-1215,perl,5.36.0,amd64,GPL-1.0-or-later | Artistic-2.0 | MIT | REGCOMP | GPL-2.0-with-bison-exception+ | Unicode | BZIP | Zlib | GPL-2.0-or-later | RRA-KEEP-THIS-NOTICE | BSD-3-clause-with-weird-numbering | CC0-1.0 | TEXT-TABS | BSD-4-clause-POWERDOG | BSD-3-clause-GENERIC | BSD-3-Clause | SDBM-PUBLIC-DOMAIN | DONT-CHANGE-THE-GPL | Artistic-dist | LGPL-2.1-only | GPL-1.0-only | GPL-2.0-only | Artistic-2 | HSIEH-DERIVATIVE | HSIEH-BSD
+eduops-db:review-v51-1215,perl-base,5.36.0,amd64,GPL-1.0-or-later | Artistic-2.0 | MIT | REGCOMP | GPL-2.0-with-bison-exception+ | Unicode | BZIP | Zlib | GPL-2.0-or-later | RRA-KEEP-THIS-NOTICE | BSD-3-clause-with-weird-numbering | CC0-1.0 | TEXT-TABS | BSD-4-clause-POWERDOG | BSD-3-clause-GENERIC | BSD-3-Clause | SDBM-PUBLIC-DOMAIN | DONT-CHANGE-THE-GPL | Artistic-dist | LGPL-2.1-only | GPL-1.0-only | GPL-2.0-only | Artistic-2 | HSIEH-DERIVATIVE | HSIEH-BSD
+eduops-db:review-v51-1215,perl-modules-5.36,5.36.0,all,GPL-1.0-or-later | Artistic-2.0 | MIT | REGCOMP | GPL-2.0-with-bison-exception+ | Unicode | BZIP | Zlib | GPL-2.0-or-later | RRA-KEEP-THIS-NOTICE | BSD-3-clause-with-weird-numbering | CC0-1.0 | TEXT-TABS | BSD-4-clause-POWERDOG | BSD-3-clause-GENERIC | BSD-3-Clause | SDBM-PUBLIC-DOMAIN | DONT-CHANGE-THE-GPL | Artistic-dist | LGPL-2.1-only | GPL-1.0-only | GPL-2.0-only | Artistic-2 | HSIEH-DERIVATIVE | HSIEH-BSD
+eduops-db:review-v51-1215,pgbackrest,2.60.1,amd64,MIT
+eduops-db:review-v51-1215,pinentry-curses,1.2.1,amd64,GPL-2.0-or-later | GPL-2.0-only | X11 | LGPL-3.0-or-later | LGPL-3.0-only
+eduops-db:review-v51-1215,postgresql-17,17.12,amd64,PostgreSQL | Custom-regex | TCL | Custom-pg_dump | BSD-3-Clause | Custom-Unicode | double-metaphone | GPL-1.0-only | Artistic-2.0 | nagaysau-ishii | BSD-2-Clause
+eduops-db:review-v51-1215,postgresql-client-17,17.12,amd64,PostgreSQL | Custom-regex | TCL | Custom-pg_dump | BSD-3-Clause | Custom-Unicode | double-metaphone | GPL-1.0-only | Artistic-2.0 | nagaysau-ishii | BSD-2-Clause
+eduops-db:review-v51-1215,postgresql-client-common,297.pgdg12+1,all,GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,postgresql-common,297.pgdg12+1,all,GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,readline-common,8.2,all,GPL-3.0-or-later | GPL-3.0-only | GPL-2.0-or-later | GPL-2.0-only | GFDL-1.3-no-invariants-or-later | GFDL-1.3-or-later | ISC-no-attribution
+eduops-db:review-v51-1215,sed,4.9,amd64,GPL-3.0-or-later | GPL-3.0-only | X11 | GFDL-1.3-no-invariants-or-later | GFDL-1.3-only | ISC | BSD-4-Clause-UC | BSL-1 | pcre
+eduops-db:review-v51-1215,sensible-utils,0.0.17+nmu1,all,GPL-2.0-or-later | All-permissive | configure | installsh | GPL-2.0-only
+eduops-db:review-v51-1215,ssl-cert,1.1.2,all,BSD-3-Clause
+eduops-db:review-v51-1215,systemd,252.39,amd64,LGPL-2.1-or-later | CC0-1.0 | GPL-2 with Linux-syscall-note exception | MIT | public-domain | GPL-2.0-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-db:review-v51-1215,sysvinit-utils,3.06,amd64,GPL-2.0-or-later | GPL-3.0-only | GPL-2.0-only
+eduops-db:review-v51-1215,tar,1.34+dfsg,amd64,GPL-3.0-or-later | GPL-3.0-only | GPL-3+ with Bison exception | LGPL-3.0-or-later | LGPL-3.0-only | GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,tzdata,2026f,all,public-domain
+eduops-db:review-v51-1215,ucf,3.0043+nmu1+deb12u1,all,GPL-2.0-only
+eduops-db:review-v51-1215,usr-is-merged,37~deb12u1,all,GPL-2.0-or-later | GPL-2.0-only
+eduops-db:review-v51-1215,util-linux,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,util-linux-extra,2.38.1,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | public-domain | BSD-4-Clause | MIT | BSD-3-Clause | BSLA | LGPL-2.0-or-later | LGPL-2.1-or-later | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-db:review-v51-1215,xz-utils,5.4.1,amd64,PD | probably-PD | GPL-2.0-or-later | LGPL-2.1-or-later | permissive-fsf | Autoconf | permissive-nowarranty | GPL-2.0-only | none | config-h | LGPL-2.0-only | LGPL-2.1-only | noderivs | PD-debian | GPL-3.0-only
+eduops-db:review-v51-1215,zlib1g,1.2.13.dfsg,amd64,Zlib
+eduops-db:review-v51-1215,zstd,1.5.4+dfsg2,amd64,BSD-3-Clause | GPL-2.0-only | Zlib | MIT
+eduops-web:review-v51-1215,adduser,3.152,all,GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,apt,3.0.4,amd64,GPL-2.0-or-later | curl | BSD-3-Clause | MIT | GPL-2.0-only
+eduops-web:review-v51-1215,base-files,13.8+deb13u8,amd64,GPL-2.0-or-later | GPL-2.0-only | verbatim
+eduops-web:review-v51-1215,base-passwd,3.6.7,amd64,GPL-2.0-only | public-domain
+eduops-web:review-v51-1215,bash,5.2.37,amd64,GPL-3.0-or-later | GPL-3.0-only | GPL-3+ with Bison exception | GPL-2.0-or-later | GPL-2.0-only | GFDL-1.3-no-invariants-only | GFDL-1.3-only | Latex2e | BSD-4-Clause-UC | MIT | permissive
+eduops-web:review-v51-1215,bsdutils,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,ca-certificates,20250419+deb13u1,all,GPL-2.0-or-later | GPL-2.0-only | MPL-2.0
+eduops-web:review-v51-1215,coreutils,9.7,amd64,GPL-3.0-or-later | BSD-4-Clause-UC | GPL-3.0-only | ISC | FSFULLR | GFDL-1.3-no-invariants-only | GFDL-1.3-only
+eduops-web:review-v51-1215,dash,0.5.12,amd64,BSD-3-Clause | public-domain | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,debconf,1.5.91,all,BSD-2-Clause
+eduops-web:review-v51-1215,debian-archive-keyring,2025.1,all,GPL-2.0-or-later
+eduops-web:review-v51-1215,debianutils,5.23.2,amd64,GPL-2.0-or-later | GPL-2.0-only | public-domain | SMAIL-GPL
+eduops-web:review-v51-1215,diffutils,3.10,amd64,GPL-3.0-or-later | FSFULLR | LGPL-2.1-or-later | GPL-3.0-with-autoconf-exception+ | GPL-3.0-only | GPL-3+ with texinfo exception | LGPL-2.0-or-later | GPL-2.0-or-later | X11 | FSFAP | GFDL-1.3-no-invariants-only | LGPL-3.0-or-later | LGPL-3.0-only | public-domain | LGPL-2.0-only | LGPL-2.1-only | GPL-2.0-only | GFDL-1.3-only
+eduops-web:review-v51-1215,dpkg,1.22.22,amd64,GPL-2.0-or-later | public-domain-s-s-d | GPL-2.0-only
+eduops-web:review-v51-1215,findutils,4.10.0,amd64,GFDL-1.3-no-invariants-or-later | GPL-3.0-or-later | FSFAP | GPL-2+ with Autoconf-data exception | GPL-3+ with Autoconf-data exception | FSFULLR | GPL-2.0-or-later | X11 | public-domain | LGPL-2.1-or-later | GPL with automake exception | LGPL-2.0-or-later | LGPL-3.0-or-later | BSD-3-Clause | GPL-3+ with Bison-2.2 exception | LGPL-3.0-only | ISC | GFDL-1.3-only | GPL-2.0-only | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only
+eduops-web:review-v51-1215,gcc-14-base,14.2.0,amd64,GPL-2.0-or-later | GPL-3.0-only | GFDL-1.2-only | Artistic-2.0 | LGPL-2.0-or-later
+eduops-web:review-v51-1215,grep,3.11,amd64,GPL-3.0-or-later | GPL-3.0-only
+eduops-web:review-v51-1215,gzip,1.13,amd64,GPL-3.0-or-later | GFDL-1.3+-no-invariant | FSF-manpages | GPL-3.0-only | GFDL-3
+eduops-web:review-v51-1215,hostname,3.25,amd64,GPL-2.0-only
+eduops-web:review-v51-1215,init-system-helpers,1.69~deb13u1,all,BSD-3-Clause | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,libacl1,2.3.2,amd64,GPL-2.0-or-later | GPL-2.0-only | LGPL-2.0-or-later | LGPL-2.1-only
+eduops-web:review-v51-1215,libapr1t64,1.7.5,amd64,Apache-2.0
+eduops-web:review-v51-1215,libaprutil1-ldap,1.6.3,amd64,Apache-2.0
+eduops-web:review-v51-1215,libaprutil1t64,1.6.3,amd64,Apache-2.0
+eduops-web:review-v51-1215,libapt-pkg7.0,3.0.4,amd64,GPL-2.0-or-later | curl | BSD-3-Clause | MIT | GPL-2.0-only
+eduops-web:review-v51-1215,libattr1,2.5.2,amd64,GPL-2.0-or-later | GPL-2.0-only | LGPL-2.0-or-later | LGPL-2.1-only
+eduops-web:review-v51-1215,libaudit-common,4.0.2,all,GPL-2.0-only | LGPL-2.1-only | GPL-1.0-only
+eduops-web:review-v51-1215,libaudit1,4.0.2,amd64,GPL-2.0-only | LGPL-2.1-only | GPL-1.0-only
+eduops-web:review-v51-1215,libblkid1,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libbrotli1,1.1.0,amd64,MIT
+eduops-web:review-v51-1215,libbsd0,0.12.2,amd64,BSD-3-Clause | BSD-3-clause-Regents | BSD-2-Clause-NetBSD | BSD-3-clause-author | BSD-3-clause-John-Birrell | BSD-5-clause-Peter-Wemm | BSD-2-Clause | BSD-2-clause-verbatim | BSD-2-clause-author | ISC | ISC-Original | MIT | public-domain | Beerware
+eduops-web:review-v51-1215,libbz2-1.0,1.0.8,amd64,BSD-3-Clause | GPL-2.0-only
+eduops-web:review-v51-1215,libc-bin,2.41,amd64,LGPL-2.1-or-later | LGPL-2.0-or-later | LGPL-2.1+-with-link-exception | LGPL-3.0-or-later | GPL-2.0-or-later | GPL-2+-with-link-exception | GPL-2.0-only | GPL-3.0-or-later | FSFAP | Carnegie | Inner-Net | MIT-like-Lord | BSD-like-Spencer | PCRE | BSD-3-clause-Carnegie | Unicode-DFS-2016 | BSL-1.0 | SunPro | CORE-MATH | BSD-3-clause-Berkeley | BSD-3-clause-WIDE | BSD-2-Clause | BSD-3-clause-Oracle | DEC | IBM | ISC | Univ-Coimbra | public-domain | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libc6,2.41,amd64,LGPL-2.1-or-later | LGPL-2.0-or-later | LGPL-2.1+-with-link-exception | LGPL-3.0-or-later | GPL-2.0-or-later | GPL-2+-with-link-exception | GPL-2.0-only | GPL-3.0-or-later | FSFAP | Carnegie | Inner-Net | MIT-like-Lord | BSD-like-Spencer | PCRE | BSD-3-clause-Carnegie | Unicode-DFS-2016 | BSL-1.0 | SunPro | CORE-MATH | BSD-3-clause-Berkeley | BSD-3-clause-WIDE | BSD-2-Clause | BSD-3-clause-Oracle | DEC | IBM | ISC | Univ-Coimbra | public-domain | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libcap-ng0,0.8.5,amd64,LGPL-2.1-or-later | GPL-2.0-or-later | GPL-3.0-only | LGPL-2.1-only | GPL-2.0-only
+eduops-web:review-v51-1215,libcap2,2.75,amd64,BSD-3-Clause | GPL-2.0-only | GPL-2.0-or-later
+eduops-web:review-v51-1215,libcom-err2,1.47.2,amd64,GPL-2.0-only | GPL-2.0-or-later | 0BSD | MIT | BSD-3-Clause-Variant | BSD-3-Clause | BSD-4-Clause-CMU | LGPL-2.0-only | Apache-2.0 | ISC | MIT-US-export | Kazlib | Latex2e | GPL-2+ with Texinfo exception
+eduops-web:review-v51-1215,libcrypt1,4.4.38,amd64,
+eduops-web:review-v51-1215,libcurl4t64,8.14.1,amd64,curl | OLDAP-2.8 | ISC | GPL-2+ with Autoconf-data exception | GPL-3+ with Autoconf-data exception | GPL-2+ with Libtool exception | BSD-3-Clause | BSD-4-Clause-UC | FSFULLR | X11 | GPL-2.0-only
+eduops-web:review-v51-1215,libdb5.3t64,5.3.28+dfsg2,amd64,Sleepycat | BSD-3-Clause | MS-PL | GPL-2.0-or-later | Artistic-2.0 | X11 | MIT-old | TCL-like | BSD-3-clause-fjord | GPL-3.0-only | Zlib
+eduops-web:review-v51-1215,libdebconfclient0,0.280,amd64,BSD-2-Clause | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,libexpat1,2.9.0,amd64,MIT
+eduops-web:review-v51-1215,libffi8,3.4.8,amd64,MIT | X11 | GPL-2.0-or-later | GPL-3.0-or-later | MPL-1.1 | LGPL-2.1-or-later | public-domain
+eduops-web:review-v51-1215,libgcc-s1,14.2.0,amd64,
+eduops-web:review-v51-1215,libgdbm6t64,1.24,amd64,GPL-3.0-or-later | GPL-2.0-or-later | GFDL-1.3-no-invariants-or-later | GPL-3.0-only | GPL-2.0-only
+eduops-web:review-v51-1215,libgmp10,6.3.0+dfsg,amd64,GPL-2.0-or-later | LGPL-3.0-or-later | GPL-3.0-or-later | GPL-3+ with Bison exception | GPL-2.0-only | GPL-3.0-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libgnutls30t64,3.8.9,amd64,LGPL-2.1-only | LGPL-2.0-or-later | LGPL-3.0-only | GPL-2.0-or-later | GPL-3.0-only | GFDL-1.3-only | CC0-1.0 | MIT | Apache-2.0 | LGPL-3.0-or-later | LGPL-2.1-or-later | GPL-3.0-or-later | BSD-3-Clause | FSFAP
+eduops-web:review-v51-1215,libgssapi-krb5-2,1.21.3,amd64,GPL-2.0-only
+eduops-web:review-v51-1215,libhogweed6t64,3.10.1,amd64,LGPL-3.0-or-later | GPL-2.0-or-later | LGPL-2.0-or-later | LGPL-2.0-only | MIT | GPL-3.0-with-autoconf-exception+ | public-domain | GPL-2.0-only | GAP
+eduops-web:review-v51-1215,libidn2-0,2.3.8,amd64,GPL-3.0-or-later | LGPL-3.0-or-later | GPL-2.0-or-later | MIT | Unicode | GPL-3.0-only | GPL-2.0-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libjansson4,2.14,amd64,MIT
+eduops-web:review-v51-1215,libk5crypto3,1.21.3,amd64,GPL-2.0-only
+eduops-web:review-v51-1215,libkeyutils1,1.6.3,amd64,GPL-2.0-or-later | LGPL-2.0-or-later | GPL-2.0-only | LGPL-2.0-only
+eduops-web:review-v51-1215,libkrb5-3,1.21.3,amd64,GPL-2.0-only
+eduops-web:review-v51-1215,libkrb5support0,1.21.3,amd64,GPL-2.0-only
+eduops-web:review-v51-1215,liblastlog2-2,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libldap-common,2.6.10+dfsg,all,OpenLDAP-2.8 | FSF-unlimited | GPL-2.0-with-autoconf-exception+ | GPL-3.0-with-autoconf-exception+ | GPL-2+ with Libtool exception | GPL-3+ with Libtool exception | GPL-3.0-or-later | GPL-2.0-or-later | UMich | F5 | JCG | MIT-XC | NeoSoft-permissive | BSD-3-Clause | Beerware | public-domain | BSD-4-clause-California | BSD-3-clause-variant | Expat-ISC | Expat-UNM | MIT | BSD-3-clause-California | GPL-2.0-only | GPL-3.0-only
+eduops-web:review-v51-1215,libldap2,2.6.10+dfsg,amd64,OpenLDAP-2.8 | FSF-unlimited | GPL-2.0-with-autoconf-exception+ | GPL-3.0-with-autoconf-exception+ | GPL-2+ with Libtool exception | GPL-3+ with Libtool exception | GPL-3.0-or-later | GPL-2.0-or-later | UMich | F5 | JCG | MIT-XC | NeoSoft-permissive | BSD-3-Clause | Beerware | public-domain | BSD-4-clause-California | BSD-3-clause-variant | Expat-ISC | Expat-UNM | MIT | BSD-3-clause-California | GPL-2.0-only | GPL-3.0-only
+eduops-web:review-v51-1215,liblua5.2-0,5.2.4,amd64,MIT
+eduops-web:review-v51-1215,liblz4-1,1.10.0,amd64,GPL-2.0-or-later | BSD-2-Clause | GPL-2.0-only
+eduops-web:review-v51-1215,liblzma5,5.8.1,amd64,0BSD | GPL-2.0-or-later | LGPL-2.1-or-later | FSFULLR | GPL-3.0-or-later-WITH-Autoconf-exception-macro | none | PD | permissive-nowarranty | FSFUL | noderivs | PD-debian | LGPL-2.1-only | GPL-2.0-only | GPL-3.0-only
+eduops-web:review-v51-1215,libmd0,1.1.0,amd64,BSD-3-Clause | BSD-3-clause-Aaron-D-Gifford | BSD-2-Clause | BSD-2-Clause-NetBSD | ISC | Beerware | public-domain-md4 | public-domain-md5 | public-domain-sha1
+eduops-web:review-v51-1215,libmount1,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libnettle8t64,3.10.1,amd64,LGPL-3.0-or-later | GPL-2.0-or-later | LGPL-2.0-or-later | LGPL-2.0-only | MIT | GPL-3.0-with-autoconf-exception+ | public-domain | GPL-2.0-only | GAP
+eduops-web:review-v51-1215,libnghttp2-14,1.64.0,amd64,MIT | all-permissive | GPL-3.0-with-autoconf-exception+ | BSD-2-Clause | GPL-3.0-only
+eduops-web:review-v51-1215,libnghttp3-9,1.8.0,amd64,MIT | FSFULLR | GPL-3+ with Autoconf generic exception | FSFUL | GPL-2+ with Autoconf generic exception | FSFAP | GPL-2+ with Libtool Exception | GPL-3.0-or-later | GPL-2.0-only | GPL-3.0-only
+eduops-web:review-v51-1215,libp11-kit0,0.25.5,amd64,BSD-3-Clause | FSFULLR | GPL-2+ with Autoconf-data exception | GPL-3+ with Autoconf-data exception | X11 | ISC | customFSFULLRWD | LGPL-2.1-or-later | Apache-2.0 | customFSFUL | FSFAP | LGPL-2.1-only
+eduops-web:review-v51-1215,libpam-modules,1.7.0,amd64,BSD-3-Clause | GPL-2.0-or-later | GPL-1.0-only | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-web:review-v51-1215,libpam-modules-bin,1.7.0,amd64,BSD-3-Clause | GPL-2.0-or-later | GPL-1.0-only | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-web:review-v51-1215,libpam-runtime,1.7.0,all,BSD-3-Clause | GPL-2.0-or-later | GPL-1.0-only | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-web:review-v51-1215,libpam0g,1.7.0,amd64,BSD-3-Clause | GPL-2.0-or-later | GPL-1.0-only | GPL-2.0-only | GPL-3.0-only | GPL-3+ with Bison exception | BSD-tcp_wrappers | LGPL-2.0-or-later | LGPL-2.0-only | public-domain | Beerware
+eduops-web:review-v51-1215,libpcre2-8-0,10.46,amd64,BSD-3-clause-Cambridge with BINARY LIBRARY-LIKE PACKAGES exception | BSD-3-Clause | X11 | BSD-2-Clause | public-domain
+eduops-web:review-v51-1215,libpsl5t64,0.21.2,amd64,MIT | gnulib | Chromium
+eduops-web:review-v51-1215,librtmp1,2.4+20151223.gitfa8646d.1,amd64,GPL-2.0-only | LGPL-2.1-only
+eduops-web:review-v51-1215,libsasl2-2,2.1.28+dfsg1,amd64,BSD-3-Clause-Attribution | BSD-3-Clause | BSD-2-Clause | GPL-3.0-or-later | GPL-3.0-only | BSD-4-Clause-UC | RSA-MD | text://BSD-3-Clause-Attribution and IBM-as-is | BSD-3-clause-JANET | BSD-3-clause-PADL | MIT-OpenVision | OpenLDAP | FSFULLR | MIT-CMU | MIT-Export | BSD-2.2-clause | text://IBM-as-is
+eduops-web:review-v51-1215,libsasl2-modules-db,2.1.28+dfsg1,amd64,BSD-3-Clause-Attribution | BSD-3-Clause | BSD-2-Clause | GPL-3.0-or-later | GPL-3.0-only | BSD-4-Clause-UC | RSA-MD | text://BSD-3-Clause-Attribution and IBM-as-is | BSD-3-clause-JANET | BSD-3-clause-PADL | MIT-OpenVision | OpenLDAP | FSFULLR | MIT-CMU | MIT-Export | BSD-2.2-clause | text://IBM-as-is
+eduops-web:review-v51-1215,libseccomp2,2.6.0,amd64,LGPL-2.1-only
+eduops-web:review-v51-1215,libselinux1,3.8.1,amd64,public-domain | GPL-2.0-only
+eduops-web:review-v51-1215,libsemanage-common,3.8.1,all,LGPL-2.1-or-later | LGPL-2.1-only | GPL-2.0-only
+eduops-web:review-v51-1215,libsemanage2,3.8.1,amd64,LGPL-2.1-or-later | LGPL-2.1-only | GPL-2.0-only
+eduops-web:review-v51-1215,libsepol2,3.8.1,amd64,LGPL-2.1-or-later | LGPL-2.1-only | Zlib | GPL-2.0-only | GPL-2.0-or-later
+eduops-web:review-v51-1215,libsmartcols1,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libsqlite3-0,3.46.1,amd64,public-domain | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,libssh2-1t64,1.11.1,amd64,BSD-3-Clause | ISC
+eduops-web:review-v51-1215,libssl3t64,3.5.10,amd64,Apache-2.0 | Artistic-2.0 | GPL-1.0-or-later | GPL-1.0-only
+eduops-web:review-v51-1215,libstdc++6,14.2.0,amd64,
+eduops-web:review-v51-1215,libsystemd0,257.13,amd64,LGPL-2.1-or-later | CC0-1.0 | GPL-2 with Linux-syscall-note exception | MIT | public-domain | GPL-2.0-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-web:review-v51-1215,libtasn1-6,4.20.0,amd64,LGPL-2.0-or-later | LGPL-2.1-only | GPL-3.0-only | GFDL-1.3-only
+eduops-web:review-v51-1215,libtinfo6,6.5+20250216,amd64,MIT/X11 | X11 | BSD-3-Clause
+eduops-web:review-v51-1215,libudev1,257.13,amd64,LGPL-2.1-or-later | CC0-1.0 | GPL-2 with Linux-syscall-note exception | MIT | public-domain | GPL-2.0-or-later | GPL-2.0-only | LGPL-2.1-only
+eduops-web:review-v51-1215,libunistring5,1.3,amd64,GPL-3.0-or-later | LGPL-3.0-or-later | LGPL-2.0-or-later | GFDL-1.3-or-later | GFDL-1.2-or-later | LGPL-3.0-only | LGPL-2.1-or-later | BSD-3-Clause | ISC | Unicode-DFS-2016 | public-domain | FreeSoftware | GPL-2.0-or-later | GPL-2+ with distribution exception | MIT | X11 | GPL-3.0-only | GPL-2.0-only | LGPL-2.0-only | LGPL-2.1-only
+eduops-web:review-v51-1215,libuuid1,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,libxxhash0,0.8.3,amd64,BSD-2-Clause | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,libzstd1,1.5.7+dfsg,amd64,BSD-3-Clause | GPL-2.0-only | Zlib | MIT
+eduops-web:review-v51-1215,login,4.16.0-2+really2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,login.defs,4.17.4,all,BSD-3-Clause | GPL-1.0-only | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,mawk,1.3.4.20250131,amd64,GPL-2.0-only | X11 | CC-BY-3.0
+eduops-web:review-v51-1215,mount,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,ncurses-base,6.5+20250216,all,MIT/X11 | X11 | BSD-3-Clause
+eduops-web:review-v51-1215,ncurses-bin,6.5+20250216,amd64,MIT/X11 | X11 | BSD-3-Clause
+eduops-web:review-v51-1215,openssl,3.5.10,amd64,Apache-2.0 | Artistic-2.0 | GPL-1.0-or-later | GPL-1.0-only
+eduops-web:review-v51-1215,openssl-provider-legacy,3.5.10,amd64,Apache-2.0 | Artistic-2.0 | GPL-1.0-or-later | GPL-1.0-only
+eduops-web:review-v51-1215,passwd,4.17.4,amd64,BSD-3-Clause | GPL-1.0-only | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,perl-base,5.40.1,amd64,GPL-1.0-or-later | Artistic-2.0 | MIT | REGCOMP | GPL-2.0-with-bison-exception+ | Unicode | BZIP | Zlib | GPL-2.0-or-later | FSFAP | BSD-3-clause-with-weird-numbering | CC0-1.0 | TEXT-TABS | BSD-4-clause-POWERDOG | BSD-3-clause-GENERIC | BSD-3-Clause | SDBM-PUBLIC-DOMAIN | DONT-CHANGE-THE-GPL | Artistic-dist | LGPL-2.1-only | GPL-1.0-only | GPL-2.0-only | Artistic-2
+eduops-web:review-v51-1215,sed,4.9,amd64,GPL-3.0-or-later | GPL-3.0-only | X11 | GFDL-1.3-no-invariants-or-later | GFDL-1.3-only | ISC | BSD-4-Clause-UC | BSL-1 | pcre
+eduops-web:review-v51-1215,sqv,1.3.0,amd64,LGPL-2.0-or-later | LGPL-2.0-only
+eduops-web:review-v51-1215,sysvinit-utils,3.14,amd64,GPL-2.0-or-later | LGPL-2.1-or-later | GPL-3.0-only | GPL-2.0-only | LGPL-2.1-only
+eduops-web:review-v51-1215,tar,1.35+dfsg,amd64,GPL-3.0-or-later | GPL-3.0-only | GPL-3+ with Bison exception | LGPL-2.1-or-later | LGPL-2.1-only | LGPL-3.0-or-later | LGPL-3.0-only | GPL-2.0-or-later | GPL-2.0-only
+eduops-web:review-v51-1215,tzdata,2026f,all,public-domain
+eduops-web:review-v51-1215,util-linux,2.41.5,amd64,GPL-2.0-or-later | GPL-2.0-only | GPL-3.0-or-later | LGPL-2.1-or-later | public-domain | BSD-4-Clause | MIT | ISC | BSD-3-Clause | BSLA | LGPL-2.0-or-later | BSD-2-Clause | LGPL-3.0-or-later | GPL-3.0-only | LGPL-2.0-only | LGPL-2.1-only | LGPL-3.0-only
+eduops-web:review-v51-1215,zlib1g,1.3.dfsg+really1.3.1,amd64,Zlib

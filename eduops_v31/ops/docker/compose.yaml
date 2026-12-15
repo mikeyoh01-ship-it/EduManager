@@ -116,6 +116,7 @@ services:
     image: ${PROM_IMAGE:?required}
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - ./eduops.rules.yml:/etc/prometheus/eduops.rules.yml:ro,Z
       - promdata:/prometheus
     networks: [metrics]
     restart: unless-stopped

@@ -23,6 +23,7 @@ export const MENU_ENTRIES: MenuEntry[] = [
   { key: 'organization-history', path: '/organization-history', label: '기관별 이력', section: 'MAIN', resource: 'ORGANIZATION_HISTORY', action: 'READ' },
   { key: 'admin-courses', path: '/admin/courses', label: '과정관리', section: 'ADMIN', resource: 'COURSE_MASTER', action: 'READ' },
   { key: 'admin-imports', path: '/admin/imports', label: '엑셀 업로드', section: 'ADMIN', resource: 'EXCEL_IMPORT', action: 'READ' },
+  { key: 'admin-migration', path: '/admin/migration', label: '이관 검토', section: 'ADMIN', resource: 'EXCEL_IMPORT', action: 'READ' },
   { key: 'admin-users', path: '/admin/users', label: '직원 및 권한 관리', section: 'ADMIN', resource: 'ADMIN_USER', action: 'READ' },
   { key: 'admin-roles', path: '/admin/roles', label: '역할 권한 매트릭스', section: 'ADMIN', resource: 'ADMIN_ROLE', action: 'READ' },
   { key: 'admin-audit', path: '/admin/audit', label: '감사 이력', section: 'ADMIN', resource: 'AUDIT', action: 'READ' },

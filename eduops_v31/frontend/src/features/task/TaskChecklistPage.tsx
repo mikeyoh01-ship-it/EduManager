@@ -51,6 +51,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>();
   const [overdue, setOverdue] = useState(false);
+  const [mine, setMine] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [sort, setSort] = useState('dueDate,asc');
@@ -72,6 +73,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
     const query = new URLSearchParams({ keyword: search, overdue: String(overdue), page: String(page),
       size: String(pageSize), sort });
     if (status) query.set('status', status);
+    if (mine) query.set('mine', 'true');
     if (runId) query.set('runId', runId);
     setLoading(true);
     setError('');
@@ -89,7 +91,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [search, status, overdue, page, pageSize, sort, refresh, runId]);
+  }, [search, status, overdue, mine, page, pageSize, sort, refresh, runId]);
 
   function openEditor(row: TaskRow) {
     setEditor(row);
@@ -143,7 +145,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
     <CommonDataGrid menuKey="tasks" historyType={runId ? 'course-run' : undefined} columns={visibleColumns}
       canDownload={hasPermission('TASK', 'DOWNLOAD') && (!runId || hasPermission('COURSE_RUN', 'DOWNLOAD'))}
       onExportCsv={onExportCsv}
-      printFilters={[search && `검색어 ${search}`, status && statusLabels[status], overdue && '기한 초과']}
+      printFilters={[search && `검색어 ${search}`, status && statusLabels[status], mine && '내 담당만', overdue && '기한 초과']}
       rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!error}
       onKeywordChange={(value) => setKeyword(value.slice(0, 200))}
@@ -153,6 +155,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       filters={<Space>
         <Select aria-label="업무 상태" placeholder="전체 상태" allowClear style={{ width: 125 }}
           value={status} options={statusOptions} onChange={(value) => { setStatus(value); setPage(1); }} />
+        <Checkbox checked={mine} onChange={(event) => { setMine(event.target.checked); setPage(1); }}>내 담당만</Checkbox>
         <Checkbox checked={overdue} onChange={(event) => { setOverdue(event.target.checked); setPage(1); }}>지연만</Checkbox>
       </Space>} />
     <Modal open={!!editor} title={editor ? `${editor.subject} · 상태 변경` : '상태 변경'}

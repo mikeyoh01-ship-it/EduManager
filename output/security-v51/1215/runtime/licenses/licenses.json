@@ -1,0 +1,52 @@
+[
+  {
+    "file": "prometheus-v3.17.0-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/prometheus/prometheus/v3.17.0/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "file": "prometheus-v3.17.0-NOTICE.txt",
+    "url": "https://raw.githubusercontent.com/prometheus/prometheus/v3.17.0/NOTICE",
+    "sha256": "ac9e304462a58a4d71b6488423d4447e614c8b31d517fe24345016522c102a78"
+  },
+  {
+    "file": "node_exporter-v1.13.1-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/prometheus/node_exporter/v1.13.1/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "file": "node_exporter-v1.13.1-NOTICE.txt",
+    "url": "https://raw.githubusercontent.com/prometheus/node_exporter/v1.13.1/NOTICE",
+    "sha256": "486749a1a95a4c91fd0782c27cf7c9f72f21140e4c3853609cd91c3e921d1ba6"
+  },
+  {
+    "file": "postgres_exporter-v0.21.1-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/prometheus-community/postgres_exporter/v0.21.1/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "file": "postgres_exporter-v0.21.1-NOTICE.txt",
+    "url": "https://raw.githubusercontent.com/prometheus-community/postgres_exporter/v0.21.1/NOTICE",
+    "sha256": "ba174b27362bcef60916a2d576478f3eefea3d805fefb253143663c4b0a819f8"
+  },
+  {
+    "file": "grafana-v13.4.0-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/grafana/grafana/v13.4.0/LICENSE",
+    "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
+  },
+  {
+    "file": "grafana-v13.4.0-LICENSING.md.txt",
+    "url": "https://raw.githubusercontent.com/grafana/grafana/v13.4.0/LICENSING.md",
+    "sha256": "4393edddf47e6bea89b817a2eb28f99d8a245da390bf6a6ed317e070e018948d"
+  },
+  {
+    "file": "restic-v0.18.0-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/restic/restic/v0.18.0/LICENSE",
+    "sha256": "6f08a01a9fab5b24e139a09f15cc24a73087c7bc09e3bacf099fdf2d767bf897"
+  },
+  {
+    "file": "restic-v0.20.0-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/restic/restic/v0.20.0/LICENSE",
+    "sha256": "6f08a01a9fab5b24e139a09f15cc24a73087c7bc09e3bacf099fdf2d767bf897"
+  }
+]

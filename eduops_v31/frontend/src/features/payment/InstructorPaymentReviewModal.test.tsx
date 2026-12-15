@@ -47,6 +47,39 @@ it('rejects a one-won difference in an 18-digit payment and accepts the correcte
   });
 });
 
+it('keeps fractional tax visible after blur and requires explicit correction before saving', async () => {
+  const { save, onSaved } = await openTaxReview({});
+  const tax = screen.getByLabelText('지방소득세 (원)');
+  fireEvent.focus(tax);
+  fireEvent.change(tax, { target: { value: '300.4' } });
+  fireEvent.blur(tax);
+  expect(tax).toHaveDisplayValue('300.4');
+  fireEvent.click(save);
+  expect(await screen.findByText('원 단위로 숫자만 18자리까지 입력하세요.')).toBeVisible();
+  expect(apiRequest).toHaveBeenCalledTimes(1);
+  fireEvent.change(tax, { target: { value: '300' } });
+  fireEvent.click(save);
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+});
+
+it('rejects negative, overlong and zero payment inputs without clamping them', async () => {
+  const { save, onSaved } = await openTaxReview({});
+  const base = screen.getByLabelText('과세대상 (원)');
+  const income = screen.getByLabelText('소득세 (원)');
+  const gross = screen.getByLabelText('총지급액 (원)');
+  fireEvent.change(base, { target: { value: '1000000000000000000' } });
+  fireEvent.change(income, { target: { value: '-1' } });
+  fireEvent.change(gross, { target: { value: '0' } });
+  fireEvent.click(save);
+  expect(await screen.findByText('1원 이상 입력하세요.')).toBeVisible();
+  expect(screen.getAllByText('원 단위로 숫자만 18자리까지 입력하세요.')).toHaveLength(2);
+  expect(base).toHaveDisplayValue('1000000000000000000');
+  expect(income).toHaveDisplayValue('-1');
+  expect(gross).toHaveDisplayValue('0');
+  expect(apiRequest).toHaveBeenCalledTimes(1);
+  expect(onSaved).not.toHaveBeenCalled();
+});
+
 it.each(['VAT_EXTRA', 'VAT_INCLUDED'])('requires both amounts for %s and accepts explicit zero VAT', async (taxMode) => {
   const { save, onSaved } = await openTaxReview({ taxMode, supplyAmount: null, vatAmount: null });
   fireEvent.click(save);

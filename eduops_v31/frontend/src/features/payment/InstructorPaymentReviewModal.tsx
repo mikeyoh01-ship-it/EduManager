@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { Alert, Button, Form, Input, Modal, Select, Space } from 'antd';
 import { ApiClientError, apiRequest } from '../../api/client';
 
 interface ReviewValues {
@@ -137,6 +137,7 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
           <Space wrap align="start">
             {monetaryFields.map(([key, label, required, min]) => (
               <Form.Item key={key} name={key} label={label}
+                normalize={(value) => value === '' ? undefined : value}
                 dependencies={key === 'netExpected' ? ['grossAmount', 'incomeTax', 'localTax'] : required ? undefined : ['taxMode']}
                 rules={[
                   required ? { required: true } : ({ getFieldValue }) => {
@@ -146,10 +147,11 @@ export function InstructorPaymentReviewModal({ paymentId, mode, onClose, onSaved
                       message: key === 'supplyAmount' ? '공급가액을 입력하세요.' : 'VAT 금액을 입력하세요.',
                     };
                   },
-                  { pattern: wonPattern, message: '원 단위 금액을 입력하세요.' },
+                  { pattern: wonPattern, message: '원 단위로 숫자만 18자리까지 입력하세요.' },
+                  ...(min === '1' ? [{ pattern: /[1-9]/, message: '1원 이상 입력하세요.' }] : []),
                   ...(key === 'netExpected' ? [{ validator: validateNetExpected }] : []),
                 ]}>
-                <InputNumber stringMode min={min} max="999999999999999999" precision={0} />
+                <Input inputMode="numeric" autoComplete="off" style={{ width: 175 }} />
               </Form.Item>
             ))}
           </Space>

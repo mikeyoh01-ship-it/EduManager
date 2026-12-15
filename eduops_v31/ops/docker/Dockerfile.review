@@ -1,0 +1,19 @@
+# Review-only derivatives of the existing V51 images. No production tags.
+ARG WEB_IMAGE=eduops-web:review-v51-1214
+ARG DB_IMAGE=eduops-review-1214-p1-db:latest
+FROM ${WEB_IMAGE} AS web
+RUN set -eu; \
+    apt-get -o APT::Update::Error-Mode=any update; \
+    apt-get -y --no-install-recommends --only-upgrade install login.defs passwd; \
+    test "$(apt-get -s purge libxml2 | awk '/^Purg / {print $2}')" = libxml2; \
+    rm /usr/local/apache2/modules/mod_proxy_html.so /usr/local/apache2/modules/mod_xml2enc.so; \
+    apt-get -y purge libxml2; \
+    httpd -t; \
+    rm -rf /var/lib/apt/lists/*
+
+FROM ${DB_IMAGE} AS db
+RUN set -eu; \
+    unexpected="$(apt-get -s purge libsqlite3-0 | awk '/^Purg / {print $2}' | grep -Ev '^(libsqlite3-0|gnupg|gpg-wks-server|gpg-wks-client|gpg)$' || true)"; \
+    test -z "$unexpected"; \
+    apt-get -y purge libsqlite3-0; \
+    postgres --version; pgbackrest version; gpgv --version

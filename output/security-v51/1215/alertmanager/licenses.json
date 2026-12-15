@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://raw.githubusercontent.com/prometheus/alertmanager/v0.35.1/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/prometheus/alertmanager/v0.35.1/NOTICE",
+    "sha256": "24f7d73529defd2e28b4bb5e0f0396cebb6d3e74b7f66a26b62d0d3251431582"
+  }
+]

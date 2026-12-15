@@ -15,6 +15,7 @@ const AdminRolesPage = lazy(() => import('../features/admin/AdminRolesPage').the
 const AdminUsersPage = lazy(() => import('../features/admin/AdminUsersPage').then((module) => ({ default: module.AdminUsersPage })));
 const AuditLogPage = lazy(() => import('../features/admin/AuditLogPage').then((module) => ({ default: module.AuditLogPage })));
 const ExcelImportPage = lazy(() => import('../features/excel/ExcelImportPage').then((module) => ({ default: module.ExcelImportPage })));
+const MigrationReviewPage = lazy(() => import('../features/admin/MigrationReviewPage'));
 const OrganizationMasterPanel = lazy(() => import('../features/organization/OrganizationMasterPanel').then((module) => ({ default: module.OrganizationMasterPanel })));
 const OrganizationHistoryPanel = lazy(() => import('../features/organization/OrganizationHistoryPanel').then((module) => ({ default: module.OrganizationHistoryPanel })));
 const CourseMasterPage = lazy(() => import('../features/course/CourseMasterPage').then((module) => ({ default: module.CourseMasterPage })));
@@ -37,6 +38,7 @@ const ROUTE_SUBTITLES: Record<string, string> = {
   '/organization-history': '기관별 교육·교재·플랫폼·지급 통합 이력 조회',
   '/admin/courses': '표준 과정 마스터·개정 버전·사용중지·별칭 관리',
   '/admin/imports': '슈퍼관리자 전용 엑셀 양식 다운로드 및 파일 검증',
+  '/admin/migration': '원본 행별 매핑 결정과 교육·강사료 이관 결과 대조',
   '/admin/users': '직원 계정 등록, 역할 부여, 비밀번호 초기화 및 중지 관리',
   '/admin/roles': '역할별 메뉴/기능 최소 권한 매트릭스 관리',
   '/admin/audit': '보안·권한·업무 변경 감사 이력 조회 및 출력',
@@ -189,6 +191,12 @@ function WorkspaceRoutes({ user }: { user: AuthMeResponse }) {
               <ExcelImportPage />
             </PermissionGate>
           }
+        />
+        <Route
+          path="/admin/migration"
+          element={<PermissionGate resource="EXCEL_IMPORT" action="READ">
+            <MigrationReviewPage />
+          </PermissionGate>}
         />
         <Route
           path="/admin/users"

@@ -113,6 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const hasPermission = useCallback(
     (resource: string, action: string) => {
       if (!user) return false;
+      if (resource === 'EXCEL_IMPORT' && !user.roles.includes('SUPER_ADMIN')) return false;
       return user.permissions.includes(`${resource}:${action}`);
     },
     [user],

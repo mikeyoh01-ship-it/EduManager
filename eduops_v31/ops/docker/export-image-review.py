@@ -19,6 +19,7 @@ def collect(folder):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--targets", action="store_true", help="Include package ecosystem and binary path")
     parser.add_argument("out", type=Path)
     parser.add_argument("scans", nargs="+", type=Path)
     args = parser.parse_args()
@@ -28,19 +29,20 @@ def main():
             if summary not in summaries:
                 summaries.append(summary)
             for result in results:
+                target = [result.get("Type", ""), result["Target"]] if args.targets else []
                 for package in result.get("Packages", []):
-                    inventory.append([image["image"], package["Name"], package["Version"],
-                                      package.get("Arch", ""), " | ".join(package.get("Licenses", []))])
+                    inventory.append([image["image"], package["Name"], package.get("Version", ""),
+                                      package.get("Arch", ""), " | ".join(package.get("Licenses", []))] + target)
                 for vuln in result.get("Vulnerabilities", []):
                     findings.append([image["image"], vuln["Severity"], vuln["VulnerabilityID"],
-                                     vuln["PkgName"], vuln["InstalledVersion"], vuln.get("FixedVersion", "")])
+                                     vuln["PkgName"], vuln["InstalledVersion"], vuln.get("FixedVersion", "")] + target)
     args.out.mkdir(parents=True, exist_ok=True)
     for name, header, rows in [
             ("packages", ["image", "package", "version", "arch", "licenses"], inventory),
             ("findings", ["image", "severity", "advisory", "package", "installed", "fixed"], findings)]:
         with (args.out / (name + ".csv")).open("w", encoding="utf-8-sig", newline="") as output:
             writer = csv.writer(output)
-            writer.writerow(header)
+            writer.writerow(header + (["type", "target"] if args.targets else []))
             for row in sorted(rows):
                 writer.writerow(["'" + v if v.startswith(("=", "+", "-", "@")) else v for v in row])
     (args.out / "summary.json").write_text(json.dumps(summaries, indent=2), encoding="utf8")

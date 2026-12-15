@@ -17,7 +17,7 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True, encoding="utf8").strip()
 
 
-def inspect_image(ref, out):
+def inspect_image(ref, out, cache, libraries):
     image = json.loads(docker("image", "inspect", ref))[0]
     identity = image["Id"]
     print(ref, identity, flush=True)
@@ -28,40 +28,51 @@ def inspect_image(ref, out):
             manifest = json.load(tar.extractfile("manifest.json"))
             config_ids = {"sha256:" + sha256(tar.extractfile(entry["Config"]).read()).hexdigest()
                           for entry in manifest}
-        data = docker("run", "--rm", "--pull=never", "--network", "none", "-v", CACHE,
+        data = docker("run", "--rm", "--pull=never", "--network", "none", "-v", cache,
                       "-v", f"{archive}:/input.tar:ro", TRIVY, "image", "--input", "/input.tar",
                       "--offline-scan", "--skip-db-update", "--skip-java-db-update", "--no-progress",
                       "--cache-backend", "memory", "--timeout", "15m",
-                      "--scanners", "vuln", "--pkg-types", "os", "--list-all-pkgs", "--format", "json")
+                      "--scanners", "vuln", "--pkg-types", "os,library" if libraries else "os",
+                      "--list-all-pkgs", "--format", "json")
     report = json.loads(data)
     packages = [p for r in report.get("Results", []) for p in r.get("Packages", [])]
     if report["Metadata"].get("ImageID") not in config_ids or not packages:
         raise ValueError(f"Image ID mismatch or no OS package inventory for {ref}")
+    if libraries and not any(r.get("Type") == "gobinary" and r.get("Packages") for r in report["Results"]):
+        raise ValueError(f"No Go binary inventory for {ref}")
     findings = [v for r in report["Results"] for v in r.get("Vulnerabilities", [])]
     file = out / (identity.split(":")[1] + ".json")
     file.write_bytes(data.encode())
     item = dict(image=ref, id=identity, platform=image["Os"] + "/" + image["Architecture"],
-                os=report["Metadata"]["OS"], packages=len(packages),
+                os=report["Metadata"].get("OS", {}), packages=len(packages),
                 severity=dict(Counter(v["Severity"] for v in findings)),
                 withFix=dict(Counter(v["Severity"] for v in findings if v.get("FixedVersion"))),
                 report=file.name, sha256=sha256(file.read_bytes()).hexdigest())
+    if libraries:
+        item["targets"] = [dict(target=r["Target"], type=r.get("Type"), packages=len(r["Packages"]))
+                           for r in report["Results"] if r.get("Packages")]
     print(item["severity"], "with fix", item["withFix"], flush=True)
     return item
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--go-tools", action="store_true", help="Include libraries and require a Go binary inventory")
+    parser.add_argument("--cache-volume", default=CACHE.split(":")[0])
     parser.add_argument("out", type=Path)
     parser.add_argument("images", nargs="+")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    version = docker("run", "--rm", "--pull=never", "--network", "none", "-v", CACHE, TRIVY, "--version")
+    if not args.cache_volume.replace("-", "").replace("_", "").isalnum():
+        parser.error("Expected a named Docker cache volume")
+    cache = args.cache_volume + ":/root/.cache/trivy"
+    version = docker("run", "--rm", "--pull=never", "--network", "none", "-v", cache, TRIVY, "--version")
     print(version, flush=True)
     result = dict(scanner=TRIVY, version=version, started=datetime.now(timezone.utc).isoformat(),
-                  scope="OS packages only", complete=False, images=[])
+                  scope="OS and application libraries" if args.go_tools else "OS packages only", complete=False, images=[])
     for ref in args.images:
-        result["images"].append(inspect_image(ref, out))
+        result["images"].append(inspect_image(ref, out, cache, args.go_tools))
         result["complete"] = len(result["images"]) == len(args.images)
         (out / "summary.json").write_text(json.dumps(result, indent=2), encoding="utf8")
     if any(i["severity"].get(s) for i in result["images"] for s in ("HIGH", "CRITICAL")):

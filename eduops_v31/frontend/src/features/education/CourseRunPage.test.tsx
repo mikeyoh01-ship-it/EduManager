@@ -688,7 +688,7 @@ it('retries contract deadline loading within the open dialog', async () => {
   expect(attempts).toBe(2);
 });
 
-it('retries the checklist with the same course and overdue filter', async () => {
+it('retries the checklist with the same course, assignee and overdue filters', async () => {
   const overdueRequests: string[] = [];
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
     hasPermission: (resource, action) => (resource === 'COURSE_RUN' || resource === 'TASK') && action === 'READ',
@@ -713,6 +713,7 @@ it('retries the checklist with the same course and overdue filter', async () => 
   expect(checklistButton).toHaveAccessibleName('체크리스트');
   fireEvent.click(checklistButton);
   const overdue = await screen.findByLabelText('지연만', { selector: 'input[type="checkbox"]' });
+  fireEvent.click(screen.getByLabelText('내 담당만'));
   fireEvent.click(overdue);
   const error = await screen.findByText('업무 목록을 불러오지 못했습니다.');
   const dialog = within(error.closest<HTMLElement>('[role="dialog"]')!);
@@ -725,6 +726,7 @@ it('retries the checklist with the same course and overdue filter', async () => 
   expect(overdueRequests).toHaveLength(2);
   expect(overdueRequests[1]).toBe(overdueRequests[0]);
   expect(overdueRequests[1]).toContain('runId=run-1');
+  expect(overdueRequests[1]).toContain('mine=true');
 });
 
 it.each([

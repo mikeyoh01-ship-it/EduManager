@@ -1,0 +1,11 @@
+# Opt in only on the migration review host. Keep source files read-only.
+services:
+  app:
+    build:
+      args:
+        MIGRATION_REVIEW: "true"
+    environment:
+      EDUOPS_MIGRATION_ROOT: /srv/eduops-review
+    volumes:
+      - ${MIGRATION_REVIEW_DIR:?required}:/srv/eduops-review:ro,Z
+      - ${MIGRATION_REVIEW_DIR:?required}/history:/srv/eduops-review/history:rw,Z
