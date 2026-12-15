@@ -36,7 +36,9 @@ CONF
     createdb eduops_test
     pgbackrest --stanza=eduops stanza-create
     pgbackrest --stanza=eduops check
-    pgbackrest --stanza=eduops --type=full --start-fast backup
+    ;;
+backup)
+    gosu postgres pgbackrest --stanza=eduops --type=full --start-fast backup
     ;;
 point)
     psql -Xq -v ON_ERROR_STOP=1 -d eduops_test <<'SQL'
@@ -48,7 +50,6 @@ SQL
     test "$(psql -XAt -d eduops_test -c 'SELECT sum(amount) FROM edu.payment')" = 977
     gosu postgres pgbackrest --stanza=eduops check
     gosu postgres pgbackrest --stanza=eduops info
-    gosu postgres pg_ctl -m fast -w stop
     ;;
 pg-restore)
     pgbackrest --stanza=eduops --type=name --target=eduops_consistent --target-action=promote restore

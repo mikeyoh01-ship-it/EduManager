@@ -1,0 +1,90 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main, develop, 'feature/**', 'fix/**', 'hotfix/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: eduops_v31
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked packages and verify the production build
+        working-directory: eduops_v31/frontend
+        run: |
+          npm ci
+          npm run verify
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: eduops_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d eduops_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare isolated test roles
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d eduops_test <<'SQL'
+          CREATE ROLE edu_owner NOLOGIN;
+          CREATE ROLE edu_migrate NOLOGIN;
+          CREATE ROLE edu_app NOLOGIN;
+          SQL
+      - name: Verify backend, ClamAV and Python migration bridge
+        env:
+          EDUOPS_TEST_DB_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports['5432'] }}/eduops_test?currentSchema=edu
+        run: bash ops/github/verify-backend.sh
+
+  deployment-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test migration tools on synthetic data
+        run: |
+          python3 -B -m unittest discover -s ops/migration/tests
+          node --test ops/migration/tests/check-candidates.test.mjs
+      - name: Check V48 to V51 and book payment import
+        run: |
+          docker pull postgres:17-bookworm
+          pwsh -NoProfile -File ops/docker/verify-upgrade.ps1
+      - name: Validate deployment configurations and preflight guards
+        run: bash ops/github/verify-compose.sh

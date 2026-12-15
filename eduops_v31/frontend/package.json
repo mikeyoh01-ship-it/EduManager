@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
-    "test:ci": "vitest run"
+    "test:ci": "vitest run",
+    "verify": "npm run typecheck && npm run test:ci && npm run build && npm run check:bundles"
   },
   "dependencies": {
     "@tanstack/react-table": "^8.21.2",

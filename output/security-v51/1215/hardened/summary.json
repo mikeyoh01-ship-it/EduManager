@@ -1,0 +1,50 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 19:30:08.290311424 +0000 UTC\n  NextUpdate: 2026-12-15 19:30:08.290311083 +0000 UTC\n  DownloadedAt: 2026-12-15 00:35:55.488763787 +0000 UTC",
+    "started": "2026-12-15T03:58:28.538534+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-web:roles-hardened-v51",
+        "id": "sha256:b117c83057dc279a2aecc8102e6a00649c2bb3f86759ef98c27999e39e89408a",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "13.8"
+        },
+        "packages": 111,
+        "severity": {
+          "LOW": 128,
+          "HIGH": 53,
+          "MEDIUM": 101,
+          "UNKNOWN": 16
+        },
+        "withFix": {},
+        "report": "b117c83057dc279a2aecc8102e6a00649c2bb3f86759ef98c27999e39e89408a.json",
+        "sha256": "58e7ed977b56949d835c278f7cfb43c76f333544a64ef272feaa4277369e8c36"
+      },
+      {
+        "image": "eduops-db:review-v51-1215",
+        "id": "sha256:9d9cf503432f7e070d15cadecbfdf97c93dc93fb65c0fb9e5beabdf28d17cc4d",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "12.15"
+        },
+        "packages": 152,
+        "severity": {
+          "LOW": 183,
+          "MEDIUM": 200,
+          "HIGH": 77,
+          "UNKNOWN": 21,
+          "CRITICAL": 2
+        },
+        "withFix": {},
+        "report": "9d9cf503432f7e070d15cadecbfdf97c93dc93fb65c0fb9e5beabdf28d17cc4d.json",
+        "sha256": "0e20ef6200dd8690e9c0adc3f56e39a56c72aa5e4ea0335ce6670f9a0bbc3fd4"
+      }
+    ]
+  }
+]

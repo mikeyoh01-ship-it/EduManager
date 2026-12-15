@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
@@ -45,6 +45,18 @@ vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
 }));
 
 afterEach(() => vi.resetAllMocks());
+
+// The mock resolves immediately. Flush its React updates before reading the next page.
+async function clickAndSettle(control: HTMLElement) {
+  await act(async () => { fireEvent.click(control); });
+}
+
+function paymentCell(text: string) {
+  const cell = screen.getByText(text, { selector: 'tbody td' });
+  expect(cell).toHaveRole('cell');
+  expect(cell).toBeVisible();
+  return cell;
+}
 
 const paidRow = { id: 'p1', version: 8, status: 'PAID', payeeName: '가상 강사', purpose: '특강',
   netExpected: '117000', actualPaid: '117000' };
@@ -413,18 +425,18 @@ it('filters organization payments by tax mode while preserving status across ret
   render(<InstructorPaymentPage organizationId="fixture-organization" />);
   await screen.findByRole('cell', { name: '지급 완료' });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: '지급 상태' }));
-  fireEvent.click(await screen.findByText('초안'));
-  await screen.findByRole('cell', { name: '초안' });
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
-  await screen.findByRole('cell', { name: '초안' });
+  await clickAndSettle(await screen.findByText('초안'));
+  paymentCell('초안');
+  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  paymentCell('초안');
   const select = screen.getByRole('combobox', { name: '세무구분' });
   fireEvent.mouseDown(select);
-  fireEvent.click(await screen.findByText('VAT 포함'));
-  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
-  expect(await screen.findByRole('cell', { name: 'VAT 포함' })).toBeVisible();
+  await clickAndSettle(await screen.findByText('VAT 포함'));
+  await clickAndSettle(await screen.findByRole('button', { name: '다시 시도' }));
+  paymentCell('VAT 포함');
   fireEvent.mouseDown(select);
-  fireEvent.click(await screen.findByText('전체 세무구분'));
-  await screen.findByRole('cell', { name: '초안' });
+  await clickAndSettle(await screen.findByText('전체 세무구분'));
+  paymentCell('초안');
   const first = '/api/instructor-payments?page=1&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';
   const draft = first + '&status=DRAFT';
   const filtered = draft + '&taxMode=VAT_INCLUDED';
@@ -482,15 +494,15 @@ it('returns to page one on a payment sort and retains the order across pages and
     .mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(data);
   render(<InstructorPaymentPage organizationId="fixture-organization" />);
   await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
-  await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('button', { name: '기본금액' }));
-  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
-  await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
-  await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('button', { name: '기본금액' }));
-  await screen.findByText('초안');
+  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  paymentCell('초안');
+  await clickAndSettle(screen.getByRole('button', { name: '기본금액' }));
+  await clickAndSettle(await screen.findByRole('button', { name: '다시 시도' }));
+  paymentCell('초안');
+  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  paymentCell('초안');
+  await clickAndSettle(screen.getByRole('button', { name: '기본금액' }));
+  paymentCell('초안');
   const filters = '&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';
   expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([
     [1, 'asc'], [1, 'asc'], [2, 'asc'], [1, 'desc'],
@@ -509,15 +521,15 @@ it('opens the missing amount count on page one and keeps the organization and mi
     .mockResolvedValueOnce(data);
   render(<InstructorPaymentPage organizationId="fixture-organization" />);
   await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('checkbox', { name: '금액 불일치만' }));
-  await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
-  await screen.findByText('부분 지급');
-  fireEvent.click(screen.getByRole('button', { name: '실제 지급액 미확인 3건 보기' }));
-  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
-  expect(await screen.findByRole('cell', { name: '검토' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '실제 지급액 미확인 필터 해제' }));
-  await screen.findByText('초안');
+  await clickAndSettle(screen.getByRole('checkbox', { name: '금액 불일치만' }));
+  paymentCell('초안');
+  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  paymentCell('부분 지급');
+  await clickAndSettle(screen.getByRole('button', { name: '실제 지급액 미확인 3건 보기' }));
+  await clickAndSettle(await screen.findByRole('button', { name: '다시 시도' }));
+  paymentCell('검토');
+  await clickAndSettle(screen.getByRole('button', { name: '실제 지급액 미확인 필터 해제' }));
+  paymentCell('초안');
   const first = '/api/instructor-payments?page=1&size=20&keyword=&organizationId=fixture-organization&mismatchOnly=true';
   const missing = first + '&missingAmount=actualPaid';
   expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([

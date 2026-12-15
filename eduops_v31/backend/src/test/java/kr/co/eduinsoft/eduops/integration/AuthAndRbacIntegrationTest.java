@@ -300,6 +300,8 @@ class AuthAndRbacIntegrationTest {
         var session = loginAs("super.tester", "TestPass!2026#");
         var properties = new EduOpsProperties();
         properties.getClamav().setHost(System.getenv("EDUOPS_TEST_CLAMAV_HOST"));
+        String testPort = System.getenv("EDUOPS_TEST_CLAMAV_PORT");
+        if (testPort != null) properties.getClamav().setPort(Integer.parseInt(testPort));
         var scanner = new AtomicReference<>(new ClamAvScanner(properties));
         scanner.get().ping();
         doAnswer(call -> scanner.get().scan(call.getArgument(0))).when(clamAv).scan(any());

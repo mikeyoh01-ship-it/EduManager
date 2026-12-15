@@ -1,0 +1,12 @@
+# Local Prometheus-only review. Keep the full image for installations using Tempo.
+ARG GRAFANA_IMAGE=eduops-grafana:review-v51-1215
+FROM ${GRAFANA_IMAGE}
+USER root
+RUN set -eu; \
+    cd /usr/share/grafana/data/plugins-bundled; \
+    test -f tempo/plugin.json; \
+    test -f prometheus/plugin.json; \
+    rm -rf tempo; \
+    test ! -e tempo
+USER 472
+RUN test "$(id -u)" = 472 && grafana --version

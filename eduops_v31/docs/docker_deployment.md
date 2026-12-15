@@ -51,6 +51,21 @@ python ops/docker/export-image-review.py backend/target/os-report backend/target
 
 ### 모니터링과 백업 도구 재검사
 
+#### Prometheus 전용 Grafana 비교 검사
+
+아래 OS 갱신본 `eduops-grafana:review-v51-1215`과 웹 강화 후보를 먼저 준비한다. 별도 이미지에서 번들 Tempo 플러그인을 제외하므로 Tempo 데이터 소스나 추적 조회를 사용하는 환경에는 적용하지 않는다. 이 검사는 내부 네트워크의 임시 Webhook 수신기만 사용한다.
+
+```powershell
+docker build -f ops/docker/Dockerfile.grafana-metrics-review -t eduops-grafana:metrics-v51 ops/docker
+if ($LASTEXITCODE) { throw 'Grafana review build failed' }
+./ops/docker/verify-openbao.ps1 -BaoImage eduops-bao:review-v51-p1
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:roles-hardened-v51 -DbImage eduops-db:review-v51-1215 -Monitoring -GrafanaImage eduops-grafana:metrics-v51
+```
+
+`-GrafanaImage`를 생략하면 기존 전체 플러그인 이미지로 검증한다. 기본 Compose와 운영 설정은 유지한다.
+
+#### 전체 플러그인 및 백업 도구 검사
+
 12월 15일 [검수 후보](release_review_v51.md)는 운영 승인 전이다. eduops_v31에서 로컬 이미지와 검사 DB를 준비한 뒤 실행한다. 검사 폴더는 매번 새로 지정한다.
 
 ```powershell
@@ -81,6 +96,24 @@ docker build -f ops/docker/Dockerfile.db -t eduops-db:qa-v51 .
 
 스크립트는 내부망에 임시 서비스를 만들고 합성 자격증명으로 V51 마이그레이션, 실행 계정의 DDL 제한, 준비 상태, Apache 화면과 CSRF 응답을 확인한다. 호스트 포트를 공개하지 않는다. 검증 후 임시 컨테이너와 네트워크를 정리하며 빌드한 이미지는 남긴다. [검사 범위와 인수 조건](release_review_v51.md)을 확인한다.
 
+### 일반 배포와 이관 검토 이미지 분리
+
+기본 Compose는 `eduops-app:${EDUOPS_TAG}`를 사용한다. 추가 구성은 같은 태그에서도 `eduops-app-review:${EDUOPS_TAG}`로 빌드한다. 기존에 이관 검토용으로 쓴 태그를 일반 배포에 재사용할 때는 기본 이미지를 다시 빌드하고 아래 검사로 확인한다. Dockerfile의 빌드 단계에서만 이관 소스를 읽을 수 있도록 BuildKit을 사용한다. 기본 이미지에서도 Flyway 스키마 변경은 동작한다.
+
+같은 작업본에서 아래 두 후보를 빌드한다. `verify-runtime-split.ps1`은 Compose 설정과 이미지 내부 파일을 확인하며 서비스를 기동하지 않는다. 통합 검사는 앞서 준비한 웹 강화본, DB와 Grafana 검토본을 사용한다.
+
+```powershell
+docker build -f ops/docker/Dockerfile.backend -t eduops-app:runtime-qa-v51 .
+if ($LASTEXITCODE) { throw 'Runtime build failed' }
+docker build --build-arg MIGRATION_REVIEW=true -f ops/docker/Dockerfile.backend -t eduops-app-review:runtime-qa-v51 .
+if ($LASTEXITCODE) { throw 'Review build failed' }
+./ops/docker/verify-runtime-split.ps1 -RuntimeImage eduops-app:runtime-qa-v51 -ReviewImage eduops-app-review:runtime-qa-v51
+./ops/docker/verify-images.ps1 -AppImage eduops-app:runtime-qa-v51 -WebImage eduops-web:roles-hardened-v51 -DbImage eduops-db:review-v51-1215 -Monitoring -GrafanaImage eduops-grafana:metrics-v51
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:runtime-qa-v51 -WebImage eduops-web:roles-hardened-v51 -DbImage eduops-db:review-v51-1215 -MigrationReview
+```
+
+검토 종료 시 원본과 이력을 보존하고 이관 추가 구성을 제외한 기본 이미지로 앱을 다시 생성한다. 이전의 공용 태그에 남아 있는 이관용 이미지를 일반 서비스에 사용하지 않는다.
+
 ### 이관 검토 이미지 격리 검사
 
 기존 검사에 쓰는 DB·OpenBao·ClamAV 이미지를 준비한다. 빌드 시 예시 설정의 기본 태그와 겹치지 않게 별도 태그를 지정한다. 아래 경로는 Compose 구문 검사용이며 실제 폴더를 연결하거나 Compose 서비스를 시작하지 않는다.
@@ -90,7 +123,7 @@ $env:EDUOPS_TAG='migration-qa-v51'
 $env:MIGRATION_REVIEW_DIR='/srv/eduops-test-fixtures'
 docker compose --env-file ops/docker/.env.example -f ops/docker/compose.yaml -f ops/docker/compose.migration-review.yaml build app web
 if ($LASTEXITCODE) { throw 'Image build failed' }
-./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:migration-qa-v51 -DbImage eduops-db:review-v51-1215 -MigrationReview
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:migration-qa-v51 -DbImage eduops-db:review-v51-1215 -MigrationReview
 ```
 
 검사기는 임시 Docker 볼륨에 가상 교육 13건과 지급 26건을 만든다. 앱에서 원본은 읽기만 가능하고 이력 폴더에는 쓸 수 있어야 한다. Apache를 경유해 비로그인·CSRF 누락 요청 차단, 반려와 재승인, 순번 충돌, 이력 및 감사 기록을 검사한다. 비교 결과는 전부 일치, 지급 1건·26원 누락, 잘못된 결과 파일의 세 경우로 확인한다. 검사 전용 클라이언트는 내부 HTTP에서만 쿠키를 메모리에 보관한다. 브라우저의 HTTPS 쿠키 처리와 대상 호스트의 SELinux 권한은 별도로 확인한다. [실제 배치 연결과 해제 절차](migration_review.md)를 참고한다.
@@ -102,7 +135,7 @@ if ($LASTEXITCODE) { throw 'Image build failed' }
 ```powershell
 npm.cmd install --ignore-scripts --no-audit --no-fund --no-save --prefix frontend/target/browser-qa playwright@1.65.2
 node frontend/target/browser-qa/node_modules/playwright/cli.js install chromium --only-shell
-./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:migration-qa-v51 -DbImage eduops-db:review-v51-1215 -BrowserReview
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:migration-qa-v51 -DbImage eduops-db:review-v51-1215 -BrowserReview
 ```
 
 `-BrowserReview`는 별도의 가상 배치를 만들고 검사 중에만 Apache를 127.0.0.1의 임의 포트에 연결한다. 가상 계정으로 로그인할 수 있으므로 신뢰할 수 있는 단독 검증 PC에서 실행한다. 실제 원본이나 운영 서비스를 연결하지 않는다. 기본 API 검사는 별도로 `-MigrationReview`로 실행한다.
@@ -115,7 +148,7 @@ Chromium에서 관리자 메뉴 진입, 입력 누락 안내, 반려, 두 탭 �
 
 ```powershell
 $images = @{
-    AppImage = 'eduops-app:migration-qa-v51'
+    AppImage = 'eduops-app-review:migration-qa-v51'
     WebImage = 'eduops-web:migration-qa-v51'
     DbImage = 'eduops-db:review-v51-1215'
 }
@@ -128,6 +161,32 @@ $images = @{
 - `-QuickSession`은 검사용 앱 컨테이너에만 1분 제한을 적용한다. 35초 간격의 조회 두 번이 성공하고 이후 65초 동안 요청을 멈추면 재조회가 거부돼야 한다. 기본 검사는 서버 시간 설정을 변경하지 않고 15분 5초 동안 요청을 멈춘다.
 - 실제 호스트 Apache와 Certbot 인증서 체인, 도메인, 갱신, 브라우저의 기본 신뢰 여부는 운영 인수 환경에서 별도 확인한다. 이 명령은 운영 호스트에 접속하지 않는다.
 
+### 최신 웹 화면을 유지한 패키지 조정 검증
+
+아래 역할 검사에 사용하는 `eduops-web:roles-qa-v51`을 먼저 준비한다. 검토용 Dockerfile의 기본 웹 태그는 이전 검수본이므로 입력 태그를 명시한다. 모듈을 사용하는 운영 설정이 있는지 별도 확인한다.
+
+```powershell
+docker build --target web --build-arg WEB_IMAGE=eduops-web:roles-qa-v51 -f ops/docker/Dockerfile.review -t eduops-web:roles-hardened-v51 ops/docker
+if ($LASTEXITCODE) { throw 'Web review build failed' }
+function Get-EduOpsWebManifest([string]$Image) {
+    $files = docker run --rm --network none --entrypoint sh $Image -ec 'cd /usr/local/apache2; find htdocs conf -type f -exec sha256sum {} +'
+    if ($LASTEXITCODE -or !$files) { throw 'Web manifest failed' }
+    return $files
+}
+$before = Get-EduOpsWebManifest eduops-web:roles-qa-v51
+$after = Get-EduOpsWebManifest eduops-web:roles-hardened-v51
+if (Compare-Object $before $after -CaseSensitive) { throw 'Web files changed' }
+$images = @{
+    AppImage = 'eduops-app-review:migration-qa-v51'
+    WebImage = 'eduops-web:roles-hardened-v51'
+    DbImage = 'eduops-db:review-v51-1215'
+}
+./ops/docker/verify-images.ps1 @images -RenewalReview
+./ops/docker/verify-images.ps1 @images -RoleReview
+```
+
+두 검사는 별도 임시 DB를 사용한다. 기존 웹으로 대조할 때는 `WebImage`만 `eduops-web:roles-qa-v51`로 되돌린다. 기본 Compose 설정과 운영 태그는 유지한다.
+
 ### HTTPS 역할별 메뉴와 조회 권한 검사
 
 위 검토용 앱·DB 이미지와 Chromium을 준비하고 현재 소스에서 웹 이미지를 빌드한다.
@@ -135,7 +194,7 @@ $images = @{
 ```powershell
 docker build -f ops/docker/Dockerfile.web -t eduops-web:roles-qa-v51 .
 if ($LASTEXITCODE) { throw 'Image build failed' }
-./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -RoleReview
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -RoleReview
 ```
 
 검사는 임시 DB에 기본 역할별 가상 계정을 만든다. 동일한 브라우저에서 로그아웃 후 다음 계정으로 전환하며 14개 메뉴를 대조한다. 교육 재무 집계, 엑셀 이력, 이관 검토, 직원, 역할, 감사 이력의 조회 응답을 확인하고 제한된 관리자 주소를 직접 열어 접근 거부 화면과 데이터 표 부재를 확인한다. 마지막으로 임시 DB의 조회 직원에게 엑셀 조회·실행 권한을 추가하고 슈퍼관리자 전용 제한을 다시 검사한다. 실제 권한표는 변경하지 않는다.
@@ -157,7 +216,7 @@ if ($LASTEXITCODE) { throw 'Image build failed' }
 위 역할 검사와 동일한 이미지와 Chromium을 준비한 뒤 아래 명령을 별도로 실행한다.
 
 ```powershell
-./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -BusinessReview
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -BusinessReview
 ```
 
 임시 V51 DB에 가상 교재, 공급처, 강사 배정, 지급대상을 만든다. 내부망 클라이언트에서 7개 역할의 등록과 수정, 일반 열과 재무 열의 CSV 응답을 검사한다. 허용된 변경은 작업 종류와 계정별 성공 감사 이력에 대조한다. HTTPS Chromium에서 같은 가상 자료를 조회해 등록·수정 버튼과 CSV 파일 내용을 확인한다.
@@ -176,7 +235,7 @@ if ($LASTEXITCODE) { throw 'Image build failed' }
 앞의 역할 검사와 동일한 이미지, Chromium을 준비하고 아래 명령을 실행한다.
 
 ```powershell
-./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -PaymentReview
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -PaymentReview
 ```
 
 임시 DB에서만 요청자에게 승인 역할을 겸임시키고 정산 담당자에게 가상 지급대상 한 건의 계좌 버전 연결 권한을 준다. 검사용 앱에서만 `fixture-v27`을 허용한다. 계좌 버전은 모의 암호문이고 검토 금액은 동작 확인용이다. 실제 세무 정책이나 계좌 유효성을 검증하지 않는다.
@@ -190,7 +249,7 @@ if ($LASTEXITCODE) { throw 'Image build failed' }
 위 지급 검사와 같은 이미지와 Chromium을 준비한다. 프로젝트 루트에서 별도 실행한다.
 
 ```powershell
-./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -TaxReview
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -TaxReview
 ```
 
 검사용 서버와 임시 DB에서만 가상 세무 버전 `fixture-v27`과 모의 계좌 버전을 사용한다. 검증 자료는 `ops/docker/check_tax.py`에 있다. 5개 유형의 입력 사례 9건으로 기본 강사료·교안비·기타 금액·실비의 합산과 부가세 포함·별도 처리, 총지급액에서 소득세와 지방소득세를 뺀 실지급액을 대조한다. 세액과 원천징수 기준액은 미리 정한 입력값이다. 세율, 과세 대상과 절사 기준의 적정성은 별도 승인이 필요하다.
@@ -202,7 +261,7 @@ if ($LASTEXITCODE) { throw 'Image build failed' }
 위 역할별 검사와 같은 이미지와 Chromium을 준비한다. 프로젝트 루트에서 실행한다.
 
 ```powershell
-./ops/docker/verify-images.ps1 -AppImage eduops-app:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -RenewalReview
+./ops/docker/verify-images.ps1 -AppImage eduops-app-review:migration-qa-v51 -WebImage eduops-web:roles-qa-v51 -DbImage eduops-db:review-v51-1215 -RenewalReview
 ```
 
 검사용 앱에만 3초 주기를 지정한다. 임시 DB의 한국 날짜를 기준으로 가상 계약 7건을 만들고 실제 예약 작업이 업무를 생성할 때까지 기다린다. 업무를 직접 삽입하거나 운영 스케줄을 변경하지 않는다.
@@ -247,9 +306,13 @@ docker pull restic/restic:0.18.0
 ```
 
 1. 예시 환경으로 Compose 기본 구성과 백업·마이그레이션 조합을 검사한다. 임시 마운트와 모의 Docker 명령으로 백업 경로가 루트이거나 미마운트 상태일 때, 실행 중인 DB가 다른 저장소를 참조할 때 백업이 중단되는지 확인한다.
-2. 임시 PostgreSQL 17에 암호화된 pgBackRest 전체 백업을 만들고 이후 변경을 WAL로 보관한다. 앱에서 가상 PNG를 등록한다. OpenBao가 TLS와 AppRole로 파일 키를 보호한다. 이 검사에서는 ClamAV 판정만 모의 처리한다.
-3. 파일과 키가 바뀌지 않는 동안 OpenBao Raft 스냅샷을 만들고 가상 결제 900원을 저장한 후 복구 지점 `eduops_consistent`를 생성한다. 이후 77원을 추가하고 아카이브를 확인한다. restic으로 스냅샷과 암호화된 파일을 백업하고 `check --read-data` 후 새 경로에 복원해 SHA-256을 비교한다.
+2. 앱에서 가상 PNG를 등록한다. OpenBao가 TLS와 AppRole로 파일 키를 보호한다. 이 검사에서는 ClamAV 판정만 모의 처리한다. 첨부 등록 후 임시 PostgreSQL 17에 암호화된 pgBackRest 전체 백업을 만들고 이후 변경을 WAL로 보관한다.
+3. 파일과 키가 바뀌지 않는 동안 OpenBao Raft 스냅샷을 만들고 restic으로 스냅샷과 암호화된 파일을 백업해 `check --read-data`를 실행한다. 가상 결제 900원을 저장한 후 복구 지점 `eduops_consistent`를 생성한다. 이후 77원을 추가하고 WAL 보관을 확인한다. 기존 임시 DB와 OpenBao를 중지한 뒤 restic으로 새 경로에 복원해 SHA-256을 비교한다.
 4. 새 PostgreSQL에 지정 시점까지 복구해 900원 한 건과 첨부 메타데이터 한 건을 확인한다. 새 OpenBao에 스냅샷을 복원하고 최초 테스트 키로 봉인을 해제한다. Flyway가 꺼진 새 앱 프로세스에서 MockMvc로 로그인하고 복원 경로의 파일을 다운로드해 원본 바이트와 DB의 SHA-256을 대조한다.
+
+성공 시 `RECOVERY_MS`에 단계별 경과 시간이 밀리초로 출력된다. `stopToVerifiedDownload`는 중지 요청부터 복원 후 앱 다운로드 테스트 종료까지의 전체 시간이다. 개별 단계와 중복 합산하지 않는다. Maven 테스트 기동과 Docker 명령 처리 시간도 포함한다.
+
+별도 검사 `./ops/docker/verify-db-restart.ps1 -DbImage eduops-db:review-v51-1215`는 Compose의 DB 재시작 정책을 확인하고 독립된 임시 DB에 같은 정책을 적용한다. 가상 금액을 커밋한 뒤 PostgreSQL을 즉시 종료한다. Docker가 한 번 재시작한 후 복구 완료 상태와 금액을 확인하기까지의 시간이 `DB_RESTART_MS`다. 이 검사는 DB 볼륨이 남아 있는 상황만 다룬다. 백업 복구는 담당자가 복구 지점을 정하고 별도 절차를 시작해야 한다.
 
 정상 종료 시 임시 컨테이너와 익명 볼륨을 정리한다. 이 훈련에서는 일회용 자격증명, 단일 봉인 해제 키, 가상 데이터만 사용한다. 운영에서는 독립 백업 장치와 키의 별도 보관, 운영 인증서, 다인 봉인 해제, 실제 장애 알림과 RPO/RTO를 인수 환경에서 별도 검증한다. 운영 볼륨에 이 훈련의 복구 명령을 실행하지 않는다.
 
@@ -373,7 +436,32 @@ ProxyPassReverse / http://127.0.0.1:18080/
 ```
 mod_proxy/mod_proxy_http/mod_headers 사용, `apachectl configtest` 후 reload, 필요 시 승인된 SELinux httpd_can_network_connect 정책 사용. 80 ACME/리다이렉트, 443 HTTPS. 실제 SSL 갱신 dry-run과 외부 포트 스캔 수행. Grafana는 관리망 SSH 터널에서만 접속: `ssh -L 13000:127.0.0.1:13000 admin@서버` 후 브라우저 localhost:13000. 공개 프록시 금지. node_exporter는 호스트 native 설치 후 내부 수집 경로/ACL 구성; 현재 Compose에는 미포함. Fail2ban은 호스트 Apache 접근 로그 및 앱의 안전한 인증 실패 로그를 연계하고 신뢰 IP 추출을 검증한다.
 
-운영 호스트의 `preflight.sh`는 파일을 변경하거나 서비스를 기동하지 않는다. 설정 누락, 미교체 예시 값, 일부 비밀 환경변수, 백업 마운트, 저장소 암호화 설정, OpenBao 인증서의 신뢰 체인·호스트 이름·키 일치와 Compose 구성을 검사한다. 정상 종료 후에도 이미지 승인, 실행 계정의 파일 접근 권한, 물리적 백업 장치 분리와 실제 서비스 연결은 별도 확인한다.
+### 운영 호스트 사전점검
+
+`ops/docker`에서 `sudo bash ./preflight.sh`를 실행한다. 호스트의 Python 3 표준 라이브러리와 같은 폴더의 `check-compose-preflight.py`를 사용한다. 일반 앱 이미지에는 Python이 필요 없다. 파일을 변경하거나 서비스를 기동하지 않는다. 설정 누락, 미교체 예시 값, 일부 비밀 환경변수, 백업 마운트, 저장소 암호화 설정, OpenBao 인증서의 신뢰 체인·호스트 이름·키 일치를 검사한다.
+
+기본·백업 구성과 DB 변경용 추가 구성을 각각 `docker compose config --format json`으로 해석한다. 결과는 검사기에 직접 전달한다. 전체 설정이나 비밀값을 로그에 저장하지 않는다.
+
+| 검사 항목 | 통과 조건 |
+|---|---|
+| 백업 | DB의 실제 쓰기 경로가 점검한 `BACKUP_DIR/pgbackrest`와 일치하고 pgBackRest 설정 파일은 읽기 전용 |
+| 일반 앱 | `eduops-app` 이미지, 이관 검토 빌드·루트·전용 마운트 제외, 읽기 전용 루트, 권한 상승 방지 및 추가 권한 없음 |
+| 일반 실행 | `secrets/app` 읽기 전용, DB 계정과 Flyway 초기 SQL에 마이그레이션용 재정의 없음 |
+| DB 변경 | `secrets/migrate` 읽기 전용, `edu_migrate` 계정과 `SET ROLE edu_owner` 설정 |
+
+`BLOCK` 또는 비정상 종료 시 해당 구성을 수정하고 재검사한다. 환경변수로 백업 위치가 덮어써졌다면 실제 마운트와 `.env`가 가리키는 경로를 먼저 대조한다. 정상 종료 후에도 [배포 승인 체크리스트](release_approval_v51.md)에 따라 이미지 내용과 승인 여부, 실행 계정의 파일 접근 권한, 물리적 백업 장치 분리 및 실제 연결을 별도 확인한다.
+
+격리 회귀 시험은 아래와 같이 검토용 이미지와 임시 파일 시스템을 사용한다. 모의 Docker 명령을 실행하기 위해 테스트 컨테이너의 `/tmp`에만 실행을 허용한다.
+
+```bash
+# ops/docker
+docker run --rm --pull=never --network none --read-only --user 0 \
+  --tmpfs /tmp:rw,exec,nosuid,nodev --tmpfs /mounted \
+  -v "$PWD/preflight.sh:/preflight.sh:ro" \
+  -v "$PWD/check-compose-preflight.py:/check-compose-preflight.py:ro" \
+  -v "$PWD/recovery/preflight-test.sh:/test.sh:ro" \
+  --entrypoint bash eduops-app-review:runtime-qa-v51 /test.sh
+```
 
 ## 6. 영속성, 백업, 복구
 

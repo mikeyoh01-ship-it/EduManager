@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ModalProps } from 'antd';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -491,15 +491,21 @@ it('returns to the last available page when the sorted list shrinks', async () =
 
   render(<MemoryRouter initialEntries={['/course-runs?year=2025&season=WINTER']}><CourseRunPage /></MemoryRouter>);
   expect(await screen.findByText('기본 1페이지')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '과정명' }));
-  expect(await screen.findByText('정렬 1페이지')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '다음' }));
-  expect(await screen.findByText('정렬 2페이지')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  const nextButton = () => {
+    const button = screen.getByText('다음').closest('button');
+    if (!button) throw new Error('Missing next page button');
+    expect(button).toHaveAccessibleName('다음');
+    return button;
+  };
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '과정명' })); });
+  expect(screen.getByText('정렬 1페이지')).toBeVisible();
+  await act(async () => { fireEvent.click(nextButton()); });
+  expect(screen.getByText('정렬 2페이지')).toBeVisible();
+  await act(async () => { fireEvent.click(nextButton()); });
 
   expect(await screen.findByText('갱신 2페이지', {}, { timeout: 10000 })).toBeVisible();
   expect(screen.getByText('2 / 2')).toBeVisible();
-  expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+  expect(nextButton()).toBeDisabled();
   expect(apiRequest).toHaveBeenLastCalledWith('/api/course-runs?page=2&size=20&sort=courseName%2Casc&year=2025&season=WINTER',
     expect.objectContaining({ signal: expect.any(AbortSignal) }));
 });

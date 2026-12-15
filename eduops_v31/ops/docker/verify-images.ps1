@@ -4,8 +4,12 @@ param([string]$AppImage='eduops-app:qa-v51', [string]$WebImage='eduops-web:qa-v5
       [string]$BaoImage='eduops-bao:review-v51-p1', [string]$ClamImage='clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd',
       [string]$DbImage='postgres:17-bookworm', [switch]$Monitoring, [switch]$MigrationReview,
       [switch]$BrowserReview, [switch]$HttpsReview, [switch]$QuickSession, [switch]$RoleReview,
-      [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview)
+      [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview,
+      [ValidateNotNullOrEmpty()][string]$GrafanaImage='eduops-grafana:review-v51-1215')
 $ErrorActionPreference = 'Stop'
+if ($PSBoundParameters.ContainsKey('GrafanaImage') -and !$Monitoring) {
+    throw 'GrafanaImage requires Monitoring.'
+}
 if ($RenewalReview) {
     if ($RoleReview -or $BusinessReview -or $PaymentReview -or $TaxReview) { throw 'Run RenewalReview separately.' }
     $RoleReview = $true
@@ -238,7 +242,7 @@ try {
         Write-Output 'Migration review permissions, decisions, conflict, comparison and audit passed.'
     }
     if ($Monitoring) {
-        & "$PSScriptRoot/monitoring/check.ps1" -NetworkId $network -Database $db -Client $app
+        & "$PSScriptRoot/monitoring/check.ps1" -NetworkId $network -Database $db -Client $app -GrafanaImage $GrafanaImage
     }
 } finally {
     foreach ($id in @($web,$app,$bao,$scanner,$db,$holder)) {

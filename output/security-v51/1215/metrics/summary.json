@@ -1,0 +1,113 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 19:30:08.290311424 +0000 UTC\n  NextUpdate: 2026-12-15 19:30:08.290311083 +0000 UTC\n  DownloadedAt: 2026-12-15 00:35:55.488763787 +0000 UTC",
+    "started": "2026-12-15T04:14:00.123863+00:00",
+    "scope": "OS and application libraries",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-grafana:metrics-v51",
+        "id": "sha256:e35f24545c8eba1b2ab1a490cea42cceef749f3914aa25664bc93baefcffb5b6",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 1906,
+        "severity": {
+          "UNKNOWN": 121,
+          "MEDIUM": 15
+        },
+        "withFix": {
+          "UNKNOWN": 121,
+          "MEDIUM": 15
+        },
+        "report": "e35f24545c8eba1b2ab1a490cea42cceef749f3914aa25664bc93baefcffb5b6.json",
+        "sha256": "735c62b74587c926e9946a95bd9492ac5a9a8f4a06f95b7b87ba0d45ccc1106d",
+        "targets": [
+          {
+            "target": "/input.tar (alpine 3.24.4)",
+            "type": "alpine",
+            "packages": 29
+          },
+          {
+            "target": "usr/share/grafana/bin/grafana",
+            "type": "gobinary",
+            "packages": 515
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 137
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 106
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 87
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 83
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 88
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 79
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 80
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 197
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 91
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 75
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 73
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 106
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 87
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 73
+          }
+        ]
+      }
+    ]
+  }
+]

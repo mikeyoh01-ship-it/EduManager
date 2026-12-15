@@ -10,11 +10,19 @@ RUN chmod +x mvnw \
     && mkdir /out && cp "$1" /out/app.jar
 FROM ${JAVA_BASE}
 ARG MIGRATION_REVIEW=false
-COPY ops/migration/*.py /opt/eduops/migration/
 # Refresh installed runtime packages together, including the matching libc and locale packages.
-RUN apt-get update && apt-get -y --no-install-recommends upgrade \
+RUN --mount=type=bind,source=ops/migration,target=/mnt/migration \
+    case "$MIGRATION_REVIEW" in true|false) ;; *) exit 2 ;; esac \
+    && apt-get update && apt-get -y --no-install-recommends upgrade \
     && apt-get install -y --no-install-recommends curl \
-    && if [ "$MIGRATION_REVIEW" = true ]; then apt-get install -y --no-install-recommends python3 && python3 -c 'import sys; assert sys.version_info >= (3,11)'; fi \
+    && if [ "$MIGRATION_REVIEW" = true ]; then \
+         apt-get install -y --no-install-recommends python3 \
+         && python3 -c 'import sys; assert sys.version_info >= (3,11)' \
+         && install -d /opt/eduops/migration \
+         && install -m 0644 /mnt/migration/*.py /opt/eduops/migration/; \
+       else \
+         ! command -v python3 && test ! -e /opt/eduops/migration; \
+       fi \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 10001 eduops && useradd -u 10001 -g 10001 -M eduops \
     && install -d -m 0700 -o 10001 -g 10001 /var/lib/eduops/files

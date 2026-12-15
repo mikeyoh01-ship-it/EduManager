@@ -1,6 +1,7 @@
 # Opt in only on the migration review host. Keep source files read-only.
 services:
   app:
+    image: eduops-app-review:${EDUOPS_TAG:?required}
     build:
       args:
         MIGRATION_REVIEW: "true"

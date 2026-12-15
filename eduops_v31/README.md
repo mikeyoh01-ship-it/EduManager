@@ -4,15 +4,14 @@
 
 ## 개발 검증
 
-프런트엔드는 `frontend/`에서 아래 명령을 실행한다. 로컬과 CI 모두 `vitest.config.ts`에서 동시 실행 수를 2개로 제한하며 테스트별 기본 제한 시간은 25초다.
+프런트엔드는 `frontend/`에서 아래 명령을 실행한다. `npm run verify`는 타입 검사, 전체 테스트, 배포 빌드, 번들 검사를 차례로 실행하며 실패한 단계에서 중단한다.
 
 ```sh
 npm ci
-npm run typecheck
-npm run test:ci
-npm run check:bundles
-npm run build
+npm run verify
 ```
+
+테스트만 실행하려면 `npm run test:ci`를 사용한다. 로컬과 CI 모두 일반 파일은 최대 2개씩 병렬 실행한다. 렌더링 작업이 많은 `CourseRunPage.test.tsx`와 `InstructorPaymentPage.test.tsx`는 일반 파일이 끝난 뒤 각각 별도 순서로 실행한다. 테스트별 기본 제한 시간은 25초다. `npx vitest list --filesOnly`로 그룹별 파일 목록을 확인할 수 있다.
 
 `npm run check:bundles`는 디스크에 결과를 쓰지 않고 배포용 번들을 분석한다. 세션 확인, 로그인, 인증 후 공통 화면에 필요한 자바스크립트의 누적 크기와 gzip 크기를 바이트 단위로 출력한다. 로그인과 인증 후 공통 화면의 수치는 각각 세션 확인 코드를 포함하므로 서로 더하지 않는다. 개별 업무 화면은 별도로 로드한다.
 

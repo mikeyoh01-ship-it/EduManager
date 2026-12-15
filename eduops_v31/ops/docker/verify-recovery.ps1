@@ -10,6 +10,13 @@ $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path (Join-Path $PSScriptRoot '../../backend')).Path
 $checks = (Resolve-Path (Join-Path $PSScriptRoot 'recovery')).Path
 $store = $db = $bao = $app = $null
+$times = [ordered]@{}
+$timer = [Diagnostics.Stopwatch]::new()
+function Complete-RecoveryPhase([string]$Name) {
+    $times[$Name] = $timer.ElapsedMilliseconds
+    Write-Output "Phase $Name $($times[$Name]) ms"
+    $timer.Restart()
+}
 function Invoke-RecoveryDocker {
     & docker @args
     if ($LASTEXITCODE -ne 0) { throw "Docker $($args[0]) failed (exit $LASTEXITCODE)." }
@@ -45,16 +52,33 @@ try {
     Invoke-RecoveryDocker exec $bao sh /check/bao.sh prepare
     $app = Invoke-RecoveryDocker run @common -v "${backend}:/source:ro" -v "${MavenCache}:/cache:ro" -w /work --entrypoint sleep maven:3.9-eclipse-temurin-21 1800
     Invoke-RecoveryDocker exec $app bash /check/app.sh upload
+    $files = @('run','--rm','--pull=never','--network','none','--volumes-from',$store,'-v',"${checks}:/check:ro",'--entrypoint','sh',$ResticImage,'/check/files.sh')
+    $timer.Start()
+    Invoke-RecoveryDocker exec $db bash /check/db.sh backup
+    Complete-RecoveryPhase 'dbFullBackup'
     Invoke-RecoveryDocker exec $bao sh /check/bao.sh snapshot
+    Complete-RecoveryPhase 'raftSnapshot'
+    Invoke-RecoveryDocker @files backup
+    Complete-RecoveryPhase 'resticBackupAndCheck'
     Invoke-RecoveryDocker exec $db bash /check/db.sh point
+    Complete-RecoveryPhase 'pointAndWalCheck'
+    $recovery = [Diagnostics.Stopwatch]::StartNew()
     Invoke-RecoveryDocker stop -t 3 $db $bao | Out-Null
     $db = $bao = $null
-    Invoke-RecoveryDocker run --rm --pull=never --network none --volumes-from $store -v "${checks}:/check:ro" --entrypoint sh $ResticImage /check/files.sh
+    Complete-RecoveryPhase 'stopOriginals'
+    Invoke-RecoveryDocker @files restore
+    Complete-RecoveryPhase 'resticRestoreAndVerify'
     $db = Start-RecoveryDatabase
     Invoke-RecoveryDocker exec $db bash /check/db.sh restore
+    Complete-RecoveryPhase 'dbRestoreAndVerify'
     $bao = Start-RecoveryTransit
     Invoke-RecoveryDocker exec $bao sh /check/bao.sh restore
+    Complete-RecoveryPhase 'raftRestoreAndUnseal'
     Invoke-RecoveryDocker exec $app bash /check/app.sh download
+    $recovery.Stop()
+    Complete-RecoveryPhase 'appDownloadTest'
+    $times['stopToVerifiedDownload'] = $recovery.ElapsedMilliseconds
+    Write-Output ('RECOVERY_MS ' + ($times | ConvertTo-Json -Compress))
     Write-Output 'Coordinated database, Raft and attachment recovery passed.'
 } finally {
     foreach ($id in @($app,$bao,$db,$store)) {

@@ -179,7 +179,9 @@ describe('Authenticated routes', () => {
     fireEvent.change(await screen.findByLabelText('아이디'), { target: { value: 'fixture' } });
     fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'fixture-password' } });
     expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/auth/me']);
-    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '로그인' })); });
+    // The authenticated router and the requested page are separate lazy imports.
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(await screen.findByText('링크로 조회한 교육', {}, { timeout: 10000 })).toBeVisible();
     expect(request.mock.calls.map(([url]) => url)).toContain('/api/course-runs?page=1&size=20&year=2025&season=WINTER');
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));

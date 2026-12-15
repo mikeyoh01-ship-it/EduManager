@@ -33,9 +33,17 @@ git push -u origin feature/course-master
 # GitHub에서 PR 생성 및 승인 후 merge
 ```
 ## 4. CI/CD 및 GHCR
-`ops/github/ci.yml.example`, `release.yml.example`은 비활성 템플릿이다. backend/frontend 구현, Maven wrapper, package-lock, typecheck/test:ci scripts, 테스트 DB 및 mock OpenBao를 준비한 뒤 `.github/workflows/ci.yml`, `release.yml`로 복사한다. CI에는 `contents: read`를 부여한다. 릴리스의 검증 작업은 `contents: read`와 `actions: read`를 사용하고, 발행 작업은 `contents: read`와 `packages: write`를 사용한다. 외부 Action은 검증한 full commit SHA로 고정하고 Dependabot/보안 패치 정책 설정. PostgreSQL17 migration 통합시험과 Playwright, SCA, secret scan, SBOM, 이미지 스캔을 실제 CI에 추가하여 통과하도록 한다. 제공 템플릿은 빌드 검사 중심이며 이 모든 테스트가 이미 구현된 것은 아니다. PR에서 운영 credential 사용 금지.
+저장소 루트의 [CI 워크플로](../../.github/workflows/ci.yml)는 `eduops_v31/`에서 명령을 실행한다. 워크플로를 포함하는 커밋이 GitHub에 올라가면 PR과 `main`, `develop`, `feature/**`, `fix/**`, `hotfix/**` 브랜치 푸시를 검사한다. 기본 브랜치에 등록한 뒤 수동 실행도 가능하다. 이전 단일 프로젝트 예시 `ops/github/ci.yml.example`을 덮어쓰지 않는다. 외부 액션은 커밋 SHA로 고정하고 인증 정보 저장을 끈다. 저장소 권한은 `contents: read`로 제한한다.
 
-CI 템플릿은 PostgreSQL 17 테스트 서비스에서 DB 역할을 준비하고 Maven Wrapper 검증을 실행한다. Node 24에서 프런트엔드 의존성 설치, 타입 검사, 테스트, 빌드를 실행하고 기본 Compose 설정을 검사한다. 두 템플릿은 actionlint로 정적 검사했다. GitHub에서 활성화한 뒤 실제 runner에서도 확인한다.
+| 작업 | 검증 범위 |
+|---|---|
+| `frontend` | Node 24에서 `npm ci` 후 `npm run verify`로 타입, 전체 테스트, 배포 빌드, 번들 및 고지문 확인 |
+| `backend` | PostgreSQL 17 임시 서비스에서 역할 준비, Temurin 21과 Maven Wrapper로 기본 테스트 및 MigrationBridgeIT 실행. 합성 서명 전용 ClamAV는 루프백의 임시 포트로 연결. 필수 연동 결과 누락 또는 건너뛴 시험이 있으면 실패 |
+| `deployment-checks` | Python·Node 이관 도구, V48~V51 업그레이드, 교재 결제 이관, 기본·백업·DB 변경·이관 검토 Compose 설정, 임시 파일 기반 사전점검 회귀 시험 |
+
+GitHub Actions에서 대상 커밋과 세 작업의 결론을 함께 확인한다. 실패 시 해당 로그로 원인을 수정하고 변경 커밋에서 다시 검증한다. 로컬 검사는 `actionlint .github/workflows/ci.yml`로 저장소 루트에서 시작한다. Linux에서는 `eduops_v31`에서 `bash ops/github/verify-compose.sh`를 실행할 수 있다. 백엔드 스크립트는 임시 서비스 역할과 테스트 DB 주소를 준비한 CI 전용이다. 운영 비밀정보는 입력하지 않는다.
+
+브라우저 실연동, 의존성·비밀정보·이미지 검사, SBOM 확정, 복구 실측 및 승인 기록은 [운영 승인 체크리스트](release_approval_v51.md)에서 별도 관리한다. CI는 이미지 발행과 배포를 실행하지 않는다. `ops/github/release.yml.example`은 비활성 상태다. 발행 승인 전에는 이 예시의 작업 경로를 현재 저장소 구조에 맞추고 검증 작업의 `actions: read`와 발행 작업의 `packages: write`를 분리해 검토한다.
 
 릴리스는 승인된 `main` 커밋에 태그 생성 → CI 성공 확인 → 수동 릴리스 워크플로 실행 → GHCR 비공개 이미지 발행 → 다이제스트 기록 → 운영 담당자 수동 배포 순서로 진행한다. 릴리스 워크플로는 `v메이저.마이너.패치` 형식의 태그가 `main` 이력에 포함된 커밋을 가리키는지 검사한다. 해당 커밋의 가장 최근 `main` push CI 실행이 성공으로 완료됐을 때만 검증된 SHA에서 이미지를 빌드하고 발행한다. 발행 승인 절차는 저장소 관리자와 확정한다. 이미지와 소스 태그를 일치시키고 운영 배포에는 승인된 버전을 지정한다. GHCR 다운로드는 최소 `read:packages` 권한과 `docker login --password-stdin`을 사용한다. 초기에는 GHCR 없이 태그 소스를 직접 빌드할 수 있다.
 

@@ -2,6 +2,8 @@
 
 2026-12-15 · 로컬 작업본 · 운영 반영 보류
 
+[최신 후보 조합의 잔여 위험 및 운영 승인 체크리스트](release_approval_v51.md)에서 이미지 11개와 우선 검토 공지 44개를 확인할 수 있다. 아래의 개별 검사 기록에는 교체 전 후보도 포함된다.
+
 ## 산정 기준
 
 [개발계획서 14~16절](education_management_plan_v31.md)의 12주 배분을 기준으로 이번 점검에서 주차마다 확인 항목 5개를 선정했다. 한 항목은 1점이며 일부만 확인된 항목은 0점이다. 프로그램 개발은 2~9주차 38/40점(95.0%), 전체 공정은 1~12주차 48/60점(80.0%)이다. 두 지표는 같은 작업을 포함한다. 계획서에 공식 가중치가 없어 이 비율은 점검용 추정치다. 시간 소진율과 실제 남은 작업 기간은 별도로 관리한다.
@@ -22,6 +24,128 @@
 | 12 | 인수 | 배포 이미지 기동, DB·키·첨부파일 격리 복구 | 운영 호스트·인증서·경보 검수, 운영 RPO/RTO 측정, 현업 UAT 승인 | 2/5 |
 
 ## 확인 근거
+
+### 12월 15일 GitHub CI 구성 및 로컬 사전 검증
+
+[워크플로](../../.github/workflows/ci.yml)와 [실행 범위](github_workflow.md)를 추가했다. GitHub에 푸시하거나 원격 실행한 기록은 아직 없다. 승인 대상 커밋에서 세 작업의 성공을 확인하기 전까지 배포 승인은 보류한다.
+
+| 확인 항목 | 로컬 결과 |
+|---|---|
+| 문법 및 설정 | actionlint 1.7.12, 두 Bash 스크립트 구문, 비테스트 DB 주소 거부 확인 |
+| 백엔드 | Java 21·Python 격리 환경에서 Maven 기본 시험 60건과 MigrationBridgeIT 1건 통과. 실패·오류·건너뜀 0건 |
+| ClamAV | 호스트 루프백 자동 할당 포트에서 준비 응답 확인. 격리 Maven 시험은 별도 포트 13310으로 실행 |
+| 결과 판정 | Surefire가 이관 시험 이름에 붙인 `(Path)`를 처리했다. 실제 보고서에서 필수 시험 2건을 확인하고 정상·오류 모의 사례 6건을 검증했다. |
+| 배포 전 검사 | Windows 예시 경로로 Compose 구성 4종 확인. Python 3.12 임시 컨테이너에서 사전점검 회귀 시험 통과 |
+
+로컬 Maven 검증은 캐시와 임시 이미지로 실행했다. GitHub 호스팅 환경의 Maven Wrapper 다운로드, Node 24 의존성 설치와 전체 작업 연결은 미검증이다. 프런트엔드·이관 도구·DB 업그레이드는 아래의 기존 로컬 결과를 참고한다. 운영 데이터 변경과 이미지 발행은 없었다.
+
+### 12월 15일 프런트엔드 병렬 실행 및 자동 품질 검사
+
+최종 로컬 실행에서 **37개 파일 200건이 한 번에 통과**했다. Vitest 실행 시간은 670.86초다. Git에 등록한 테스트 파일과 Vitest가 선택한 목록을 대조해 중복·누락이 없음을 확인했다. 테스트 제한 시간은 유지했고 자동 재시도는 사용하지 않았다.
+
+- 일반 파일 35개를 최대 두 작업자로 실행한 후 교육 개설과 강사 지급 파일은 순서대로 실행한다. jsdom에서 지원하지 않는 스크롤바 가상 요소 조회만 별도 처리한다.
+- 첫 조정 후 197건이 통과했다. 강사 지급의 세무구분, 정렬, 미확인 금액 사례에서 모의 응답의 화면 반영을 기다린 뒤 표 본문 셀의 역할과 표시 여부를 검증하도록 수정했다.
+- 다음 실행에서는 로그인 후 교육 목록 표시 1건이 실패했다. 로그인 처리와 지연 로딩 완료를 기다리도록 변경했다. 이후 실행에서 남은 교육 페이지 이동 시간 초과 1건은 다음 버튼의 검색 범위를 줄이고 페이지 갱신을 기다리는 방식으로 조정했다.
+- [실행 절차](../README.md)의 `npm run verify`에서 타입 검사와 전체 테스트가 통과했다. Windows의 기존 `dist/assets` 갱신 권한 오류로 빌드 단계에서 중단돼 쓰기 권한을 확보한 뒤 `npm run build`와 `npm run check:bundles`를 개별 실행해 통과했다. 최대 단일 JS는 374,782바이트이며 고지문 SHA-256은 이전 검증본과 일치했다.
+
+원격 CI와 백엔드 동시 부하 조건에서의 반복 재현은 미확인이다. 업무 화면 구현, DB 스키마, 운영 설정은 변경하지 않았다.
+
+### 12월 15일 배포 전 회귀 검사
+
+**로컬 회귀 검사 통과 · 운영 반영 보류.** 같은 작업본에서 별도 코드 수정이나 테스트 제한 시간 변경 없이 재검증했다.
+
+| 구분 | 결과 | 실행 범위 |
+|---|---|---|
+| 백엔드 | 60건 통과, 실패·오류·건너뜀 0건 | `ops/docker/verify-backend.ps1`, 오프라인 Maven verify, 임시 PostgreSQL 및 합성 서명을 사용하는 ClamAV |
+| 프런트엔드 순차 재검사 | 37개 파일 200건 통과 | 9개 파일 89건과 28개 파일 111건을 각각 `npm run test:ci -- --maxWorkers=1`에 파일 목록을 지정해 실행 |
+| 이관 도구 | Python 30건, Node.js 4건 통과 | `python -B -m unittest discover -s ops/migration/tests`, `node --test ops/migration/tests/check-candidates.test.mjs` |
+| DB | V48 → V51 통과 | `ops/docker/verify-upgrade.ps1`에서 교재 결제 이관 시험 포함 |
+| 프런트엔드 빌드 | 타입 검사, 배포 빌드, 번들 검사 통과 | 초기 JS 374,782바이트, gzip 122,225바이트. 최대 단일 JS 374,782바이트. 지연 로딩 및 고지문 검사 통과 |
+
+첫 프런트엔드 실행은 다른 검사와 동시에 작업자 2개로 수행해 173건 통과, 27건 실패했다. 시간 초과, 요소 조회·표시 및 모의 응답 오류가 기록됐다. 백엔드 종료 후 실패 파일 전체와 나머지 파일 전체를 작업자 1개로 각각 재실행했다. 두 목록이 겹치지 않고 Git에 등록된 37개 파일과 일치했다. 병렬 실패 원인은 확정되지 않았다. 승인할 커밋에서 기본 병렬 설정으로 CI 재현 여부를 확인한다.
+
+이번 집계는 기본 회귀 시험 범위다. 별도 실연동·성능 시험인 OpenBaoLiveIT, MigrationBridgeIT, RecoveryLiveIT, GridPerformanceIT는 이번 실행에서 다시 수행하지 않았다. 기존 격리 시험 기록과 운영 인수 결과는 구분한다. DB 변경은 합성 시험 환경에만 적용했으며 이번 결과 기록에 운영 스키마 변경이나 롤백은 필요 없다.
+
+### 12월 15일 DB 자동 재시작 및 통합 복구 실측
+
+[격리 훈련 절차](docker_deployment.md#격리-복구-훈련)에 따라 `eduops-db:review-v51-1215`, `eduops-bao:review-v51-p1`, `eduops-restic:review-v51-1215`를 사용했다. 각 시험은 로컬 Docker에서 합성 데이터로 한 번 실행했다.
+
+**DB 볼륨 유지** — PostgreSQL 즉시 종료 요청 후 Docker의 `unless-stopped` 정책으로 한 번 재시작했다. 복구 종료 상태와 커밋된 900원 한 건을 다시 확인하기까지 22.095초가 걸렸다.
+
+**새 컨테이너에 백업 복원** — 훈련 스크립트가 백업을 완료한 뒤 기존 임시 DB와 OpenBao를 중지했다. 중지 요청부터 복원된 첨부파일 다운로드 검증 종료까지 **247.447초**가 걸렸다. 이 절차는 담당자가 시작한다.
+
+| 단계 | 경과 시간(초) | 확인 내용 |
+|---|---:|---|
+| pgBackRest 전체 백업 | 81.115 | 가상 PNG 등록 후 DB 전체 백업 |
+| OpenBao Raft 스냅샷 | 3.605 | 키 저장소 스냅샷 생성 |
+| restic 백업 및 전량 읽기 | 18.792 | 스냅샷과 암호화 첨부파일 백업·검사 |
+| 복구 지점 설정 및 WAL 확인 | 2.927 | 지점 전 900원, 지점 후 77원, 원본 합계 977원 |
+| 기존 컨테이너 중지 | 9.507 | 복구 전체 시간 측정 시작 |
+| restic 복원 및 해시 확인 | 8.538 | 새 경로의 스냅샷과 파일 대조 |
+| DB 복원 및 조회 | 36.379 | 900원 한 건, 첨부 메타데이터 한 건, 이후 77원 제외 |
+| Raft 복원 및 봉인 해제 | 28.927 | 원래 훈련용 키로 해제 |
+| 앱 다운로드 시험 | 164.094 | Maven 및 앱 기동, MockMvc 로그인, 원본 바이트와 DB의 SHA-256 일치 |
+
+백업 3단계 합계는 103.512초이며 복구 지점 생성과 WAL 확인은 별도다. 복구 전체 시간은 독립 타이머로 측정해 밀리초 단위 단계 합과 소폭 차이가 있다. 앱 업로드·다운로드 테스트는 각 1건 통과했다. 단일 훈련 키, 모의 ClamAV 판정, 로컬 임시 저장소를 사용했다. 장애 탐지, 담당자 대응, 운영 데이터 규모와 실제 외부 접속은 포함하지 않았다. 운영 RPO·RTO 및 인수 승인은 미확인으로 유지한다.
+
+### 12월 15일 일반 배포와 이관 검토 이미지 분리 검증
+
+같은 소스에서 일반 후보 `eduops-app:runtime-qa-v51`과 이관 후보 `eduops-app:review-tools-qa-v51`을 빌드했다. 두 이미지의 앱 JAR SHA-256은 이전 검증본과 동일한 `c15062d3e2732a77c0cf074fdbf0c85c6c5ab57d05c3721ca04752464e57576f`다. [분리 검사](docker_deployment.md#일반-배포와-이관-검토-이미지-분리)에서 UID 10001, 일반 후보의 Python 및 이관 스크립트 부재, 이관 후보의 스크립트 4개 쓰기 제한을 확인했다. Compose 설정에서는 이관 전용 이미지 이름을 `eduops-app-review`로 구분했다.
+
+| OS 검사 대상 | 패키지 | 심각 | 높음 | 중간 | 낮음 |
+|---|---:|---:|---:|---:|---:|
+| 일반 배포 | 140 | 0 | 0 | 90 | 12 |
+| 이관 검토 | 149 | 0 | 0 | 114 | 12 |
+
+[같은 검사 DB](../../output/security-v51/1215/runtime-split/summary.json)로 [패키지 목록](../../output/security-v51/1215/runtime-split/packages.csv)과 [공지 목록](../../output/security-v51/1215/runtime-split/findings.csv)을 대조했다. 일반 후보에서 Python 관련 7개와 media-types, netbase가 빠졌다. 중간 등급 차이 24행은 Python 고유 공지 6개에 해당한다.
+
+두 후보 모두 강화 웹과 기존 검토용 DB에서 V51 스키마 변경, 실행 계정 DDL 제한, 준비 상태, SPA와 CSRF 프록시 검사를 통과했다. 일반 후보는 Grafana 지표 조회 및 장애·복구 알림을, 이관 후보는 합성 데이터의 권한, 승인·반려, 충돌, 결과 대조 및 감사 이력을 검증했다. 운영 서비스는 변경하지 않았다. DB 등 다른 구성 요소의 잔여 공지와 고지 승인 과제가 있어 11주차는 4/5를 유지한다.
+
+### 12월 15일 Java 실행환경과 Python 이관 도구
+
+`eduops-app:migration-qa-v51`의 이미지 ID를 기존 OS 검사와 대조했다. [파일 해시와 예외 기록](../../output/security-v51/1215/java-python/manifest.json), [고지문 186개](../../output/security-v51/1215/java-python/notices.zip)를 별도로 보관했다. 앞선 앱 OS 집계에 포함된 Python 공지는 중복 가산하지 않는다.
+
+#### Temurin 21.0.13.1+2
+
+- [공식 배포본](https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2)의 압축 파일 SHA-256을 기존 출처 기록과 대조했다. 링크 대상 내용을 포함한 257개 파일 경로 중 256개가 일치했다. 고지문 179개가 모두 일치했다.
+- 차이가 난 `lib/server/classes.jsa`는 이미지 빌드 이력에 `java -Xshare:dump` 단계가 있다. `java -Xshare:on -version`으로 공유 캐시를 사용한 기동을 확인했다. 별도 기반 이미지가 로컬에 없어 캐시 자체의 독립 비교는 하지 못했다.
+- OpenJDK의 [10월 20일](https://openjdk.org/groups/vulnerability/advisories/2026-10-20), [10월 21일](https://openjdk.org/groups/vulnerability/advisories/2026-10-21), [10월 24일](https://openjdk.org/groups/vulnerability/advisories/2026-10-24), [11월 17일](https://openjdk.org/groups/vulnerability/advisories/2026-11-17) 공지에 명시된 Java 21 영향 버전 상한은 각각 21.0.12.1, 21.0.13, 21.0.13.0.2, 21.0.13.0.3이다. 검증본은 네 범위 밖이다. 이 비교는 해당 공지에 한정한다.
+
+#### Ubuntu 26.04 Python 3.14.4
+
+- [관련 패키지 7개](../../output/security-v51/1215/java-python/packages.csv)의 저작권 원문을 확보했다. 패키지 검증에서 문서와 매뉴얼 일부가 생략됐으며 그 외 차이는 보고되지 않았다. 이미지의 이관 스크립트 4개가 작업본과 일치했고 격리 모드에서 추가 Python 배포 패키지가 조회되지 않았다. 읽기 전용 컨테이너에 합성 테스트만 연결해 30건 모두 통과했다.
+- [중간 등급 24행](../../output/security-v51/1215/java-python/findings.csv)은 4개 패키지에 반복된 6개 공지다. Ubuntu의 resolute용 python3.14 상태는 [0864](https://ubuntu.com/security/CVE-2026-0864), [11940](https://ubuntu.com/security/CVE-2026-11940), [12345](https://ubuntu.com/security/CVE-2026-12345), [19445](https://ubuntu.com/security/CVE-2026-19445), [19553](https://ubuntu.com/security/CVE-2026-19553), [7210](https://ubuntu.com/security/CVE-2026-7210) 모두 `needed`였다. 설치 버전과 저장소 후보는 모두 `3.14.4-1ubuntu0.2`였다.
+- 일반 배포는 기존 빌드 기본값 `MIGRATION_REVIEW=false`를 유지하고 최종 이미지에서 Python 제외 여부를 확인한다. 이관 검증본은 수정 패키지 배포 후 재빌드·재검사한다. 실제 입력에 대한 영향 검토와 배포 고지 승인 전까지 운영 반영은 보류한다.
+
+### 12월 15일 OpenBao·Grafana·Alertmanager 호환성 재검증
+
+GitHub 최신 정식 릴리스 조회 결과는 [OpenBao 2.7.3](https://github.com/openbao/openbao/releases/tag/v2.7.3), [Grafana 13.4.0](https://github.com/grafana/grafana/releases/tag/v13.4.0), [Alertmanager 0.35.1](https://github.com/prometheus/alertmanager/releases/tag/v0.35.1)로 검토본과 같았다. 제품 버전은 유지했다. OpenBao와 Alertmanager는 [기존 검사 이미지 ID](../../output/security-v51/1215/current/summary.json)와 일치해 공지 집계를 재사용했다.
+
+| 검증 대상 | 심각 | 높음 | 확인 결과 |
+|---|---:|---:|---|
+| OpenBao | 0 | 2 | Transit 왕복 및 역할 분리·필드 바인딩 통합 검사 2건 통과 |
+| Grafana OS 갱신본 → Tempo 제외 후보 | 0 → 0 | 2 → 0 | Prometheus의 두 up 지표와 pg_up 조회 성공 |
+| Alertmanager | 0 | 2 | 임시 수신기에서 장애 발생과 복구 알림의 시작 시각 일치 |
+
+[Grafana 후보 검사](../../output/security-v51/1215/metrics/summary.json)는 이전과 같은 Trivy 이미지와 DB를 사용했다. [패키지](../../output/security-v51/1215/metrics/packages.csv)는 1,983행에서 1,906행으로, [공지](../../output/security-v51/1215/metrics/findings.csv)는 147행에서 136행으로 줄었다. 제외된 행은 모두 Tempo 실행 파일에 속한다. 중간 15행과 미정 121행이 남았다. [검증 절차](docker_deployment.md#prometheus-전용-grafana-비교-검사)는 Prometheus만 연결한다. 운영에서 Tempo가 필요하면 기존 전체 이미지를 유지한다.
+
+[OpenBao 의존성](https://github.com/openbao/openbao/blob/v2.7.3/go.mod)의 go-jose v3.0.5와 v4.1.4, [Alertmanager 의존성](https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod)의 x/net v0.61.0에 대해 [높음 4행](../../output/security-v51/1215/current/priority.csv)이 남았다. 관련 공지는 CVE-2026-116587과 CVE-2026-78661이다. 수정본 반영 여부를 후속 릴리스에서 재검토한다. 실제 경보 수신처와 운영 데이터 소스는 검증 범위 밖이며 운영 반영은 보류한다.
+
+### 12월 15일 최신 웹 화면을 포함한 강화 후보 재검증
+
+기존 11개 이미지 점검의 웹 태그를 기준으로 별도 후보 `eduops-web:roles-hardened-v51`을 만들었다. 아래 종합 점검과 같은 Trivy 이미지와 DB를 사용했다. [검사 기록](../../output/security-v51/1215/hardened/summary.json), [패키지 목록](../../output/security-v51/1215/hardened/packages.csv), [공지별 결과](../../output/security-v51/1215/hardened/findings.csv)를 보관했다.
+
+| OS 검사 대상 | 심각 | 높음 | 중간 | 낮음 | 미정 |
+|---|---:|---:|---:|---:|---:|
+| 웹 조정 전 | 1 | 59 | 110 | 132 | 16 |
+| 웹 조정 후 | 0 | 53 | 101 | 128 | 16 |
+| DB 재검사 | 2 | 77 | 200 | 183 | 21 |
+
+웹은 login.defs와 passwd를 갱신하고 mod_proxy_html, mod_xml2enc 및 libxml2를 제거했다. [정적 파일 49개와 Apache 설정 29개의 SHA-256](../../output/security-v51/1215/hardened/web-files.sha256)이 전후 일치했다. Apache 구성 검사와 [격리 검증](docker_deployment.md#최신-웹-화면을-유지한-패키지-조정-검증)에서 V51 이관, 실행 계정 DDL 제한, SPA 및 CSRF 프록시, HTTPS 갱신 알림 6건과 인계 후 4건·2건 배분, 7개 역할 검사와 추가 권한 계정의 XLSX 양식 6종 차단을 확인했다.
+
+DB는 동일 이미지에서 패키지 152행과 공지 483행이 그대로였다. 임시 컨테이너의 Bookworm 저장소 조회에서 libxml2와 zlib1g 모두 설치 버전이 후보 버전과 같았다. PostgreSQL 17과 pgBackRest가 두 패키지 모두에 의존하므로 유지했다. 웹에서 해소한 libxml2 공지도 DB에 남아 고유 심각 공지는 여전히 2개다.
+
+**운영 반영 보류.** 검사는 완료됐고 심각·높음 잔여 항목으로 종료 코드는 1이다. 운영 Apache 모듈 사용 여부와 DB 수정본 또는 예외 승인 근거를 확인해야 한다. 기본 Compose와 운영 태그는 변경하지 않았다.
 
 ### 12월 15일 검증 이미지 및 오픈소스 종합 점검
 

@@ -12,7 +12,7 @@ else
     if grep -qE '^[[:space:]]*[^#[:space:]][^=]*=.*REPLACE_' .env; then
         block 'Resolve deployment placeholders in .env'
     fi
-    if grep -qiE '^[[:space:]]*(export[[:space:]]+)?[[:alnum:]_]*(PASSWORD|SECRET|TOKEN|PASSPHRASE)[[:alnum:]_]*=' .env; then
+    if grep -qiE '^[[:space:]]*(export[[:space:]]+)?[[:alnum:]_]*(PASSWORD|SECRET|TOKEN|PASSPHRASE)[[:alnum:]_]*[[:space:]]*=' .env; then
         block 'Keep credentials out of .env'
     fi
     backup_dir=$(sed -n 's/^BACKUP_DIR=//p' .env | tail -n 1)
@@ -21,9 +21,17 @@ else
         block 'Independent backup mount or pgbackrest directory unavailable'
     fi
     compose=(docker compose --env-file .env -f compose.yaml -f compose.backup.yaml)
-    if ! "${compose[@]}" config --quiet >/dev/null 2>&1 ||
-        ! "${compose[@]}" -f compose.migrate.yaml config --quiet >/dev/null 2>&1; then
-        block 'Check Docker Compose and required variables for backup and migration'
+    if ! command -v python3 >/dev/null || ! present check-compose-preflight.py; then
+        block 'Install host Python 3 and check-compose-preflight.py for Compose validation'
+    else
+        for mode in runtime migrate; do
+            extra=()
+            if [[ $mode == migrate ]]; then extra=(-f compose.migrate.yaml); fi
+            if ! "${compose[@]}" "${extra[@]}" config --format json 2>/dev/null |
+                python3 -IB check-compose-preflight.py "$mode" "$backup_dir"; then
+                block "Check Docker Compose and required variables for $mode"
+            fi
+        done
     fi
 fi
 for file in db_admin grafana_admin monitor_password pgbackrest.conf \

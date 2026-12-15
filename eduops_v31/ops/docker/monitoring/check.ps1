@@ -1,5 +1,5 @@
 # Called only from verify-images.ps1 with its disposable, internal network.
-param([string]$NetworkId, [string]$Database, [string]$Client)
+param([string]$NetworkId, [string]$Database, [string]$Client, [Parameter(Mandatory)][string]$GrafanaImage)
 $ErrorActionPreference = 'Stop'
 $networkInfo = (Invoke-ImageCheck network inspect $NetworkId | ConvertFrom-Json)
 if (!$networkInfo.Internal -or $networkInfo.Name -notmatch '^eduops-check-[a-f0-9]{32}$' -or
@@ -66,7 +66,7 @@ alerting:
     $am = Invoke-ImageCheck run @base --network-alias alertmanager -v "${PSScriptRoot}/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" $amImage --config.file=/etc/alertmanager/alertmanager.yml --cluster.listen-address=
     $exporter = Start-TestExporter
     $prom = Invoke-ImageCheck run @base --network-alias prometheus -v $rules -v "$($tmp.FullName)/prometheus.yml:/etc/prometheus/prometheus.yml:ro" $promImage
-    $grafana = Invoke-ImageCheck run @base --network-alias grafana -e GF_SECURITY_ADMIN_USER=fixture -e GF_SECURITY_ADMIN_PASSWORD=fixture-grafana -e GF_PLUGINS_PREINSTALL_DISABLED=true -e GF_ANALYTICS_REPORTING_ENABLED=false -e GF_ANALYTICS_CHECK_FOR_UPDATES=false -v "${PSScriptRoot}/datasource.yml:/etc/grafana/provisioning/datasources/test.yml:ro" eduops-grafana:review-v51-1215
+    $grafana = Invoke-ImageCheck run @base --network-alias grafana -e GF_SECURITY_ADMIN_USER=fixture -e GF_SECURITY_ADMIN_PASSWORD=fixture-grafana -e GF_PLUGINS_PREINSTALL_DISABLED=true -e GF_ANALYTICS_REPORTING_ENABLED=false -e GF_ANALYTICS_CHECK_FOR_UPDATES=false -v "${PSScriptRoot}/datasource.yml:/etc/grafana/provisioning/datasources/test.yml:ro" $GrafanaImage
     Wait-TestMetrics
     Write-Output 'Grafana read both up metrics and pg_up from Prometheus.'
     Invoke-ImageCheck stop -t 3 $exporter | Out-Null
