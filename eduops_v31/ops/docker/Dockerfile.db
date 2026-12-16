@@ -7,3 +7,12 @@ RUN apt-get -o APT::Update::Error-Mode=any update \
        locales login mount passwd util-linux util-linux-extra zlib1g zstd \
     && apt-get install -y --no-install-recommends pgbackrest \
     && rm -rf /var/lib/apt/lists/*
+
+# Match the reviewed Bookworm runtime. Keep the package signature verifier.
+RUN set -eu; . /etc/os-release; \
+    if [ "$VERSION_CODENAME" = bookworm ] && dpkg-query -W libsqlite3-0 >/dev/null 2>&1; then \
+        plan="$(apt-get -s purge libsqlite3-0)"; \
+        printf '%s\n' "$plan" | awk '/^Purg / && $2 !~ /^(libsqlite3-0|gnupg|gpg-wks-server|gpg-wks-client|gpg)$/ {exit 1}'; \
+        apt-get -y purge libsqlite3-0; \
+        postgres --version; pgbackrest version; gpgv --version; \
+    fi

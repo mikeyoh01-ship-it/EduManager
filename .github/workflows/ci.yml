@@ -105,13 +105,19 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Test security report checks
-        run: python3 -B -m unittest discover -s ops/github/tests
+        run: |
+          python3 -B -m unittest discover -s ops/github/tests
+          bash ops/github/tests/test-package-backend.sh
       - name: Build JAR and check Maven coordinates, license declarations and notices
         run: |
-          mvn -B -ntp -f backend/pom.xml -DskipTests clean package
+          bash ops/github/package-backend.sh
           status=0
           python3 ops/review-dependencies.py backend/target/*.jar "$HOME/.m2/repository" --notices --osv || status=$?
           python3 ops/github/check-security.py maven backend/target "$status"
+      - name: Verify application notice package
+        run: |
+          npm ci --prefix frontend --ignore-scripts --no-audit
+          python3 -B ops/package-notices.py backend/target/*.jar backend/target/application-notices.zip
       - name: Audit npm lock including development packages
         if: ${{ !cancelled() }}
         run: |
@@ -133,6 +139,7 @@ jobs:
           if-no-files-found: error
           path: |
             eduops_v31/backend/target/application.cdx.json
+            eduops_v31/backend/target/application-notices.zip
             eduops_v31/backend/target/backend-notices.json
             eduops_v31/backend/target/osv.json
             eduops_v31/backend/target/npm-audit.json

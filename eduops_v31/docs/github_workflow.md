@@ -1,5 +1,17 @@
 # GitHub 버전 관리 및 릴리스 가이드 V3.1
 
+### V51 앱 고지문 검토 자료
+
+의존성 작업은 Maven Central의 HTTP 429 오류에만 30초와 90초를 기다려 최대 두 번 더 빌드한다. 다른 빌드 실패나 보안 검사 판정에는 재시도를 적용하지 않는다. Maven 검사가 통과하면 잠금 파일로 웹 의존성을 설치하고 [고지문 생성기](../ops/package-notices.py)로 검토용 ZIP을 만든다. 결과는 dependency-review 아티팩트에 포함된다.
+
+로컬에서는 eduops_v31에서 backend/target에 JAR 한 개와 같은 빌드의 application.cdx.json, backend-notices.json을 준비하고 frontend에 npm ci를 실행한 다음 아래 명령을 사용한다. 출력 파일은 새 경로여야 한다.
+
+```bash
+python3 -B ops/package-notices.py backend/target/*.jar backend/target/application-notices.zip
+```
+
+ZIP에는 앱의 Maven 내장 원문, 별도 검토 자료, 웹 고지문과 체크섬이 들어간다. OS, JRE, OpenBao 등 별도 서비스 고지문은 포함하지 않는다. 배포 전 검토자는 최종 이미지와 고지문을 대조하고 별도 구성 요소의 배포 조건을 확인한다.
+
 ## 1. 저장소 개설
 GitHub 조직 또는 회사 계정에 `edu-operations`라는 Private repository를 생성한다. 실제 조직명은 회사가 정한다. 저장소 공개 금지. 회사 계정 MFA, 최소 권한 및 퇴사자 접근 회수. 무료 요금제의 private branch protection/ruleset 지원 및 Actions/Packages 사용량 제한은 계정에서 확인하고 미지원 시 maintainer 승인 절차를 문서화한다. 유료 플랜을 자동 가입하지 않는다.
 

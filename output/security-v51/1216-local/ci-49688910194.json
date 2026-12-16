@@ -1,0 +1,102 @@
+{
+  "run": "https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49688910194",
+  "commit": "1b02759047b66ba5f73207b8c5f58e5946057019",
+  "localOverride": "local-db uses the modified Dockerfile.db after this commit",
+  "results": [
+    {
+      "scope": "image-review-app",
+      "archiveDigest": "sha256:d3b3c39416b152f5213f2743e7a6e88d9a0e65a38a897c8000839e51882434c2",
+      "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+      "db": "2026-12-15 19:06:38.998832223 +0000 UTC",
+      "image": "eduops-app:ci-1b02759047b66ba5f73207b8c5f58e5946057019",
+      "id": "sha256:7de1e536e6051e945c13fbe12e20bf74efb8112341d2416e17c454cc47cd30db",
+      "packages": 140,
+      "severity": {
+        "MEDIUM": 89,
+        "LOW": 12
+      },
+      "withFix": {}
+    },
+    {
+      "scope": "image-review-bao",
+      "archiveDigest": "sha256:47331bdf58aafbb159197b4643f25b3feed8577c7ec897e21e7d27576089353c",
+      "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+      "db": "2026-12-15 19:06:38.998832223 +0000 UTC",
+      "image": "eduops-bao:ci-1b02759047b66ba5f73207b8c5f58e5946057019",
+      "id": "sha256:65ce3eb4fa81c2eb39327d361e07b1c072e204c60a7c3e7a491d437e12e727ec",
+      "packages": 320,
+      "severity": {
+        "HIGH": 2,
+        "MEDIUM": 6,
+        "UNKNOWN": 8
+      },
+      "withFix": {
+        "HIGH": 1,
+        "MEDIUM": 4,
+        "UNKNOWN": 8
+      }
+    },
+    {
+      "scope": "image-review-clamav",
+      "archiveDigest": "sha256:4e8da5d6a9de07daa8b16ab82d6d6629d0e2cea8b97eb51d02b6b2e0758ce20a",
+      "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+      "db": "2026-12-15 19:06:38.998832223 +0000 UTC",
+      "image": "clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd",
+      "id": "sha256:0a6b2f64f6fbb0f521f197c316a00bf6f37c20b673dda35b817c64c3c2bfa8fe",
+      "packages": 39,
+      "severity": {
+        "MEDIUM": 6,
+        "LOW": 6
+      },
+      "withFix": {
+        "MEDIUM": 6,
+        "LOW": 6
+      }
+    },
+    {
+      "scope": "image-review-db",
+      "archiveDigest": "sha256:fe0bf6a6f7bcb64c494defa69419ced1d9df2a5353294fce8a273199b9b27d69",
+      "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+      "db": "2026-12-15 19:06:38.998832223 +0000 UTC",
+      "image": "eduops-db:ci-1b02759047b66ba5f73207b8c5f58e5946057019",
+      "id": "sha256:979a247fa058ba00033ca13a64e004a78fe827817091916384a48071a78db4a7",
+      "packages": 157,
+      "severity": {
+        "LOW": 199,
+        "MEDIUM": 217,
+        "HIGH": 82,
+        "UNKNOWN": 75,
+        "CRITICAL": 3
+      },
+      "withFix": {}
+    },
+    {
+      "scope": "image-review-web",
+      "archiveDigest": "sha256:9ebdd1579fa7fd61350b35092201b0d6c5555099f877429bf4af772cb9c62ba9",
+      "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+      "db": "2026-12-15 19:06:38.998832223 +0000 UTC",
+      "image": "eduops-web:ci-1b02759047b66ba5f73207b8c5f58e5946057019",
+      "id": "sha256:0aaca29da4079d4ff7a706499f8006e848f11cabebc0a4fd53699d270f3e660b",
+      "packages": 41,
+      "severity": {},
+      "withFix": {}
+    },
+    {
+      "scope": "local-db",
+      "archiveDigest": null,
+      "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+      "db": "2026-12-15 19:06:38.998832223 +0000 UTC",
+      "image": "eduops-db:ci-parity-1216",
+      "id": "sha256:b3619f987822debe63f8cf1b412862cf06a6305036fc0c65f3b4048aa6531204",
+      "packages": 152,
+      "severity": {
+        "LOW": 183,
+        "MEDIUM": 199,
+        "HIGH": 78,
+        "UNKNOWN": 75,
+        "CRITICAL": 2
+      },
+      "withFix": {}
+    }
+  ]
+}
