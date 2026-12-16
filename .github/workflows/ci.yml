@@ -89,6 +89,28 @@ jobs:
       - name: Validate deployment configurations and preflight guards
         run: bash ops/github/verify-compose.sh
 
+  business-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build disposable application and service images
+        id: images
+        run: |
+          docker build -f ops/docker/Dockerfile.backend -t eduops-app:qa-v51 .
+          docker build -f ops/docker/Dockerfile.web -t eduops-web:qa-v51 .
+          docker build -f ops/docker/Dockerfile.db -t eduops-db:qa-v51 .
+          docker build -f ops/docker/Dockerfile.services -t eduops-bao:qa-v51 .
+          docker pull python:3.12-bookworm
+          docker pull clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+      - name: Check renewal delivery, handover and audit
+        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RenewalReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
+      - name: Check payment review, remittance and ledger
+        if: ${{ !cancelled() && steps.images.outcome == 'success' }}
+        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
+
   dependency-security:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -109,13 +109,19 @@ def check_image(folder, tag):
     findings = read("findings.csv", ["image", "severity", "advisory", "package", "installed", "fixed"],
                     ["advisory", "package"])
     counts = Counter(row["severity"] for row in findings)
+    fixes = Counter(row["severity"] for row in findings if row["fixed"].strip())
     require(all(row["image"] == tag for row in packages + findings)
             and len(packages) == item["packages"] and counts == Counter(item["severity"])
+            and isinstance(item["withFix"], dict) and fixes == Counter(item["withFix"])
             and not counts.keys() - {"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"},
             "Image inventory or advisory counts disagree")
     summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
             f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")
-    return bool(counts["CRITICAL"] or counts["HIGH"])
+    blocking = {row["advisory"] for row in findings if row["severity"] in ("CRITICAL", "HIGH")}
+    if blocking:
+        summary(f"{len(blocking)} unique blocking advisories, "
+                f"{fixes['CRITICAL'] + fixes['HIGH']} of {counts['CRITICAL'] + counts['HIGH']} rows with a listed fix.")
+    return bool(blocking)
 
 
 def main(args):

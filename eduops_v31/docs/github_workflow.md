@@ -52,10 +52,13 @@ git push -u origin feature/course-master
 | `frontend` | Node 24에서 `npm ci` 후 `npm run verify`로 타입, 전체 테스트, 배포 빌드, 번들 및 고지문 확인 |
 | `backend` | PostgreSQL 17 임시 서비스에서 역할 준비, Temurin 21과 러너에 설치된 Maven으로 기본 테스트 및 MigrationBridgeIT 실행. Maven 버전을 로그에 기록한다. 합성 서명 전용 ClamAV는 루프백의 임시 포트로 연결. 필수 연동 결과 누락 또는 건너뛴 시험이 있으면 실패 |
 | `deployment-checks` | Python·Node 이관 도구, V48~V51 업그레이드, 교재 결제 이관, 기본·백업·DB 변경·이관 검토 Compose 설정, 임시 파일 기반 사전점검 회귀 시험 |
+| `business-api` | 일반 앱과 Apache, PostgreSQL, OpenBao, ClamAV를 임시로 실행해 계약 갱신 업무 인계와 강사 지급 검토·신고·납부를 검증 |
 | `dependency-security` | 배포 JAR의 Maven 라이브러리와 npm 잠금 파일을 검사하고 실행 의존성 CycloneDX 명세와 내장 고지문 해시 목록 생성 |
 | `image-security` | 앱·웹·DB·OpenBao·ClamAV를 독립적으로 검사하고, 한 이미지에서 실패해도 나머지 검사를 계속 실행 |
 
-GitHub Actions에서 대상 커밋과 다섯 종류의 작업 결과를 함께 확인한다. 실패 시 해당 로그로 원인을 수정하고 변경 커밋에서 다시 검증한다. 로컬 검사는 `actionlint .github/workflows/ci.yml`로 저장소 루트에서 시작한다. Linux에서는 `eduops_v31`에서 `bash ops/github/verify-compose.sh`를 실행할 수 있다. 백엔드 스크립트는 임시 서비스 역할과 테스트 DB 주소를 준비한 CI 전용이다. 운영 비밀정보는 입력하지 않는다.
+GitHub Actions에서 대상 커밋과 여섯 종류의 작업 결과를 함께 확인한다. 실패 시 해당 로그로 원인을 수정하고 변경 커밋에서 다시 검증한다. 로컬 검사는 `actionlint .github/workflows/ci.yml`로 저장소 루트에서 시작한다. Linux에서는 `eduops_v31`에서 `bash ops/github/verify-compose.sh`를 실행할 수 있다. 백엔드 스크립트는 임시 서비스 역할과 테스트 DB 주소를 준비한 CI 전용이다. 운영 비밀정보는 입력하지 않는다.
+
+업무 API 검증은 한 번 빌드한 이미지로 두 개의 독립된 임시 DB를 순차 실행한다. 이미지 준비가 성공하면 갱신 검증에서 실패하더라도 지급 검증을 실행한다. 두 단계는 각각의 실패를 유지한다. 호스트 포트는 게시하지 않는다. Python 시험 클라이언트와 합성 자료는 앱 컨테이너에 넣지 않는다. 실제 담당자 수신과 확정 세무 정책 대조는 [현업 검수표](acceptance_v51.md)에 별도로 기록한다.
 
 ### 보안 검사 판정과 증빙
 

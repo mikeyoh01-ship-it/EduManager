@@ -13,6 +13,18 @@ SELECT (SELECT count(*)=9 AND count(DISTINCT purpose)=9 AND count(DISTINCT tax_m
         AND bool_and(gross_amount-income_tax-local_tax=net_expected) FROM cases)
    AND (SELECT count(*)=9 AND count(DISTINCT payment_id)=9 FROM edu.instructor_payment_tax_review
         WHERE payment_id IN (SELECT id FROM cases))
+   AND NOT EXISTS (
+       SELECT 1 FROM cases c
+       JOIN edu.instructor_payment_tax_review r ON r.payment_id=c.id
+       JOIN edu.employee_user reviewer ON reviewer.id=r.reviewer_id
+       WHERE reviewer.login_id <> 'financeqa' OR r.tax_rule_version <> 'fixture-v27'
+          OR r.evidence_ref <> 'qa-tax-' || split_part(c.purpose, ' ', 3)
+          OR ROW(c.tax_mode, c.tax_rule_version, c.withholding_base, c.income_tax, c.local_tax,
+                 c.supply_amount, c.vat_amount, c.gross_amount, c.net_expected)
+             IS DISTINCT FROM
+             ROW(r.tax_mode, r.tax_rule_version, r.withholding_base, r.income_tax, r.local_tax,
+                 r.supply_amount, r.vat_amount, r.gross_amount, r.net_expected)
+   )
    AND (SELECT count(*)=2 AND sum(income_tax)=110000 AND sum(local_tax)=11000
         AND bool_and(status='PAID' AND paid_at IS NOT NULL AND filed_at<=paid_at)
         AND count(*) FILTER (WHERE purpose='QA tax 1' AND payment_status='PAID' AND version=7)=1

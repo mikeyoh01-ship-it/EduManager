@@ -184,6 +184,9 @@ if __name__ == "__main__":
         if [n for n in names if not n.startswith("기관")] != ["가온교육","서울연수원","가온-교육","a교육","가온A","가온b","B교육"]:
             raise ValueError("Unexpected restored order")
         print(json.dumps(pages, ensure_ascii=True))
+    elif stage in ("renewal", "handover"):
+        from check_renewals import verify_renewals
+        verify_renewals(client, stage, root)
     elif stage == "tax":
         from check_tax import verify_tax
         verify_tax(client)

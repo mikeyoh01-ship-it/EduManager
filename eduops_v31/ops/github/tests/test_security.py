@@ -98,7 +98,7 @@ class SecurityChecks(unittest.TestCase):
             verify(notices, self.folder)
 
     def image(self, severity, complete=True):
-        item = {"image": "example:ci", "packages": 1, "severity": {severity: 1} if severity else {}}
+        item = {"image": "example:ci", "packages": 1, "severity": {severity: 1} if severity else {}, "withFix": {}}
         self.write("summary.json", [{"complete": complete, "images": [item]}])
         for name in ("packages.csv", "findings.csv"):
             with (self.folder / name).open("w", newline="", encoding="utf-8-sig") as stream:
@@ -110,6 +110,21 @@ class SecurityChecks(unittest.TestCase):
                     writer.writerow(["image", "severity", "advisory", "package", "installed", "fixed"])
                     if severity:
                         writer.writerow(["example:ci", severity, "example-id", "lib", "1", ""])
+
+    def test_fix_coverage_is_consistent_and_does_not_unblock(self):
+        self.image("HIGH")
+        path = self.folder / "summary.json"
+        data = json.loads(path.read_bytes())
+        data[0]["images"][0]["withFix"] = {"HIGH": 1}
+        self.write("summary.json", data)
+        self.verify("image", 1, 2)
+        with (self.folder / "findings.csv").open("a", newline="", encoding="utf8") as stream:
+            csv.writer(stream).writerow(["example:ci", "HIGH", "example-id", "lib", "1", "2"])
+        data[0]["images"][0]["severity"] = {"HIGH": 2}
+        self.write("summary.json", data)
+        self.verify("image", 1, 1)
+        self.assertIn("1 unique blocking advisories, 1 of 2 rows with a listed fix",
+                      (self.folder / "steps").read_text(encoding="utf8"))
 
     def test_clean_image_requires_intact_csv(self):
         self.image(None)

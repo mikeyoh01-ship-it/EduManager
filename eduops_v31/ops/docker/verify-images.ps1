@@ -4,9 +4,10 @@ param([string]$AppImage='eduops-app:qa-v51', [string]$WebImage='eduops-web:qa-v5
       [string]$BaoImage='eduops-bao:review-v51-p1', [string]$ClamImage='clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd',
       [string]$DbImage='postgres:17-bookworm', [switch]$Monitoring, [switch]$MigrationReview, [switch]$RestoreReview,
       [switch]$BrowserReview, [switch]$HttpsReview, [switch]$QuickSession, [switch]$RoleReview,
-      [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview,
+      [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview, [switch]$ApiOnly,
       [ValidateNotNullOrEmpty()][string]$GrafanaImage='eduops-grafana:review-v51-1215')
 $ErrorActionPreference = 'Stop'
+if ($ApiOnly -and !($TaxReview -or $RenewalReview)) { throw 'ApiOnly requires TaxReview or RenewalReview.' }
 if ($PSBoundParameters.ContainsKey('GrafanaImage') -and !$Monitoring) {
     throw 'GrafanaImage requires Monitoring.'
 }
@@ -25,13 +26,13 @@ if ($PaymentReview) {
 if ($BusinessReview) { $RoleReview = $true }
 if ($RoleReview) {
     if ($QuickSession -or $HttpsReview -or $BrowserReview -or $MigrationReview) { throw 'Run RoleReview separately.' }
-    $HttpsReview = $true
+    if (!$ApiOnly) { $HttpsReview = $true }
 }
 if ($QuickSession -and !$HttpsReview) { throw 'QuickSession requires HttpsReview.' }
 if ($HttpsReview) { $BrowserReview = $true }
 if ($BrowserReview) { $MigrationReview = $true }
 if ($RestoreReview) {
-    if ($MigrationReview -or $Monitoring) { throw 'Run RestoreReview separately.' }
+    if ($MigrationReview -or $Monitoring -or $ApiOnly) { throw 'Run RestoreReview separately.' }
     $MigrationReview = $true
 }
 function Invoke-ImageCheck {
@@ -105,7 +106,14 @@ try {
     $check = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c "SELECT max(version::int),has_schema_privilege('edu_app','edu','CREATE') FROM edu.flyway_schema_history WHERE success AND version IS NOT NULL"
     if ($check -ne '51|f') { throw 'Unexpected schema version or runtime DDL grant.' }
     Invoke-ImageCheck exec $db bash -ec 'cd /run/eduops-secrets; printf fixture-runtime >spring.datasource.password; cp /drill/ca.crt bao-ca.crt; cp /drill/credentials/* .; chown 10001:10001 . ./*; chmod 700 .; chmod 600 ./*'
-    if ($MigrationReview) {
+    $clientImage = $AppImage
+    if ($ApiOnly) {
+        # Keep Python and fixture data out of the standard application container.
+        $clientImage = 'python:3.12-bookworm'
+        $batchVolume = Invoke-ImageCheck volume create
+        $fixture = @('--rm','--pull=never','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true',
+            '--entrypoint','python3','-v',"${PSScriptRoot}/check-migration.py:/check.py:ro",'-v',"${batchVolume}:/batch")
+    } elseif ($MigrationReview) {
         $batchVolume = Invoke-ImageCheck volume create
         $historyVolume = Invoke-ImageCheck volume create
         $fixture = @('--rm','--pull=never','--user','0','--entrypoint','python3',
@@ -155,8 +163,12 @@ try {
     if (!$ready) { throw 'Readiness failed.' }
     Invoke-ImageCheck exec $app sh -ec 'curl -fs http://web:8080/ | grep -q /assets/; curl -fs http://web:8080/api/auth/csrf | grep -q token'
     Write-Output 'V51 migration, runtime DDL restriction, readiness, Apache SPA and CSRF proxy passed.'
-    if ($MigrationReview) {
-        Invoke-ImageCheck exec $app sh -ec 'test ! -w /srv/eduops-review && test ! -w /srv/eduops-review/education.xlsx && test -w /srv/eduops-review/history'
+    if ($MigrationReview -or $ApiOnly) {
+        if ($ApiOnly) {
+            Invoke-ImageCheck exec $app sh -ec 'test ! -e /srv/eduops-review'
+        } else {
+            Invoke-ImageCheck exec $app sh -ec 'test ! -w /srv/eduops-review && test ! -w /srv/eduops-review/education.xlsx && test -w /srv/eduops-review/history'
+        }
         $hash = (Invoke-ImageCheck exec $web htpasswd -nbB fixture review-only-qa | Select-Object -First 1).Split(':')[1]
         if ($hash -notmatch '^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$') { throw 'Fixture hash generation failed.' }
         $seed = "WITH u AS (INSERT INTO edu.employee_user (id,login_id,display_name,password_hash,active,must_change_password) VALUES (gen_random_uuid(),'reviewqa','Fixture','$hash',true,false) RETURNING id) INSERT INTO edu.user_role(user_id,role_code) SELECT id,'SUPER_ADMIN' FROM u"
@@ -195,6 +207,10 @@ try {
                         Start-Sleep -Seconds 1
                     }
                     if (!$ready) { throw "Scheduled renewal assignment failed at $phase." }
+                    if ($ApiOnly) {
+                        Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_renewals.py:/check_renewals.py:ro" $clientImage -B /check.py $phase
+                        continue
+                    }
                     node "$PSScriptRoot/check-browser.cjs" "https://$origin" $phase @tlsArgs
                     if ($LASTEXITCODE) { throw "Renewal browser checks failed at $phase." }
                 }
@@ -213,11 +229,12 @@ try {
                     $paymentData = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/payment-fixtures.sql"
                     Invoke-ImageCheck exec $db psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -1 -c $paymentData
                     if ($TaxReview) {
-                        Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_tax.py:/check_tax.py:ro" $AppImage -B /check.py tax
+                        Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_tax.py:/check_tax.py:ro" $clientImage -B /check.py tax
                         $ledger = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/check-tax-ledger.sql"
                         $verified = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -v ON_ERROR_STOP=1 -c $ledger
                         if ($verified -ne 't') { throw 'Tax review ledger or audit mismatch.' }
                         Write-Output 'Tax ledger and audit matched.'
+                        if ($ApiOnly) { return }
                         node "$PSScriptRoot/check-browser.cjs" "https://$origin" tax @tlsArgs
                         if ($LASTEXITCODE) { throw 'Tax browser checks failed.' }
                         return

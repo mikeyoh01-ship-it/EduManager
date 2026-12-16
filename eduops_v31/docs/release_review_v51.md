@@ -25,6 +25,22 @@
 
 ## 확인 근거
 
+### 2026-12-16 갱신·지급 API 및 보안 보고서 재검증
+
+[e1bdbb9 원격 실행](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49690858635)은 9개 중 7개 통과했다. DB와 OpenBao는 차단 상태다. 로컬 검사기는 수정 버전이 있는 행 수를 심각도별로 대조하고 차단 대상의 고유 공지 수도 출력한다. 회귀 시험 9건과 원격 5개·로컬 9개 보고서 재판정이 통과했다. DB는 고유 공지 29개, 차단 대상 80행 중 수정 버전 표시 0행이다. OpenBao는 고유 공지 1개, 2행 중 1행에 수정 버전이 표시됐다. 판정 기준은 유지했다.
+
+일반 앱 이미지에서 아래 명령으로 두 시험을 다시 실행해 통과했다. 저장소 루트에서 실행하며 Python 3.12 Bookworm, OpenBao 검토본과 고정 ClamAV 이미지를 로컬에 준비한다. 기존 브라우저 검증은 그대로 두고 API만 검사할 때는 호스트에 포트를 열지 않는다. [CI 워크플로](../../.github/workflows/ci.yml)의 business-api 작업은 동일한 절차를 새로 빌드한 이미지로 실행하도록 추가했다. 위 e1bdbb9 실행에는 이 작업이 포함되지 않았다.
+
+```powershell
+$images = @{ AppImage='eduops-app:runtime-qa-v51'; WebImage='eduops-web:curl-check-1216'; DbImage='eduops-db:ci-parity-1216' }
+& ./eduops_v31/ops/docker/verify-images.ps1 @images -ApiOnly -RenewalReview
+& ./eduops_v31/ops/docker/verify-images.ps1 @images -ApiOnly -TaxReview
+```
+
+- [갱신](../ops/docker/check_renewals.py)에서 3초 주기 스케줄러가 만든 6건을 대조했다. 가상 업무 담당자와 재무 담당자에게 각각 6·0건에서 4·2건으로 인계됐다. 업무 ID와 기한, 완료 업무와 감사 이력이 유지됐다. 범위 밖 조회 0건, 권한 없는 변경 403, 이전 버전 재사용 409를 확인했다.
+- [지급](../ops/docker/check-tax-ledger.sql)에서는 가상 정책 5종 9건의 원장과 검토 이력을 대조했다. 검토자, 증빙 참조, 정책 버전, 세무 유형, 기준액, 세액, 공급가액, 부가세, 총액과 실지급액이 일치했다. 신고·납부 동시 요청과 이체 정정 후 재검토 상태도 통과했다.
+- 실제 담당자 수신과 확정 세무 정책 대조는 [검수표](acceptance_v51.md)에 별도로 기록한다. 운영 서비스와 DB 스키마 변경은 없다. 원복은 시험 스크립트와 검사기 변경을 되돌리면 된다.
+
 ### 2026-12-16 GitHub Actions 실행 및 로컬 후속 검증
 
 최종 결과는 프런트엔드 포함 9개 작업 중 6개 통과, 3개 실패다.
