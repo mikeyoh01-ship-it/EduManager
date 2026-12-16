@@ -88,3 +88,76 @@ jobs:
           pwsh -NoProfile -File ops/docker/verify-upgrade.ps1
       - name: Validate deployment configurations and preflight guards
         run: bash ops/github/verify-compose.sh
+
+  dependency-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test security report checks
+        run: python3 -B -m unittest discover -s ops/github/tests
+      - name: Build JAR and check Maven coordinates, license declarations and notices
+        run: |
+          mvn -B -ntp -f backend/pom.xml -DskipTests clean package
+          status=0
+          python3 ops/review-dependencies.py backend/target/*.jar "$HOME/.m2/repository" --notices --osv || status=$?
+          python3 ops/github/check-security.py maven backend/target "$status"
+      - name: Audit npm lock including development packages
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          (cd frontend && npm audit --package-lock-only --ignore-scripts --include=dev --audit-level=high --json) > "$RUNNER_TEMP/npm-audit.json" || status=$?
+          result=0
+          python3 ops/github/check-security.py npm "$RUNNER_TEMP" "$status" || result=$?
+          if [[ $result == 0 || $result == 1 ]]; then
+            mkdir -p backend/target
+            cp "$RUNNER_TEMP/npm-audit.json" backend/target/npm-audit.json
+          fi
+          exit "$result"
+      - name: Keep dependency evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-review
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            eduops_v31/backend/target/application.cdx.json
+            eduops_v31/backend/target/backend-notices.json
+            eduops_v31/backend/target/osv.json
+            eduops_v31/backend/target/npm-audit.json
+
+  image-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [app, web, db, bao, clamav]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build or pull and inspect the candidate
+        id: scan
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: bash ops/github/check-image.sh "$SERVICE"
+      - name: Keep sanitized image evidence
+        if: ${{ !cancelled() && steps.scan.outputs.report != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-review-${{ matrix.service }}
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ steps.scan.outputs.report }}

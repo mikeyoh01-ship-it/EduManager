@@ -438,6 +438,8 @@ mod_proxy/mod_proxy_http/mod_headers 사용, `apachectl configtest` 후 reload, 
 
 ### 운영 호스트 사전점검
 
+DB 관리자, 앱, 마이그레이션 계정의 비밀번호 파일은 서로 다른 값을 사용한다. OpenBao 암호화·복호화 역할 간에는 RoleID와 SecretID를 각각 비교한다. 검사기는 각 파일의 앞뒤 공백과 줄바꿈을 제외한 뒤 값이 없거나 같은 그룹에서 중복되면 배포 준비 검사를 실패로 처리한다. 값과 해시를 출력하지 않는다. 이 검사는 파일에 한정되며 운영 계정의 실제 권한 분리와 로그인 성공 여부는 별도 확인한다.
+
 `ops/docker`에서 `sudo bash ./preflight.sh`를 실행한다. 호스트의 Python 3 표준 라이브러리와 같은 폴더의 `check-compose-preflight.py`를 사용한다. 일반 앱 이미지에는 Python이 필요 없다. 파일을 변경하거나 서비스를 기동하지 않는다. 설정 누락, 미교체 예시 값, 일부 비밀 환경변수, 백업 마운트, 저장소 암호화 설정, OpenBao 인증서의 신뢰 체인·호스트 이름·키 일치를 검사한다.
 
 기본·백업 구성과 DB 변경용 추가 구성을 각각 `docker compose config --format json`으로 해석한다. 결과는 검사기에 직접 전달한다. 전체 설정이나 비밀값을 로그에 저장하지 않는다.

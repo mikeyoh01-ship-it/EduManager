@@ -59,6 +59,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--go-tools", action="store_true", help="Include libraries and require a Go binary inventory")
     parser.add_argument("--cache-volume", default=CACHE.split(":")[0])
+    parser.add_argument("--refresh-db", action="store_true", help="Pull pinned Trivy and update its DB before offline inspection")
     parser.add_argument("out", type=Path)
     parser.add_argument("images", nargs="+")
     args = parser.parse_args()
@@ -67,6 +68,10 @@ def main():
     if not args.cache_volume.replace("-", "").replace("_", "").isalnum():
         parser.error("Expected a named Docker cache volume")
     cache = args.cache_volume + ":/root/.cache/trivy"
+    if args.refresh_db:
+        docker("pull", TRIVY)
+        docker("run", "--rm", "--pull=never", "-v", cache, TRIVY,
+               "image", "--download-db-only", "--no-progress")
     version = docker("run", "--rm", "--pull=never", "--network", "none", "-v", cache, TRIVY, "--version")
     print(version, flush=True)
     result = dict(scanner=TRIVY, version=version, started=datetime.now(timezone.utc).isoformat(),

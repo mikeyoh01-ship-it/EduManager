@@ -5,6 +5,8 @@ import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { OrganizationMasterPanel } from './OrganizationMasterPanel';
 
+declare const process: { env: { EDUOPS_RESTORED_ROWS?: string } };
+
 vi.mock('../../app/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/client')>()),
@@ -42,6 +44,32 @@ describe('OrganizationMasterPanel', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  const restored = process.env.EDUOPS_RESTORED_ROWS;
+  if (restored) it('keeps restored mixed names in API order across pages and search', async () => {
+    const pages: { rows: { name: string }[]; totalCount: number }[] = JSON.parse(restored);
+    expect(pages.map(p => p.rows.length)).toEqual([20, 7, 4]);
+    requests.mockImplementation(async path => {
+      if (path.startsWith('/api/preferences/')) return { pageSize: 20, visibleColumns: [] };
+      const query = new URL(path, 'http://localhost').searchParams;
+      expect(query.get('sort')).toBe('name,asc');
+      if (query.get('keyword') === '가온' && query.get('page') === '1') return pages[2];
+      return pages[Number(query.get('page')) - 1];
+    });
+    const checkPage = async (index: number) => {
+      const names = pages[index].rows.map(row => row.name);
+      await screen.findByText(names[0]);
+      const cells = [...document.querySelectorAll('tbody td[data-column="name"]')].map(cell => cell.textContent);
+      expect(cells).toEqual(names);
+    };
+    renderPanel();
+    await checkPage(0);
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await checkPage(1);
+    fireEvent.change(screen.getByPlaceholderText('검색어 입력'), { target: { value: '가온' } });
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    await checkPage(2);
+  });
 
   it('retries an organization search with the submitted keyword', async () => {
     const keyword = new URLSearchParams({ keyword: organization.name }).toString();

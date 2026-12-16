@@ -1,6 +1,6 @@
 # V51 배포 전 점검 및 공정률
 
-2026-12-15 · 로컬 작업본 · 운영 반영 보류
+2026-12-16 · 로컬 작업본 · 운영 반영 보류
 
 [최신 후보 조합의 잔여 위험 및 운영 승인 체크리스트](release_approval_v51.md)에서 이미지 11개와 우선 검토 공지 44개를 확인할 수 있다. 아래의 개별 검사 기록에는 교체 전 후보도 포함된다.
 
@@ -24,6 +24,111 @@
 | 12 | 인수 | 배포 이미지 기동, DB·키·첨부파일 격리 복구 | 운영 호스트·인증서·경보 검수, 운영 RPO/RTO 측정, 현업 UAT 승인 | 2/5 |
 
 ## 확인 근거
+
+### 2026-12-16 라이선스 근거 대조와 배포 사전점검
+
+로컬 검증본 ci-deps-1216/app.jar의 SHA-256은 `c15062d3e2732a77c0cf074fdbf0c85c6c5ab57d05c3721ca04752464e57576f`다. Maven 라이브러리 90개의 내장 고지 목록을 다시 추출해 검증본의 backend-notices.json과 대조했다. 내장 고지 파일이 있는 71개와 별도 출처 검토 대상 19개를 확인했다. [소스 대조표](../../output/security-v51/1215/source-review.json)의 19개 모두 현재 JAR의 바이너리 해시 및 선언과 일치했다. 별도 원문 5개의 해시도 일치했다.
+
+| 검토 그룹 | 수 | 남은 확인 |
+|---|---:|---|
+| Logback classic·core | 2 | 복수 선언 중 적용 조건과 배포 형태 |
+| curvesapi | 1 | Graph Builder 고지와 Crossing.java의 개별 표기 반영 |
+| Prometheus | 6 | LICENSE·NOTICE와 내장 Protobuf 출처 및 고지 범위 |
+| SparseBitSet | 1 | 태그의 LICENSE를 최종 고지 묶음에 반영 |
+| LatencyUtils | 1 | 공개 도메인 및 CC0 표기 보존 |
+| HikariCP, Jakarta Validation, Flyway PostgreSQL, JBoss Logging, JSpecify, MyBatis 2개, SnakeYAML | 8 | Apache 표기와 개별 NOTICE 포함 여부 대조 |
+
+[CI 검사](../ops/github/check-security.py)의 로컬 회귀 시험 8건이 통과했다. [배포 사전점검](docker_deployment.md#운영-호스트-사전점검)은 임시 Python 3.12 컨테이너의 모의 Compose 구성에서 정상 설정 통과, DB 및 OpenBao 값 중복 4종과 공백 값 차단, 가상 비밀값 미출력을 확인했다. 실제 운영 호스트와 GitHub에서의 실행은 남아 있다. 최종 고지 묶음과 배포 조건은 승인 전이다. 운영 설정 및 DB 변경은 없다. 원복 시 검사기와 대응 시험을 함께 이전 버전으로 복구한다.
+
+### 2026-12-16 DB 및 OpenBao 영향 검토
+
+[공지별 검토표](security_impact_v51.md)에 Trixie DB 20개와 OpenBao 1개의 공식 근거, 로컬 구성 요소 확인 결과 및 운영 확인 항목을 기록했다. 심각·높음 차단은 유지한다. 운영 승인과 보안·라이선스 종합 검토가 남아 공정률은 동일하다.
+
+### 2026-12-16 Trixie와 pgBackRest 통합 검증
+
+**운영 전환 보류.** PostgreSQL 17.12와 pgBackRest 2.60.1을 사용했다. Trivy 0.77.0의 동일한 DB(12월 16일 04:06 KST 갱신)로 OS 패키지를 비교했다. 심각·높음 열은 패키지별 공지 행이다.
+
+| 후보 | 심각 | 높음 | 심각·높음 고유 공지 | 전체 백업 | 중지부터 다운로드 확인까지 |
+|---|---:|---:|---:|---:|---:|
+| [Bookworm 기준](../../output/security-v51/1216-local/db/summary.json) | 2 | 78 | 29 | — | — |
+| [Trixie](../../output/security-v51/1216-local/db-trixie/summary.json) | 1 | 72 | 22 | 25.631초 | [72.786초](../../output/security-v51/1216-local/db-trixie/recovery.json) |
+| [Trixie OpenSSL 갱신](../../output/security-v51/1216-local/db-trixie-ssl/summary.json) | 1 | 66 | 20 | 29.581초 | [71.871초](../../output/security-v51/1216-local/db-trixie-ssl/recovery.json) |
+
+OpenSSL 패키지 3개를 3.5.9에서 3.5.10으로 갱신해 높음 6행, 중간 18행, 낮음 15행이 사라졌다. [최종 검사](../../output/security-v51/1216-local/db-trixie-ssl/findings.csv)에서 libxml2의 CVE-2026-6653은 심각으로 남았다. 고유 우선 공지 20개 중 12개는 Bookworm과 공통이며 8개는 추가로 검토해야 한다. 두 Trixie 후보 모두 검사 종료 코드 1이다.
+
+두 후보에서 합성 데이터로 [통합 복구](../ops/docker/verify-recovery.ps1)를 각각 1회 실행했다. AES-256-CBC 전체 백업과 WAL로 결제 900만 복원하고 이후 77은 제외했다. restic 저장소 검사, 파일 및 Raft 스냅샷 해시 대조, OpenBao 복구와 앱 다운로드가 통과했다. 별도 논리 이관에서 67개 테이블, 한영 정렬, 결제 및 배분 합계도 일치했다. 측정값은 운영 복구 목표 판정에 사용하지 않는다.
+
+저장소 루트에서 아래 절차로 로컬 후보를 비교한다. 패키지 저장소 상태에 따라 재빌드 결과가 달라지므로 이미지 ID를 대조한다. 운영 이미지 및 스키마 변경이 없어 원복 작업은 없다.
+
+```powershell
+$base = 'postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9'
+docker build --build-arg "POSTGRES_BASE=$base" -f eduops_v31/ops/docker/Dockerfile.db -t eduops-db:trixie-review-1216 eduops_v31/ops/docker
+docker build -f eduops_v31/ops/docker/Dockerfile.db-trixie-review -t eduops-db:trixie-ssl-1216 eduops_v31/ops/docker
+foreach ($tag in 'eduops-db:trixie-review-1216','eduops-db:trixie-ssl-1216') {
+    & ./eduops_v31/ops/docker/verify-recovery.ps1 -DbImage $tag -ResticImage eduops-restic:review-v51-1215
+    & ./eduops_v31/ops/docker/verify-alpine-import.ps1 -TargetImage $tag
+}
+```
+
+### 2026-12-16 Trixie 정렬 호환성 및 복원 후 기관 목록
+
+Bookworm의 기본 정렬을 유지할 후보로 PostgreSQL 17.12 Trixie를 추가 시험했다. [이관 시험](../ops/docker/verify-alpine-import.ps1)에서 67개 테이블 내용과 결제 합계, 혼합 이름 7개의 기본 정렬 순서가 일치했다. Alpine 후보는 계속 차단한다.
+
+별도 [복원 시험](../ops/docker/verify-images.ps1)에서는 Bookworm에 앱으로 Flyway V51을 적용하고 [합성 기관 27개](../ops/docker/restore-organizations.sql)를 등록했다. 격리 네트워크에서 Trixie로 논리 복원 후 원본과 정렬 순서를 대조했다. 앱의 스키마 생성 권한이 없음을 확인하고 Apache를 통해 로그인과 기관 조회를 실행했다. [API 검사](../ops/docker/check-migration.py)의 응답을 [React 컴포넌트 시험](../frontend/src/features/organization/OrganizationMasterPanel.test.tsx)에 전달했다. 첫 페이지 20개와 다음 페이지 7개의 표시 순서, ‘가온’ 검색 후 첫 페이지 복귀와 4개 결과가 일치했다. Vitest 5건과 타입 검사가 통과했다.
+
+저장소 루트에서 로컬 이미지와 프런트엔드 의존성을 준비한 뒤 재현한다.
+
+```powershell
+$target = 'postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9'
+& ./eduops_v31/ops/docker/verify-alpine-import.ps1 -TargetImage $target
+& ./eduops_v31/ops/docker/verify-images.ps1 -RestoreReview -DbImage $target -AppImage eduops-app:review-tools-qa-v51 -WebImage eduops-web:curl-check-1216
+```
+
+표본 검증 범위는 jsdom의 컴포넌트 표시까지다. 브라우저 직접 조작과 실제 자료 검증은 남아 있다. Trixie는 공식 기본 이미지로만 비교했으며 pgBackRest 포함 빌드, 보안 검사, 백업 복구가 필요하다. 운영 DB, 기본 이미지, 정렬 SQL에는 변경이 없다.
+
+### 2026-12-16 V51 논리 이관과 정렬 비교
+
+**Alpine DB 전환 보류.** [격리 이관 시험](../ops/docker/verify-alpine-import.ps1)은 Bookworm에서 V1~V51을 적용하고 합성 교재 결제와 한글 기관명을 생성한 뒤 pg_dump와 pg_restore로 별도의 PostgreSQL 17.12 후보에 복원한다. [비교 스크립트](../ops/docker/check-alpine-import.sh)로 edu 스키마 67개 테이블의 행 수와 행 내용 해시가 같은 것을 확인했다. 결제 합계 150, 배분 합계 125, 교재 결제 연결 2건 및 한글 부분·접두어 검색 결과가 일치했다.
+
+한글만 있는 표본은 가온교육, 나래교육, 한빛교육 순으로 일치했다. 양쪽 모두 en_US.utf8을 표시했지만 한영 혼합 표본 7개는 기본 정렬 첫 항목이 기존 가온교육에서 후보 B교육으로 바뀌었다. en-US-x-icu를 명시하면 양쪽 모두 a교육이 먼저 나와 기존 순서를 보존하지 못한다. 목록 페이지 경계가 바뀔 수 있으므로 기본 정렬 불일치는 셸 종료 코드 43으로 차단한다. 운영 정렬 정책과 SQL은 변경하지 않았다.
+
+[백엔드 검증](../ops/docker/verify-backend.ps1)에 -DbImage eduops-db:alpine-review-1216을 지정했다. 별도 신규 DB와 ClamAV를 연결해 60건 통과, 실패·오류·건너뜀 0건, JAR 빌드 성공을 확인했다. 실제 업무 데이터 및 복원본의 화면 시험은 포함하지 않았다. 기본 검증 이미지와 배포 설정은 유지하므로 원복용 DB 변경은 없다.
+
+### 2026-12-16 DB 대체 후보와 OpenBao 검증
+
+기본 DB와 CI는 Bookworm을 유지한다. [Debian의 MiniZip 설명](https://security-tracker.debian.org/tracker/CVE-2023-45853)과 기존 이미지의 zlib1g 설치 파일 목록을 대조했다. /usr 검색에서도 MiniZip 파일명이 나오지 않았다. [libxml2 공지](https://security-tracker.debian.org/tracker/CVE-2026-6653)는 Bookworm에서 미해결이다. 검사 예외는 추가하지 않았다.
+
+[별도 후보](../ops/docker/Dockerfile.db-alpine-review)는 PostgreSQL 17.12와 pgBackRest 2.60.1을 사용한다. 기존과 같은 Trivy DB에서 [OS 패키지 53행, 공지 0행](../../output/security-v51/1216-local/db-alpine/summary.json)을 확인했다. Alpine 3.25의 지원 종료 목록 경고가 있었고 OS 검사 범위 밖의 바이너리는 별도 검토한다. apk가 설치한 PostgreSQL 17 외에 공식 이미지의 /usr/local/bin/postgres 17.12가 우선 실행된다. libpq 패키지는 19.0-r1이다.
+
+검증용 태그 eduops-db:alpine-review-1216으로 빌드하고 [격리 복구 시험](../ops/docker/verify-alpine-db.ps1)을 실행했다. AES-256-CBC 전체 백업을 새 데이터 볼륨에 복구해 결제 900과 첨부 메타데이터 1행이 남고 이후 결제 77이 제외됨을 확인했다. 합성 테이블만 사용했다. 시스템 로캘 경고가 있어 한글 정렬, 기존 DB의 논리 이관, 사용자 ID와 백업 경로 권한, 전체 앱 통합 복구는 미검증이다. 기존 데이터 볼륨에 후보 이미지를 연결하지 않는다. 후보를 제외하면 기존 구성으로 유지되며 DB 마이그레이션은 없다.
+
+[OpenBao 릴리스](https://github.com/openbao/openbao/releases/latest) 조회 결과는 v2.7.3이었다. 기존 후보에서 OpenBaoLiveIT 2건이 통과했다. 암복호화 및 역할 분리 시험으로 go-jose 공지의 해소 여부를 판단할 수 없으므로 높음 2행은 계속 차단한다.
+
+### 2026-12-16 로컬 이미지 재검사
+
+Trivy 0.77.0, DB 갱신 12월 16일 04:06 KST. 웹만 새로 빌드하고 나머지는 로컬에 보관한 이미지를 검사했다. OpenBao는 OS와 Go 라이브러리, 그 외는 OS 패키지만 검사했다. 수치는 패키지별 공지 행 수다. 12월 15일 승인 자료의 11종 합계는 별도의 기록이다.
+
+| 대상 및 검사 기록 | 패키지 행 | 심각 | 높음 | 판정 |
+|---|---:|---:|---:|---|
+| [웹 갱신 후](../../output/security-v51/1216-local/web-patched/summary.json) | 41 | 0 | 0 | 통과 |
+| [DB](../../output/security-v51/1216-local/db/summary.json) | 152 | 2 | 78 | 차단 |
+| [OpenBao](../../output/security-v51/1216-local/bao/summary.json) | 320 | 0 | 2 | 차단 |
+| [앱](../../output/security-v51/1216-local/app/summary.json) | 140 | 0 | 0 | 통과 |
+| [ClamAV](../../output/security-v51/1216-local/clamav/summary.json) | 39 | 0 | 0 | 통과 |
+
+5종의 심각·높음 82행은 고유 공지 30개에 해당한다. 앱에는 중간 89행과 낮음 12행, ClamAV에는 중간 6행과 낮음 6행이 남았다. [검사 자료 체크섬](../../output/security-v51/1216-local/SHA256SUMS)은 웹 갱신 전후를 포함한다.
+
+[웹 갱신 전](../../output/security-v51/1216-local/web/findings.csv)과 비교해 libcurl만 8.23.0-r0에서 8.24.0-r0으로 변경됐다. 중간 6행과 낮음 6행이 모두 사라졌다. 두 이미지에서 httpd -t가 통과했다. Trivy가 Alpine 3.25의 지원 종료 정보를 확인하지 못했으므로 지원 기간은 별도 확인한다. 웹 변경을 되돌리려면 Dockerfile.web에서 libcurl 갱신 단계를 제거하고 재빌드한다. DB 변경은 없다.
+
+DB의 심각 공지 CVE-2023-45853과 CVE-2026-6653이 남아 있고 DB 보고서의 수정 버전 열은 비어 있다. OpenBao의 높음 2행과 함께 해결 여부를 재검증하기 전까지 운영 배포는 보류한다.
+
+### 2026-12-16 보안 검사 자동화 점검
+
+- 이미지 검사에서 빈 CSV, 잘못된 열 이름, 중복 열, 잘린 패키지 행이 정상으로 판정되는 문제를 재현하고 수정했다. 보고서 형식이 잘못되면 종료 코드 2로 차단한다. 정상 헤더가 있고 취약점이 0건인 결과는 허용한다. 로컬 회귀 시험 7건이 통과했고, 12월 15일 저장한 이미지별 보고서 16건을 다시 판정해 기존 심각도 기준과 모두 일치함을 확인했다. 새 이미지 검사는 별도로 필요하다.
+- 기존 커밋 `7b152e6`의 [GitHub Actions 기능 검사](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49573924087)에서 295건이 통과했다. 이번에 추가한 보안 작업은 로컬에서 검증했으며 원격 실행은 남아 있다.
+- 기존 앱 JAR의 Maven 라이브러리 90개와 개발용을 포함한 npm 의존성 266개에서 조회된 취약점은 0건이었다. 실행 의존성 170개 모두 라이선스 선언이 있었고 내장 고지문이 없는 19개는 별도 검토 대상이다.
+- 새 Trivy DB로 `eduops-app:runtime-qa-v51`의 OS 패키지 140개를 검사했다. 심각·높음은 0건, 중간 89건, 낮음 12건이었다. 기존 OpenBao 후보 보고서의 높음 2건은 차단 판정을 확인하기 위해 사용했다.
+- 배포 이미지 5종의 원격 검사와 차단 항목 해소 여부 확인 전까지 운영 배포는 보류한다. 변경을 되돌릴 때는 CI 설정과 검사 스크립트를 이전 버전으로 복구한다. DB 변경은 없다.
 
 ### 12월 15일 GitHub CI 구성 및 로컬 사전 검증
 

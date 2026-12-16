@@ -1,0 +1,141 @@
+import csv
+import json
+import os
+import runpy
+import shutil
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
+
+
+class SecurityChecks(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+
+    def write(self, name, content):
+        (self.folder / name).write_text(json.dumps(content), encoding="utf8")
+
+    def verify(self, kind, status, expected):
+        args = ["example:ci"] if kind == "image" else []
+        result = subprocess.run([sys.executable, str(SCRIPT), kind, str(self.folder), *args, str(status)],
+                                env={**os.environ, "GITHUB_STEP_SUMMARY": str(self.folder / "steps")},
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
+    def npm(self, level):
+        counts = dict.fromkeys(("info", "low", "moderate", "high", "critical"), 0)
+        counts.update({level: 1, "total": 1})
+        self.write("npm-audit.json", {"auditReportVersion": 2,
+                   "metadata": {"dependencies": {"total": 4}, "vulnerabilities": counts},
+                   "vulnerabilities": {"example": {"severity": level}}})
+
+    def test_npm_threshold(self):
+        self.npm("moderate")
+        self.verify("npm", 0, 0)
+        self.npm("high")
+        self.verify("npm", 1, 1)
+
+    def test_npm_errors_are_not_findings(self):
+        self.write("npm-audit.json", {"error": {"code": "unavailable"}})
+        self.verify("npm", 1, 2)
+        self.npm("critical")
+        self.verify("npm", 0, 2)
+
+    def test_inventory_and_osv_coverage(self):
+        library = {"purl": "pkg:maven/example/lib@1", "group": "example", "name": "lib", "version": "1",
+                   "hashes": [{"content": "abc"}], "licenses": ["MIT"]}
+        self.write("application.cdx.json", {"components": [library, {"purl": "pkg:npm/web@1", "licenses": ["MIT"]}]})
+        notice = {"purl": library["purl"], "jarSha256": "abc", "embeddedSha256": {"LICENSE": "a"*64}}
+        self.write("backend-notices.json", [notice])
+        self.write("osv.json", {"checked": 1, "findings": {}})
+        self.verify("maven", 0, 0)
+        self.write("backend-notices.json", [dict(notice, embeddedSha256={}, declared=["MIT"])])
+        self.verify("maven", 0, 2)
+        self.write("backend-notices.json", [notice])
+        self.write("osv.json", {"checked": 1, "findings": {"example:lib@1": [{"id": "example"}]}})
+        self.verify("maven", 1, 1)
+        self.write("osv.json", {"checked": 0, "findings": {}})
+        self.verify("maven", 0, 2)
+        self.write("osv.json", {"checked": 1, "findings": {"unexpected": [{"id": "example"}]}})
+        self.verify("maven", 1, 2)
+        self.write("osv.json", {"checked": 1, "findings": {}})
+        self.write("backend-notices.json", [{"purl": library["purl"], "jarSha256": "different"}])
+        self.verify("maven", 0, 2)
+
+    def test_source_review_matches_packaged_evidence(self):
+        checks = runpy.run_path(str(SCRIPT))
+        review = checks["REVIEW"]
+        notices = json.loads((review / "backend-notices.json").read_bytes())
+        for file in review.glob("*.txt"):
+            shutil.copyfile(file, self.folder / file.name)
+        record = json.loads((review / "source-review.json").read_bytes())
+        self.write("source-review.json", record)
+        verify = checks["check_sources"]
+        verify(notices, self.folder)
+        missing = next(n for n in notices if not n["embeddedSha256"])
+        for change in ({"declared": ["unexpected"]}, {"jarSha256": "0"*64},
+                       {"embeddedSha256": {"LICENSE": ""}}):
+            with self.assertRaises(ValueError):
+                verify([dict(missing, **change)], self.folder)
+        for key in ("sources", "sourceSha256"):
+            entry = record["components"][0]
+            original = entry[key]
+            entry[key] = "invalid"
+            self.write("source-review.json", record)
+            with self.assertRaises(ValueError):
+                verify(notices, self.folder)
+            entry[key] = original
+        self.write("source-review.json", record)
+        (self.folder / "protobuf-LICENSE.txt").write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            verify(notices, self.folder)
+
+    def image(self, severity, complete=True):
+        item = {"image": "example:ci", "packages": 1, "severity": {severity: 1} if severity else {}}
+        self.write("summary.json", [{"complete": complete, "images": [item]}])
+        for name in ("packages.csv", "findings.csv"):
+            with (self.folder / name).open("w", newline="", encoding="utf-8-sig") as stream:
+                writer = csv.writer(stream)
+                if name == "packages.csv":
+                    writer.writerow(["image", "package", "version", "arch", "licenses"])
+                    writer.writerow(["example:ci", "lib", "1", "", "MIT"])
+                else:
+                    writer.writerow(["image", "severity", "advisory", "package", "installed", "fixed"])
+                    if severity:
+                        writer.writerow(["example:ci", severity, "example-id", "lib", "1", ""])
+
+    def test_clean_image_requires_intact_csv(self):
+        self.image(None)
+        self.verify("image", 0, 0)
+        for content in ("", "image,package\n", "image,severity,severity\n"):
+            with self.subTest(content=content):
+                (self.folder / "findings.csv").write_text(content, encoding="utf8")
+                self.verify("image", 0, 2)
+
+    def test_truncated_inventory(self):
+        self.image(None)
+        (self.folder / "packages.csv").write_text("image,package,version\nexample:ci\n", encoding="utf8")
+        self.verify("image", 0, 2)
+
+    def test_image_severity(self):
+        for level in ("MEDIUM", "LOW", "UNKNOWN"):
+            self.image(level)
+            self.verify("image", 0, 0)
+        for level in ("HIGH", "CRITICAL"):
+            self.image(level)
+            self.verify("image", 1, 1)
+
+    def test_incomplete_and_inconsistent_reports(self):
+        self.verify("image", 1, 2)
+        self.image("LOW", complete=False)
+        self.verify("image", 0, 2)
+        self.image("HIGH")
+        (self.folder / "findings.csv").write_text("image,severity\n", encoding="utf8")
+        self.verify("image", 1, 2)

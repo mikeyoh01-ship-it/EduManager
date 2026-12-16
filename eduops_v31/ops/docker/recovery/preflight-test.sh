@@ -42,7 +42,7 @@ mkdir -p secrets/{app,migrate,bao-tls} /mounted/pgbackrest
 printf 'BACKUP_DIR=/mounted\n' >.env
 for f in db_admin grafana_admin monitor_password {app,migrate}/spring.datasource.password \
     app/eduops.bao.{encryption,decryption}-{role,secret}-id; do
-    printf hidden-fixture >"secrets/$f"
+    printf 'hidden-fixture-%s' "$f" >"secrets/$f"
 done
 printf 'repo1-cipher-type=aes-256-cbc\nrepo1-cipher-pass=hidden-fixture\n' >secrets/pgbackrest.conf
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=bao -addext subjectAltName=DNS:bao \
@@ -51,6 +51,18 @@ cp secrets/bao-tls/server.crt secrets/bao-tls/ca.crt
 cp secrets/bao-tls/server.crt secrets/app/bao-ca.crt
 bash preflight.sh >result 2>&1 || { cat result; exit 1; }
 if grep -q 'hidden-fixture' result; then exit 1; fi
+for pair in 'db_admin app/spring.datasource.password' \
+    'migrate/spring.datasource.password app/spring.datasource.password' \
+    'app/eduops.bao.encryption-role-id app/eduops.bao.decryption-role-id' \
+    'app/eduops.bao.encryption-secret-id app/eduops.bao.decryption-secret-id'; do
+    read -r original copy <<<"$pair"
+    printf '%s\r\n' "$(cat "secrets/$original")" >"secrets/$copy"
+    reject 'Credential separation'
+    printf 'hidden-fixture-%s' "$copy" >"secrets/$copy"
+done
+printf '  \n' >secrets/db_admin
+reject 'Credential separation'
+printf 'hidden-fixture-db_admin' >secrets/db_admin
 MOCK_COMPOSE_RESULT=1 reject 'Check Docker Compose'
 FAULT=json reject 'Invalid resolved Compose'
 FAULT=backup reject 'Resolved backup mount'

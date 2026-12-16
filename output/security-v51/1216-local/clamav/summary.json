@@ -1,0 +1,31 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-15 19:06:38.998832223 +0000 UTC\n  NextUpdate: 2026-12-16 19:06:38.998831562 +0000 UTC\n  DownloadedAt: 2026-12-15 22:14:56.592846216 +0000 UTC",
+    "started": "2026-12-15T23:49:16.057175+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "clamav/clamav:1.5.5",
+        "id": "sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.25.0"
+        },
+        "packages": 39,
+        "severity": {
+          "MEDIUM": 6,
+          "LOW": 6
+        },
+        "withFix": {
+          "MEDIUM": 6,
+          "LOW": 6
+        },
+        "report": "46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd.json",
+        "sha256": "a3b947691ab0f597638de476023d954a9c759244976285cc614f717484a41dc0"
+      }
+    ]
+  }
+]

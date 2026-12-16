@@ -1,0 +1,13 @@
+﻿image,severity,advisory,package,installed,fixed,type,target
+clamav/clamav:1.5.5,LOW,CVE-2026-111481,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,LOW,CVE-2026-111950,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,LOW,CVE-2026-111951,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,LOW,CVE-2026-124333,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,LOW,CVE-2026-124334,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,LOW,CVE-2026-125701,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,MEDIUM,CVE-2026-111480,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,MEDIUM,CVE-2026-111484,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,MEDIUM,CVE-2026-111878,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,MEDIUM,CVE-2026-111952,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,MEDIUM,CVE-2026-111954,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)
+clamav/clamav:1.5.5,MEDIUM,CVE-2026-125700,libcurl,8.23.0-r0,8.24.0-r0,alpine,/input.tar (alpine 3.25.0)

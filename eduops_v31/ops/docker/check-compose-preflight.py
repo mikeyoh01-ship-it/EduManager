@@ -41,7 +41,31 @@ def check(config, mode, backup):
     return errors
 
 
+def credentials_separated(folder):
+    groups = [
+        ["db_admin", "app/spring.datasource.password", "migrate/spring.datasource.password"],
+        ["app/eduops.bao.encryption-role-id", "app/eduops.bao.decryption-role-id"],
+        ["app/eduops.bao.encryption-secret-id", "app/eduops.bao.decryption-secret-id"],
+    ]
+    for group in groups:
+        values = set()
+        for name in group:
+            path = folder / name
+            if not path.is_file():
+                return False
+            value = path.read_bytes().strip()
+            if not value or value in values:
+                return False
+            values.add(value)
+    return True
+
+
 def main():
+    if sys.argv[1:] == ["credentials"]:
+        try:
+            return int(not credentials_separated(Path("secrets")))
+        except OSError:
+            return 1
     try:
         mode, backup = sys.argv[1:]
         if mode not in ("runtime", "migrate"):

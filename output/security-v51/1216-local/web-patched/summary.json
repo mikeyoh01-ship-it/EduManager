@@ -1,0 +1,25 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-15 19:06:38.998832223 +0000 UTC\n  NextUpdate: 2026-12-16 19:06:38.998831562 +0000 UTC\n  DownloadedAt: 2026-12-15 22:14:56.592846216 +0000 UTC",
+    "started": "2026-12-15T23:47:14.664069+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-web:curl-check-1216",
+        "id": "sha256:47fe75b8189e73b820dbac51c2020876098ac17756cec903699ea6dc89280c5d",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.25.0"
+        },
+        "packages": 41,
+        "severity": {},
+        "withFix": {},
+        "report": "47fe75b8189e73b820dbac51c2020876098ac17756cec903699ea6dc89280c5d.json",
+        "sha256": "2de6e52820b79ac235045785aa58e747bf698a2200bb9af760c88e4d6973fddf"
+      }
+    ]
+  }
+]

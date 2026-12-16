@@ -1,0 +1,31 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-15 19:06:38.998832223 +0000 UTC\n  NextUpdate: 2026-12-16 19:06:38.998831562 +0000 UTC\n  DownloadedAt: 2026-12-15 22:14:56.592846216 +0000 UTC",
+    "started": "2026-12-15T23:45:11.485269+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-db:review-v51-1216",
+        "id": "sha256:d2ce8b485504e764c62c4d79b7795a3e2c3a00a26c3abb08baf6612e31e3a601",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "12.15"
+        },
+        "packages": 152,
+        "severity": {
+          "LOW": 183,
+          "MEDIUM": 199,
+          "HIGH": 78,
+          "UNKNOWN": 75,
+          "CRITICAL": 2
+        },
+        "withFix": {},
+        "report": "d2ce8b485504e764c62c4d79b7795a3e2c3a00a26c3abb08baf6612e31e3a601.json",
+        "sha256": "9840ad912043c3b6ddb747ab704e9f23b17debad66c4b83be952e4dc639c3d76"
+      }
+    ]
+  }
+]

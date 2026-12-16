@@ -1,0 +1,31 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-15 19:06:38.998832223 +0000 UTC\n  NextUpdate: 2026-12-16 19:06:38.998831562 +0000 UTC\n  DownloadedAt: 2026-12-15 22:14:56.592846216 +0000 UTC",
+    "started": "2026-12-16T00:32:31.981347+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-db:trixie-ssl-1216",
+        "id": "sha256:c8704be4bb4f366c09053338cf03072c368f6c954dfa1b626dbd7f235065ca3a",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "13.8"
+        },
+        "packages": 147,
+        "severity": {
+          "LOW": 148,
+          "HIGH": 66,
+          "MEDIUM": 111,
+          "UNKNOWN": 75,
+          "CRITICAL": 1
+        },
+        "withFix": {},
+        "report": "c8704be4bb4f366c09053338cf03072c368f6c954dfa1b626dbd7f235065ca3a.json",
+        "sha256": "f5fc9fb4eee12e2288691fe4cadb8bf8e927536adf9d2bd4a3a8458e5b8d1d18"
+      }
+    ]
+  }
+]

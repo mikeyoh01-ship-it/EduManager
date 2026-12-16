@@ -1,9 +1,9 @@
 ARG POSTGRES_BASE=postgres:17-bookworm
 FROM ${POSTGRES_BASE}
-RUN apt-get update \
+RUN apt-get -o APT::Update::Error-Mode=any update \
     && apt-get install -y --only-upgrade --no-install-recommends \
        bsdutils libblkid1 libc-bin libc-l10n libc6 libfdisk1 libmount1 libpam-modules \
        libpam-modules-bin libpam-runtime libpam0g libsmartcols1 libuuid1 libzstd1 \
-       locales mount util-linux util-linux-extra zlib1g zstd \
+       locales login mount passwd util-linux util-linux-extra zlib1g zstd \
     && apt-get install -y --no-install-recommends pgbackrest \
     && rm -rf /var/lib/apt/lists/*

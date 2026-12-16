@@ -40,10 +40,21 @@ git push -u origin feature/course-master
 | `frontend` | Node 24에서 `npm ci` 후 `npm run verify`로 타입, 전체 테스트, 배포 빌드, 번들 및 고지문 확인 |
 | `backend` | PostgreSQL 17 임시 서비스에서 역할 준비, Temurin 21과 러너에 설치된 Maven으로 기본 테스트 및 MigrationBridgeIT 실행. Maven 버전을 로그에 기록한다. 합성 서명 전용 ClamAV는 루프백의 임시 포트로 연결. 필수 연동 결과 누락 또는 건너뛴 시험이 있으면 실패 |
 | `deployment-checks` | Python·Node 이관 도구, V48~V51 업그레이드, 교재 결제 이관, 기본·백업·DB 변경·이관 검토 Compose 설정, 임시 파일 기반 사전점검 회귀 시험 |
+| `dependency-security` | 배포 JAR의 Maven 라이브러리와 npm 잠금 파일을 검사하고 실행 의존성 CycloneDX 명세와 내장 고지문 해시 목록 생성 |
+| `image-security` | 앱·웹·DB·OpenBao·ClamAV를 독립적으로 검사하고, 한 이미지에서 실패해도 나머지 검사를 계속 실행 |
 
-GitHub Actions에서 대상 커밋과 세 작업의 결론을 함께 확인한다. 실패 시 해당 로그로 원인을 수정하고 변경 커밋에서 다시 검증한다. 로컬 검사는 `actionlint .github/workflows/ci.yml`로 저장소 루트에서 시작한다. Linux에서는 `eduops_v31`에서 `bash ops/github/verify-compose.sh`를 실행할 수 있다. 백엔드 스크립트는 임시 서비스 역할과 테스트 DB 주소를 준비한 CI 전용이다. 운영 비밀정보는 입력하지 않는다.
+GitHub Actions에서 대상 커밋과 다섯 종류의 작업 결과를 함께 확인한다. 실패 시 해당 로그로 원인을 수정하고 변경 커밋에서 다시 검증한다. 로컬 검사는 `actionlint .github/workflows/ci.yml`로 저장소 루트에서 시작한다. Linux에서는 `eduops_v31`에서 `bash ops/github/verify-compose.sh`를 실행할 수 있다. 백엔드 스크립트는 임시 서비스 역할과 테스트 DB 주소를 준비한 CI 전용이다. 운영 비밀정보는 입력하지 않는다.
 
-브라우저 실연동, 의존성·비밀정보·이미지 검사, SBOM 확정, 복구 실측 및 승인 기록은 [운영 승인 체크리스트](release_approval_v51.md)에서 별도 관리한다. CI는 이미지 발행과 배포를 실행하지 않는다. `ops/github/release.yml.example`은 비활성 상태다. 발행 승인 전에는 이 예시의 작업 경로를 현재 저장소 구조에 맞추고 검증 작업의 `actions: read`와 발행 작업의 `packages: write`를 분리해 검토한다.
+### 보안 검사 판정과 증빙
+
+- Maven은 일반 앱 빌드와 별도로 패키징한 JAR의 공개 라이브러리 좌표와 버전을 OSV에 조회한다. 기존 도구와 동일하게 공지가 하나라도 있으면 실패한다. 실행 의존성의 라이선스 선언이 누락되거나 고지문 목록과 JAR 해시가 일치하지 않아도 실패한다. 내장 고지문이 없는 패키지는 별도 출처 확인이 필요하다.
+- 내장 고지문이 없는 Maven 라이브러리는 [소스 검토 기록](../../output/security-v51/1215/source-review.json)과 패키지 좌표, 버전, 바이너리 해시, 라이선스 선언 및 Maven Central 소스 경로를 대조한다. 소스 해시 형식과 별도 고지 원문 5개의 해시도 확인한다. 누락·불일치는 종료 코드 2로 차단한다. 의존성 변경 시 동일 버전의 소스와 고지 원문을 다시 검토하고 대조표를 갱신한다. 이 검사에서는 소스 JAR을 다시 내려받지 않는다.
+- npm은 개발 의존성을 포함한 잠금 파일을 `npm audit`로 검사한다. 높음·심각 등급은 실패 처리한다. 두 조회는 각각 OSV와 npm 레지스트리로 패키지 정보를 전송한다. 비공개 의존성을 추가하기 전에는 전송 범위를 검토한다.
+- 이미지 검사는 기본 Dockerfile로 일반 앱, 웹, DB를 빌드한다. OpenBao는 `Dockerfile.services`의 검토용 후보, ClamAV는 연동 시험용 고정 다이제스트를 사용한다. 매번 별도 캐시에 고정 Trivy 버전의 검사 DB를 갱신한 뒤 네트워크를 차단하고 OS 패키지를 검사한다. OpenBao는 내장 Go 모듈도 포함한다. 높음·심각 등급은 수정 버전 유무와 관계없이 실패한다. 기존 잔여 공지도 자동 제외하지 않는다.
+- 판정 도구 `ops/github/check-security.py`의 종료 코드 0은 기준 통과, 1은 차단 대상 발견, 2는 결과 누락·오류·불일치다. 빌드나 다운로드 자체가 실패한 경우에는 해당 단계의 로그를 확인한다. 검사기 회귀 시험은 `python3 -B -m unittest discover -s ops/github/tests`로 실행한다.
+- Actions 실행 요약에서 집계 결과를 확인한다. 생성된 `dependency-review`와 `image-review-서비스명` 자료는 7일 보관한다. 이미지 보고서는 검증된 요약과 패키지·공지 CSV만 올린다. 원본 Docker 이미지, 레이어, Trivy 원본 JSON은 업로드 대상에서 제외한다.
+
+브라우저 실연동, 비밀정보 검사, JRE 및 모니터링·백업 도구, 실제 배포 다이제스트 재검사, SBOM 확정, 복구 실측 및 승인 기록은 [운영 승인 체크리스트](release_approval_v51.md)에서 별도 관리한다. CI는 이미지 발행과 배포를 실행하지 않는다. `ops/github/release.yml.example`은 비활성 상태다. 발행 승인 전에는 이 예시의 작업 경로를 현재 저장소 구조에 맞추고 검증 작업의 `actions: read`와 발행 작업의 `packages: write`를 분리해 검토한다.
 
 릴리스는 승인된 `main` 커밋에 태그 생성 → CI 성공 확인 → 수동 릴리스 워크플로 실행 → GHCR 비공개 이미지 발행 → 다이제스트 기록 → 운영 담당자 수동 배포 순서로 진행한다. 릴리스 워크플로는 `v메이저.마이너.패치` 형식의 태그가 `main` 이력에 포함된 커밋을 가리키는지 검사한다. 해당 커밋의 가장 최근 `main` push CI 실행이 성공으로 완료됐을 때만 검증된 SHA에서 이미지를 빌드하고 발행한다. 발행 승인 절차는 저장소 관리자와 확정한다. 이미지와 소스 태그를 일치시키고 운영 배포에는 승인된 버전을 지정한다. GHCR 다운로드는 최소 `read:packages` 권한과 `docker login --password-stdin`을 사용한다. 초기에는 GHCR 없이 태그 소스를 직접 빌드할 수 있다.
 

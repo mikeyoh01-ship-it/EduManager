@@ -1,0 +1,9 @@
+# Isolated comparison only. Never mount an existing Debian data directory.
+FROM postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+# Keep pgBackRest's distribution dependency on major 17 as well.
+RUN apk --no-cache upgrade \
+    && apk --no-cache add postgresql17 pgbackrest openssl \
+    && ! apk info -e postgresql19 \
+    && test "$(command -v postgres)" = /usr/local/bin/postgres \
+    && postgres --version | grep -E ' 17\.' \
+    && pgbackrest version

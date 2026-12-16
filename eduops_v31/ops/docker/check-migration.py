@@ -171,7 +171,20 @@ def export_fixture(stage):
 
 if __name__ == "__main__":
     stage = sys.argv[1]
-    if stage == "tax":
+    if stage == "restored":
+        from urllib.parse import quote
+        request = client()
+        request("/api/auth/login", {"loginId": "reviewqa", "password": "review-only-qa"})
+        def page(number, keyword=""):
+            return request(f"/api/organizations?page={number}&size=20&sort=name%2Casc&keyword={quote(keyword)}")
+        pages = [page(1), page(2), page(1, "가온")]
+        names = [r["name"] for p in pages[:2] for r in p["rows"]]
+        if len(set(names)) != 27 or [p["totalCount"] for p in pages] != [27, 27, 4]:
+            raise ValueError("Unexpected restored page counts")
+        if [n for n in names if not n.startswith("기관")] != ["가온교육","서울연수원","가온-교육","a교육","가온A","가온b","B교육"]:
+            raise ValueError("Unexpected restored order")
+        print(json.dumps(pages, ensure_ascii=True))
+    elif stage == "tax":
         from check_tax import verify_tax
         verify_tax(client)
     elif stage == "payment":

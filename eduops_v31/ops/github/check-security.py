@@ -1,0 +1,144 @@
+"""Check local security reports. Return 1 for findings and 2 for incomplete evidence."""
+import csv
+from hashlib import sha256
+import json
+import os
+import re
+from collections import Counter
+from pathlib import Path
+import sys
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def summary(line):
+    print(line)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as stream:
+            print(line, file=stream)
+
+
+def check_npm(report):
+    counts = report["metadata"]["vulnerabilities"]
+    packages = report["metadata"]["dependencies"]["total"]
+    levels = ("info", "low", "moderate", "high", "critical")
+    require(report["auditReportVersion"] == 2 and "error" not in report and packages > 0,
+            "Invalid npm audit report")
+    actual = Counter(item["severity"] for item in report["vulnerabilities"].values())
+    require(counts["total"] == sum(actual.values()) and not actual.keys() - set(levels)
+            and all(counts[s] == actual[s] for s in levels), "Inconsistent npm totals")
+    summary(f"npm: {packages} dependencies, {counts['total']} affected, "
+            f"{counts['high']} high, {counts['critical']} critical.")
+    return bool(counts["high"] or counts["critical"])
+
+
+REVIEW = Path(__file__).resolve().parents[3] / "output/security-v51/1215"
+
+
+def check_sources(notices, review=REVIEW):
+    missing = []
+    for notice in notices:
+        files = notice["embeddedSha256"]
+        require(isinstance(files, dict) and all(name and re.fullmatch("[a-f0-9]{64}", digest)
+                for name, digest in files.items()), "Invalid embedded notices")
+        if not files:
+            missing.append(notice)
+    if not missing:
+        return
+    evidence = json.loads((review / "source-review.json").read_bytes())
+    sources = {entry["purl"]: entry for entry in evidence["components"]}
+    require(len(sources) == len(evidence["components"]), "Duplicate source records")
+    for notice in missing:
+        entry = sources[notice["purl"]]
+        group, artifact = notice["purl"][len("pkg:maven/"):].split("/")
+        name, version = artifact.split("@")
+        url = f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{name}/{version}/{name}-{version}-sources.jar"
+        require(entry["jarSha256"] == notice["jarSha256"] and entry["declared"] == notice["declared"]
+                and entry["sources"] == url and re.fullmatch("[a-f0-9]{64}", entry["sourceSha256"]),
+                "Source evidence differs from packaged library")
+    hashes = {item["file"]: item["sha256"] for item in evidence["upstream"]}
+    require(set(hashes) == {"client_java-LICENSE.txt", "client_java-NOTICE.txt",
+                            "SparseBitSet-LICENSE.txt", "protobuf-LICENSE.txt"}
+            and len(evidence["upstream"]) == len(hashes), "Unexpected upstream evidence")
+    hashes["curvesapi-BSD.txt"] = "c50055ef8d22659729fbb103c8c9ccb9d409a4ed47d8391bd11463ec0c4e2c54"
+    for filename, digest in hashes.items():
+        require(sha256((review / filename).read_bytes()).hexdigest() == digest, "Notice checksum mismatch")
+    summary(f"Maven: {len(missing)} libraries without embedded notices matched source records. "
+            "Distribution approval remains pending.")
+
+
+def check_maven(folder):
+    components = json.loads((folder / "application.cdx.json").read_bytes())["components"]
+    maven = [c for c in components if c["purl"].startswith("pkg:maven/")]
+    require(maven and any(c["purl"].startswith("pkg:npm/") for c in components)
+            and all(c["licenses"] for c in components), "Incomplete inventory or license declarations")
+    notices = json.loads((folder / "backend-notices.json").read_bytes())
+    require(Counter((c["purl"], c["hashes"][0]["content"]) for c in maven)
+            == Counter((n["purl"], n["jarSha256"]) for n in notices), "Notice inventory mismatch")
+    check_sources(notices)
+    osv = json.loads((folder / "osv.json").read_bytes())
+    require(osv["checked"] == len(maven) and isinstance(osv["findings"], dict),
+            "Incomplete Maven advisory results")
+    coordinates = {f"{c['group']}:{c['name']}@{c['version']}" for c in maven}
+    require(all(k in coordinates and isinstance(v, list) and v and all(a["id"] for a in v)
+                for k, v in osv["findings"].items()), "Unexpected OSV package or advisory")
+    summary(f"Maven: {len(maven)} libraries, {len(osv['findings'])} affected. "
+            f"Runtime inventory: {len(components)} components.")
+    return bool(osv["findings"])
+
+
+def check_image(folder, tag):
+    report, = json.loads((folder / "summary.json").read_bytes())
+    item, = report["images"]
+    require(report["complete"] is True and item["image"] == tag and item["packages"] > 0,
+            "Missing or unexpected image")
+    def read(name, columns, required):
+        with (folder / name).open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            require(reader.fieldnames in (columns, columns + ["type", "target"]),
+                    "Missing or invalid image report header")
+            rows = list(reader)
+            require(all(None not in row and None not in row.values()
+                        and all(row[key].strip() for key in required) for row in rows),
+                    "Invalid image report row")
+            return rows
+    packages = read("packages.csv", ["image", "package", "version", "arch", "licenses"], ["package"])
+    findings = read("findings.csv", ["image", "severity", "advisory", "package", "installed", "fixed"],
+                    ["advisory", "package"])
+    counts = Counter(row["severity"] for row in findings)
+    require(all(row["image"] == tag for row in packages + findings)
+            and len(packages) == item["packages"] and counts == Counter(item["severity"])
+            and not counts.keys() - {"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"},
+            "Image inventory or advisory counts disagree")
+    summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
+            f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")
+    return bool(counts["CRITICAL"] or counts["HIGH"])
+
+
+def main(args):
+    kind, path, *extra, status = args
+    folder = Path(path)
+    if kind == "image":
+        tag, = extra
+        blocked = check_image(folder, tag)
+    elif kind == "npm":
+        blocked = check_npm(json.loads((folder / "npm-audit.json").read_bytes()))
+    elif kind == "maven":
+        blocked = check_maven(folder)
+    else:
+        raise ValueError("Unknown check")
+    require(int(status) == int(blocked), "Scanner exit status disagrees with evidence")
+    if blocked:
+        print(f"::error::{kind} findings require review")
+    return int(blocked)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, csv.Error):
+        print("::error::Security check incomplete or inconsistent. Inspect scanner logs.", file=sys.stderr)
+        sys.exit(2)

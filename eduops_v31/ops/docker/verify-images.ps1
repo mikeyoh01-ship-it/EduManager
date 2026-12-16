@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([string]$AppImage='eduops-app:qa-v51', [string]$WebImage='eduops-web:qa-v51',
       [string]$BaoImage='eduops-bao:review-v51-p1', [string]$ClamImage='clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd',
-      [string]$DbImage='postgres:17-bookworm', [switch]$Monitoring, [switch]$MigrationReview,
+      [string]$DbImage='postgres:17-bookworm', [switch]$Monitoring, [switch]$MigrationReview, [switch]$RestoreReview,
       [switch]$BrowserReview, [switch]$HttpsReview, [switch]$QuickSession, [switch]$RoleReview,
       [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview,
       [ValidateNotNullOrEmpty()][string]$GrafanaImage='eduops-grafana:review-v51-1215')
@@ -30,6 +30,10 @@ if ($RoleReview) {
 if ($QuickSession -and !$HttpsReview) { throw 'QuickSession requires HttpsReview.' }
 if ($HttpsReview) { $BrowserReview = $true }
 if ($BrowserReview) { $MigrationReview = $true }
+if ($RestoreReview) {
+    if ($MigrationReview -or $Monitoring) { throw 'Run RestoreReview separately.' }
+    $MigrationReview = $true
+}
 function Invoke-ImageCheck {
     & docker @args
     if ($LASTEXITCODE -ne 0) { throw "Docker $($args[0]) failed (exit $LASTEXITCODE)." }
@@ -61,7 +65,7 @@ echo 'EduOps.Test:0:*:4544554f50535f46495854555245' >/tmp/fixture/eduops.ndb
 printf '%s\n' 'TCPSocket 3310' 'TCPAddr 127.0.0.1' 'DatabaseDirectory /tmp/fixture' 'Foreground yes' >/tmp/clamd.conf
 exec clamd --config-file=/tmp/clamd.conf
 '@
-$network = $db = $bao = $web = $app = $scanner = $holder = $null
+$network = $db = $bao = $web = $app = $scanner = $holder = $sourceDb = $null
 $batchVolume = $historyVolume = $browserNetwork = $tlsVolume = $null
 try {
     Push-Location $PSScriptRoot
@@ -82,7 +86,22 @@ try {
         '-e','SPRING_PROFILES_ACTIVE=prod,container','-e','SPRING_CONFIG_ADDITIONAL_LOCATION=file:/etc/eduops/',
         '-e','SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/eduops?currentSchema=edu',
         '-e','EDUOPS_BAO_URL=https://127.0.0.1:8200','-e','EDUOPS_CLAMAV_HOST=127.0.0.1')
-    Invoke-ImageCheck run @common -e SPRING_DATASOURCE_USERNAME=edu_migrate -e 'SPRING_FLYWAY_INIT_SQLS=SET ROLE edu_owner' -e SPRING_FLYWAY_ENABLED=true $AppImage --eduops.cli.migrate-only=true --eduops.bao.enabled=false --eduops.payee.secure.enabled=false --management.endpoint.health.group.readiness.include=readinessState,db,clamav
+    $migrationOptions = $common
+    if ($RestoreReview) {
+        $sourceDb = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias source-db -v /drill -v /run/eduops-secrets -e POSTGRES_PASSWORD=fixture-only eduops-db:review-v51-1216
+        Invoke-ImageCheck exec $sourceDb bash -ec $setup.Replace("`r",'')
+        $migrationOptions = $common -replace 'jdbc:postgresql://127\.0\.0\.1:', 'jdbc:postgresql://source-db:'
+    }
+    Invoke-ImageCheck run @migrationOptions -e SPRING_DATASOURCE_USERNAME=edu_migrate -e 'SPRING_FLYWAY_INIT_SQLS=SET ROLE edu_owner' -e SPRING_FLYWAY_ENABLED=true $AppImage --eduops.cli.migrate-only=true --eduops.bao.enabled=false --eduops.payee.secure.enabled=false --management.endpoint.health.group.readiness.include=readinessState,db,clamav
+    if ($RestoreReview) {
+        $seedSql = [IO.File]::ReadAllText("$PSScriptRoot/restore-organizations.sql")
+        Invoke-ImageCheck exec $sourceDb psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c $seedSql
+        $names = 'SELECT name FROM edu.organization ORDER BY name,id'
+        $before = Invoke-ImageCheck exec $sourceDb psql -U postgres -d eduops -XAt -c $names
+        Invoke-ImageCheck exec $db bash -ec 'set -o pipefail; PGPASSWORD=fixture-only pg_dump -U postgres -h source-db -Fc eduops | pg_restore -U postgres --exit-on-error --single-transaction -d eduops'
+        $after = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c $names
+        if ($before.Count -ne 27 -or (Compare-Object $before $after -SyncWindow 0 -CaseSensitive)) { throw 'Restored order differs.' }
+    }
     $check = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c "SELECT max(version::int),has_schema_privilege('edu_app','edu','CREATE') FROM edu.flyway_schema_history WHERE success AND version IS NOT NULL"
     if ($check -ne '51|f') { throw 'Unexpected schema version or runtime DDL grant.' }
     Invoke-ImageCheck exec $db bash -ec 'cd /run/eduops-secrets; printf fixture-runtime >spring.datasource.password; cp /drill/ca.crt bao-ca.crt; cp /drill/credentials/* .; chown 10001:10001 . ./*; chmod 700 .; chmod 600 ./*'
@@ -142,6 +161,21 @@ try {
         if ($hash -notmatch '^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$') { throw 'Fixture hash generation failed.' }
         $seed = "WITH u AS (INSERT INTO edu.employee_user (id,login_id,display_name,password_hash,active,must_change_password) VALUES (gen_random_uuid(),'reviewqa','Fixture','$hash',true,false) RETURNING id) INSERT INTO edu.user_role(user_id,role_code) SELECT id,'SUPER_ADMIN' FROM u"
         Invoke-ImageCheck exec $db psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c $seed
+        if ($RestoreReview) {
+            $json = Invoke-ImageCheck run @fixture --network $network $AppImage -B /check.py restored
+            if (!$json) { throw 'Missing restored API responses.' }
+            $previousRows = $env:EDUOPS_RESTORED_ROWS
+            $env:EDUOPS_RESTORED_ROWS = $json
+            try {
+                Push-Location "$PSScriptRoot/../../frontend"
+                & npm.cmd run test:ci -- OrganizationMasterPanel.test.tsx --reporter=verbose
+                if ($LASTEXITCODE) { throw 'Restored organization panel failed.' }
+            } finally {
+                Pop-Location
+                $env:EDUOPS_RESTORED_ROWS = $previousRows
+            }
+            return
+        }
         if ($RoleReview) {
             $accounts = "WITH u AS (INSERT INTO edu.employee_user (id,login_id,display_name,password_hash,active,must_change_password) SELECT gen_random_uuid(),lower(code)||'qa',code||' Fixture','$hash',true,false FROM edu.role WHERE code IN ('ADMIN','STAFF','VIEWER','FINANCE','APPROVER','AUDITOR') RETURNING id,login_id) INSERT INTO edu.user_role(user_id,role_code) SELECT u.id,r.code FROM u JOIN edu.role r ON u.login_id=lower(r.code)||'qa'"
             Invoke-ImageCheck exec $db psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c $accounts
@@ -245,7 +279,7 @@ try {
         & "$PSScriptRoot/monitoring/check.ps1" -NetworkId $network -Database $db -Client $app -GrafanaImage $GrafanaImage
     }
 } finally {
-    foreach ($id in @($web,$app,$bao,$scanner,$db,$holder)) {
+    foreach ($id in @($web,$app,$bao,$scanner,$db,$sourceDb,$holder)) {
         if ($id) { docker stop -t 3 $id | Out-Null }
     }
     if ($network) { docker network rm $network | Out-Null }

@@ -1,0 +1,6 @@
+# Local comparison only. Build on the tested pgBackRest candidate.
+FROM eduops-db:trixie-review-1216
+RUN apt-get -o APT::Update::Error-Mode=any update \
+    && apt-get install -y --only-upgrade --no-install-recommends \
+       libssl3t64 openssl openssl-provider-legacy \
+    && rm -rf /var/lib/apt/lists/*

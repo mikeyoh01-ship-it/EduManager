@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$ClamImage = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd',
-    [string]$MavenCache = 'eduops-m2'
+    [string]$MavenCache = 'eduops-m2',
+    [string]$DbImage = 'postgres:17-bookworm'
 )
 $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path (Join-Path $PSScriptRoot '../../backend')).Path
@@ -45,7 +46,7 @@ if grep -q '<skipped' $reports/TEST-*.xml; then
 fi
 '@
 try {
-    $database = Invoke-VerificationDocker run --pull=never --rm -d --network none -e POSTGRES_DB=eduops_test -e POSTGRES_PASSWORD=postgres postgres:17-bookworm
+    $database = Invoke-VerificationDocker run --pull=never --rm -d --network none -e POSTGRES_DB=eduops_test -e POSTGRES_PASSWORD=postgres $DbImage
     $shared = "container:$database"
     $scanner = Invoke-VerificationDocker run --pull=never --rm -d --network $shared --entrypoint sh -e "MARKER_HEX=$hex" $ClamImage -ec $startScanner.Replace("`r", '')
     Invoke-VerificationDocker exec $database sh -ec 'for i in $(seq 1 60); do pg_isready -q -h 127.0.0.1 -U postgres -d eduops_test && exit 0; sleep 1; done; exit 1'

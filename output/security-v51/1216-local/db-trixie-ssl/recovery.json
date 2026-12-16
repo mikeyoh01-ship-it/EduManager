@@ -1,0 +1,21 @@
+{
+  "image": "eduops-db:trixie-ssl-1216",
+  "imageId": "sha256:c8704be4bb4f366c09053338cf03072c368f6c954dfa1b626dbd7f235065ca3a",
+  "fixture": "RecoveryLiveIT",
+  "cipher": "aes-256-cbc",
+  "recoveredPayment": 900,
+  "excludedPayment": 77,
+  "verifiedDownload": true,
+  "milliseconds": {
+    "dbFullBackup": 29581,
+    "raftSnapshot": 2745,
+    "resticBackupAndCheck": 9989,
+    "pointAndWalCheck": 2142,
+    "stopOriginals": 3501,
+    "resticRestoreAndVerify": 2485,
+    "dbRestoreAndVerify": 24845,
+    "raftRestoreAndUnseal": 22094,
+    "appDownloadTest": 18954,
+    "stopToVerifiedDownload": 71871
+  }
+}

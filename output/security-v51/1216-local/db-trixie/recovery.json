@@ -1,0 +1,21 @@
+{
+  "image": "eduops-db:trixie-review-1216",
+  "imageId": "sha256:3b7d531258aa392e101e8a86489c12882a403ef49a42534f81eb284730ae43d3",
+  "fixture": "RecoveryLiveIT",
+  "cipher": "aes-256-cbc",
+  "recoveredPayment": 900,
+  "excludedPayment": 77,
+  "verifiedDownload": true,
+  "milliseconds": {
+    "dbFullBackup": 25631,
+    "raftSnapshot": 2725,
+    "resticBackupAndCheck": 16703,
+    "pointAndWalCheck": 7141,
+    "stopOriginals": 3622,
+    "resticRestoreAndVerify": 1490,
+    "dbRestoreAndVerify": 19276,
+    "raftRestoreAndUnseal": 21497,
+    "appDownloadTest": 26905,
+    "stopToVerifiedDownload": 72786
+  }
+}
