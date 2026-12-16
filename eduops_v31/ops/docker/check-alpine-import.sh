@@ -22,8 +22,13 @@ SQL
 target)
     pg_restore --exit-on-error --single-transaction -d "$PGDATABASE" source.dump
     ;;
+rollback)
+    pg_restore --exit-on-error --single-transaction -d "$PGDATABASE" return.dump
+    [[ $(sql -c "SELECT count(*) FROM edu.organization WHERE name='V51-roundtrip'") == 1 ]]
+    ;;
 *) exit 2 ;;
 esac
+snapshot() {
 sql > "$1.rows" <<'SQL'
 SELECT format('SELECT %L, count(*), md5(string_agg(row_to_json(t)::text, chr(10) ORDER BY row_to_json(t)::text COLLATE "C")) FROM edu.%I t', tablename, tablename)
 FROM pg_tables WHERE schemaname='edu' ORDER BY tablename COLLATE "C"
@@ -31,6 +36,8 @@ FROM pg_tables WHERE schemaname='edu' ORDER BY tablename COLLATE "C"
 SQL
 test -s "$1.rows"
 echo "$1 tables: $(wc -l < "$1.rows")"
+}
+snapshot "$1"
 sql > "$1.results" <<'SQL'
 SELECT string_agg(name, ',' ORDER BY name) FROM edu.organization WHERE name ILIKE '%교육%';
 SELECT count(*) FROM edu.organization WHERE name LIKE '서울%';
@@ -48,13 +55,20 @@ SELECT string_agg(name, ',' ORDER BY name),
 FROM sample;
 SQL
 cat "$1.mixed"
-if [[ $1 == target ]]; then
-    diff -u source.rows target.rows
-    diff -u source.results target.results
-    [[ $(cut -d '|' -f 2 source.mixed) == "$(cut -d '|' -f 2 target.mixed)" ]]
+if [[ $1 != source ]]; then
+    baseline=source
+    if [[ $1 == rollback ]]; then baseline=return; fi
+    diff -u "$baseline.rows" "$1.rows"
+    diff -u source.results "$1.results"
+    [[ $(cut -d '|' -f 2 source.mixed) == "$(cut -d '|' -f 2 "$1.mixed")" ]]
     echo 'V51 logical restore, Korean ordering/search and payment checks passed.'
-    if [[ $(cut -d '|' -f 1 source.mixed) != "$(cut -d '|' -f 1 target.mixed)" ]]; then
+    if [[ $(cut -d '|' -f 1 source.mixed) != "$(cut -d '|' -f 1 "$1.mixed")" ]]; then
         echo 'Mixed-name ordering differs. Review before switching DB images.' >&2
         exit 43
+    fi
+    if [[ $1 == target && ${2:-} == True ]]; then
+        sql -c "INSERT INTO edu.organization(name) VALUES ('V51-roundtrip')"
+        snapshot return
+        pg_dump -Fc -f return.dump
     fi
 fi

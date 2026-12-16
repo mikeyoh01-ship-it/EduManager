@@ -510,6 +510,25 @@ sudo bash ./backup.sh full
 주 1회 full, 매일 diff, WAL 지속. 호스트 systemd timer로 실행하며 백업 실패 경보를 연결한다. restic은 호스트에서 독립 저장소에 암호화된 appfiles의 일관된 export, OpenBao Raft snapshot, 설정 파일을 백업한다. OpenBao snapshot은 별도 최소 권한 토큰으로 `bao operator raft snapshot save` 실행 후 안전한 경로로 추출(운영 키를 CLI 로그/컨테이너 레이어에 남기지 않음). appfiles는 쓰기 중지/일관성 스냅샷을 사용하고 임시 export는 제한된 암호화 경로에서 파기한다. 백업 암호와 unseal share는 별도 오프라인 관리. 키 순환 시 즉시 snapshot. 파일/DB/키 백업 세대와 복구 지점의 정합성 대조. 월 1회 격리 서버에서 pgBackRest PITR, OpenBao 복구/unseal, 파일 복원 후 샘플 복호화까지 검증. 실제 데이터 복구는 운영 볼륨에 직접 덮어쓰지 않는다. RPO/RTO는 V3.0 목표 유지, 실측 확정.
 
 ## 7. 버전 교체 및 롤백
+
+### PostgreSQL 17 Bookworm과 Noble 간 전환 리허설
+
+저장소 루트에서 다음 명령으로 격리된 임시 DB 세 개를 사용한다. [후보 이미지 빌드 절차](security_impact_v51.md)를 먼저 확인한다.
+
+```powershell
+& ./eduops_v31/ops/docker/verify-alpine-import.ps1 -TargetImage eduops-db:noble-review-1216 -RoundTrip
+```
+
+2026-12-16 PostgreSQL 17.12에서 Bookworm → Noble → 새 Bookworm 순으로 논리 복원했다. Noble에 가상 기관 한 건을 추가한 뒤 두 번째 덤프를 만들었다. 양방향에서 각각 직전 덤프 기준 67개 테이블의 행 수와 내용 해시가 일치했다. 복귀 후 추가 기관 한 건, 결제 150, 배분 125, 교재 결제 연결 2건과 한글 검색 및 혼합 정렬을 확인했다.
+
+운영 전환 승인 전에는 다음 항목을 내부 검수표에 기록한다.
+
+1. 소스와 대상 이미지 식별자, DB 버전, 확장, 역할·권한, 로캘, 콜레이션, 여유 공간, 복구 지점과 실제 복원 시간을 대조한다. 새 볼륨을 준비하고 원본 볼륨은 보존한다.
+2. 쓰기와 예약 작업을 중단한 기준 시점에 원본 건수와 금액을 확정한다. 별도 DB 복원 후 원본과 대조하고 시퀀스, 권한, 한글 검색과 페이지 순서, 신규 등록, 백업·복구를 검수한다.
+3. 쓰기 개방 전 대조가 실패하면 후보 연결을 차단하고 원본 상태를 확인한 뒤 원래 연결로 복귀한다. 양쪽에 동시에 쓰지 않는다.
+4. 쓰기 개방 후에는 새 기록이 있으므로 과거 원본으로 바로 연결하지 않는다. 쓰기를 다시 중단하고 최신 후보 데이터를 별도 Bookworm DB에 역이관한다. 추가·변경·삭제 내역, 이체·정정 및 첨부 참조까지 대조하고 담당자 승인 후 연결한다. 불일치 시 양쪽 자료를 보존하고 개방을 보류한다.
+
+### 앱과 웹 교체
 GitHub 승인 태그에서 소스를 내려받아 동일 compose project name/볼륨 유지. 이전 이미지 digest와 DB migration 기록, 백업 완료 및 호환성 검증 후 app/web만 재배포. DB·OpenBao 메이저 변경은 별도 작업. GHCR에서 받은 이미지 사용 시 compose의 app/web image를 private GHCR 경로와 digest로 override하고 build 항목 제거 또는 `--no-build`로 적용한다. DB 이미지 및 나머지 인프라는 동일 승인 버전 유지. 이전 이미지 롤백은 스키마 호환 시만 가능하며 destructive migration은 별도 복구 승인 필요. `docker compose down`은 점검 시만; 무중단 보장 없음.
 
 ### 승인된 로컬 앱·웹 이미지 교체

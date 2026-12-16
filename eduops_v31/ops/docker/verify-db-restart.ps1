@@ -3,6 +3,15 @@
 param([string]$DbImage = 'eduops-db:review-v51-1215')
 $ErrorActionPreference = 'Stop'
 $id = $null
+$fixture = $null
+$network = $null
+function Test-DrillLogin {
+    # Exercise the app's network path. initdb can trust loopback clients.
+    $client = @('run','--rm','--pull=never','--network',$network)
+    $value = Invoke-RestartDocker @client --entrypoint psql -e PGPASSWORD=fixture-only $DbImage -XAtqw -h db -U postgres -d eduops -c "SELECT current_database(),current_setting('TimeZone'),current_setting('server_version_num')::int / 10000;"
+    if ($value -ne 'eduops|Asia/Seoul|17') { throw "Unexpected database settings: $value" }
+    Invoke-RestartDocker @client --entrypoint bash -e PGPASSWORD=invalid-fixture $DbImage -c "set -eu; if psql -XAtqw -h db -U postgres -d eduops -c 'SELECT 1' >/tmp/login 2>&1; then exit 1; fi; grep -q 'password authentication failed' /tmp/login"
+}
 function Invoke-RestartDocker {
     & docker @args
     if ($LASTEXITCODE -ne 0) { throw "Docker $($args[0]) failed." }
@@ -23,15 +32,24 @@ function Wait-DrillDatabase([int]$ExpectedRestarts) {
 try {
     $compose = (Invoke-RestartDocker compose --env-file "$PSScriptRoot/.env.example" -f "$PSScriptRoot/compose.yaml" config --format json) -join "`n" | ConvertFrom-Json
     if ($compose.services.db.restart -ne 'unless-stopped') { throw 'Unexpected database restart policy.' }
-    $id = Invoke-RestartDocker run --pull=never -d --network none --restart unless-stopped -e POSTGRES_PASSWORD=fixture-only $DbImage
+    $envDb = $compose.services.db.environment
+    if ($envDb.POSTGRES_PASSWORD_FILE -ne '/run/secrets/db_admin' -or $envDb.POSTGRES_DB -ne 'eduops' -or
+        $envDb.POSTGRES_USER -ne 'postgres' -or $envDb.TZ -ne 'Asia/Seoul') { throw 'Unexpected Compose DB settings.' }
+    $fixture = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N')))
+    [IO.File]::WriteAllText((Join-Path $fixture.FullName 'db_admin'), 'fixture-only')
+    $network = Invoke-RestartDocker network create --internal "eduops-drill-$($fixture.Name)"
+    $id = Invoke-RestartDocker create --pull=never --network $network --network-alias db --restart unless-stopped -e POSTGRES_PASSWORD_FILE=/run/secrets/db_admin -e POSTGRES_DB=eduops -e POSTGRES_USER=postgres -e TZ=Asia/Seoul $DbImage
     if ($id -notmatch '^[a-f0-9]{64}$') { throw 'Invalid drill container ID.' }
+    Invoke-RestartDocker cp $fixture.FullName "${id}:/run/secrets"
+    Invoke-RestartDocker start $id | Out-Null
     Wait-DrillDatabase 0
-    $sql = @('exec',$id,'psql','-U','postgres','-XAtq','-v','ON_ERROR_STOP=1','-c')
+    Test-DrillLogin
+    $sql = @('exec',$id,'psql','-U','postgres','-d','eduops','-XAtq','-v','ON_ERROR_STOP=1','-c')
     Invoke-RestartDocker @sql 'CREATE TABLE drill_marker (amount integer); INSERT INTO drill_marker VALUES (900);'
     # Allow Docker's restart policy to become active before interrupting PostgreSQL.
     Start-Sleep -Seconds 11
     # Hold a second write open. Its transaction must not survive the interruption.
-    Invoke-RestartDocker exec -d -e PGAPPNAME=drill_pending $id psql -U postgres -Xq -v ON_ERROR_STOP=1 -c 'BEGIN; INSERT INTO drill_marker VALUES (77); SELECT pg_sleep(180); ROLLBACK;'
+    Invoke-RestartDocker exec -d -e PGAPPNAME=drill_pending $id psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c 'BEGIN; INSERT INTO drill_marker VALUES (77); SELECT pg_sleep(180); ROLLBACK;'
     $wait = [Diagnostics.Stopwatch]::StartNew()
     do {
         $pending = Invoke-RestartDocker @sql "SELECT count(*) FROM pg_stat_activity WHERE application_name='drill_pending' AND wait_event='PgSleep' AND backend_xid IS NOT NULL;"
@@ -48,9 +66,18 @@ try {
     $after = Invoke-RestartDocker @sql 'SELECT count(*),sum(amount) FROM drill_marker;'
     if ($after -ne '2|1025') { throw 'Post-restart write check failed.' }
     $timer.Stop()
+    Test-DrillLogin
     Write-Output "DB_RESTART_MS $($timer.ElapsedMilliseconds)"
 } finally {
-    if ($id -match '^[a-f0-9]{64}$') {
-        Invoke-RestartDocker rm -f -v $id | Out-Null
+    try {
+        if ($id -match '^[a-f0-9]{64}$') {
+            Invoke-RestartDocker rm -f -v $id | Out-Null
+        }
+    } finally {
+        if ($fixture) {
+            Remove-Item -LiteralPath (Join-Path $fixture.FullName 'db_admin') -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $fixture.FullName
+        }
+        if ($network -match '^[a-f0-9]{64}$') { Invoke-RestartDocker network rm $network | Out-Null }
     }
 }
