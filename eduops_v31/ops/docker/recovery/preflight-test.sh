@@ -30,6 +30,15 @@ app = dict(image="eduops-app:test", build={}, environment=env, read_only=fault !
 def published(host, target):
     return dict(host_ip="127.0.0.1", published=str(host), target=target, protocol="tcp")
 db["networks"] = {"data": None}
+db["environment"] = dict(POSTGRES_PASSWORD_FILE="/run/secrets/db_admin",
+                         POSTGRES_INITDB_ARGS="--auth-local=peer --auth-host=scram-sha-256",
+                         POSTGRES_HOST_AUTH_METHOD="scram-sha-256")
+if fault == "db-local":
+    del db["environment"]["POSTGRES_INITDB_ARGS"]
+if fault == "db-host":
+    db["environment"]["POSTGRES_HOST_AUTH_METHOD"] = "trust"
+if fault == "db-password":
+    db["environment"]["POSTGRES_PASSWORD"] = "hidden-fixture"
 bao = dict(networks={"data": None}, environment={"BAO_ADDR": "https://bao:8200", "BAO_CACERT": "/openbao/tls/ca.crt"},
            volumes=[mount("secrets/bao-tls", "/openbao/tls"), mount("openbao.hcl", "/openbao/config/openbao.hcl")])
 services = dict(app=app, db=db, bao=bao, web=dict(ports=[published(18080, 8080)]),
@@ -114,6 +123,9 @@ FAULT=review reject 'standard app'
 FAULT=write reject 'runtime restrictions'
 FAULT=database-port reject 'migrate: Check published ports'
 FAULT=public-web reject 'runtime: Check published ports'
+FAULT=db-local reject 'Check PostgreSQL initialization authentication'
+FAULT=db-host reject 'Check PostgreSQL initialization authentication'
+FAULT=db-password reject 'Check PostgreSQL initialization authentication'
 FAULT=extra-port reject 'Check published ports'
 FAULT=host reject 'Check published ports'
 FAULT=bridge reject 'Check internal network isolation'

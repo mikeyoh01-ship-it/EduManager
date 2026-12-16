@@ -47,6 +47,12 @@ def check(config, mode, backup):
     app = services["app"]
     env = app["environment"]
     errors = network_errors(config)
+    db_env = services["db"].get("environment", {})
+    if (db_env.get("POSTGRES_INITDB_ARGS") != "--auth-local=peer --auth-host=scram-sha-256"
+            or db_env.get("POSTGRES_HOST_AUTH_METHOD") != "scram-sha-256"
+            or db_env.get("POSTGRES_PASSWORD_FILE") != "/run/secrets/db_admin"
+            or "POSTGRES_PASSWORD" in db_env):
+        errors.append("Check PostgreSQL initialization authentication")
 
     def bind(service, target, expected, readonly):
         mounts = [v for v in service["volumes"] if v["target"] == target]

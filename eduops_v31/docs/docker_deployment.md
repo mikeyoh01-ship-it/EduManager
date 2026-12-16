@@ -511,6 +511,20 @@ sudo bash ./backup.sh full
 
 ## 7. 버전 교체 및 롤백
 
+### PostgreSQL 17 초기 인증과 기존 볼륨 점검
+
+신규 Compose DB는 Unix 소켓에 peer, 루프백 포함 TCP에 SCRAM-SHA-256을 적용한다. 컨테이너 내부 점검과 백업은 OS 계정 postgres로 실행한다. 관리 암호는 기존 파일 경로로 전달한다. [initdb 설정](https://www.postgresql.org/docs/17/app-initdb.html)은 새 데이터 디렉터리에만 적용된다.
+
+기존 볼륨은 재기동만으로 바뀌지 않는다. 승인된 운영 환경에서 다음 읽기 전용 조회로 정책과 다른 규칙 수를 확인한다.
+
+```sh
+docker compose --env-file .env -f compose.yaml -f compose.backup.yaml exec -T -u postgres db \
+  psql -XAtqw -v ON_ERROR_STOP=1 -U postgres -d eduops -c \
+  "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL OR auth_method IS DISTINCT FROM CASE WHEN type='local' THEN 'peer' ELSE 'scram-sha-256' END;"
+```
+
+오류가 있거나 결과가 0이 아니면 전환을 보류한다. 파일 조회만으로 현재 연결에 적용된 규칙은 확정할 수 없다. 기존 관리 세션과 복구 가능한 설정 사본을 유지하고, 승인된 변경 창에서 서비스 계정의 SCRAM 호환성, 별도 신규 연결, 백업과 모니터링 접속을 확인한다. 접속 실패 시 기존 설정으로 복귀한다. 인증 변경을 위해 기존 데이터 볼륨을 삭제하지 않는다.
+
 ### PostgreSQL 17 Bookworm과 Noble 간 전환 리허설
 
 저장소 루트에서 다음 명령으로 격리된 임시 DB 세 개를 사용한다. [후보 이미지 빌드 절차](security_impact_v51.md)를 먼저 확인한다.

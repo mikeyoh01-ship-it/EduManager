@@ -6,7 +6,11 @@ $id = $null
 $fixture = $null
 $network = $null
 function Test-DrillLogin {
-    # Exercise the app's network path. initdb can trust loopback clients.
+    # Check actual rules as well as the app network, loopback and local socket.
+    $rules = Invoke-RestartDocker exec -u postgres $id psql -XAtqw -U postgres -d eduops -c "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL OR auth_method IS DISTINCT FROM CASE WHEN type='local' THEN 'peer' ELSE 'scram-sha-256' END;"
+    if ($rules -ne '0') { throw 'Unexpected PostgreSQL authentication rule.' }
+    Invoke-RestartDocker exec -u root $id bash -ec "if psql -XAtqw -U postgres -d eduops -c 'SELECT 1' >/tmp/socket-test 2>&1; then exit 1; fi; grep -q 'Peer authentication failed' /tmp/socket-test"
+    Invoke-RestartDocker exec -e PGPASSWORD=invalid-fixture $id bash -ec "if psql -XAtqw -h 127.0.0.1 -U postgres -d eduops -c 'SELECT 1' >/tmp/tcp-test 2>&1; then exit 1; fi; grep -q 'password authentication failed' /tmp/tcp-test"
     $client = @('run','--rm','--pull=never','--network',$network)
     $value = Invoke-RestartDocker @client --entrypoint psql -e PGPASSWORD=fixture-only $DbImage -XAtqw -h db -U postgres -d eduops -c "SELECT current_database(),current_setting('TimeZone'),current_setting('server_version_num')::int / 10000;"
     if ($value -ne 'eduops|Asia/Seoul|17') { throw "Unexpected database settings: $value" }
@@ -38,18 +42,18 @@ try {
     $fixture = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N')))
     [IO.File]::WriteAllText((Join-Path $fixture.FullName 'db_admin'), 'fixture-only')
     $network = Invoke-RestartDocker network create --internal "eduops-drill-$($fixture.Name)"
-    $id = Invoke-RestartDocker create --pull=never --network $network --network-alias db --restart unless-stopped -e POSTGRES_PASSWORD_FILE=/run/secrets/db_admin -e POSTGRES_DB=eduops -e POSTGRES_USER=postgres -e TZ=Asia/Seoul $DbImage
+    $id = Invoke-RestartDocker create --pull=never --network $network --network-alias db --restart unless-stopped -e POSTGRES_PASSWORD_FILE=/run/secrets/db_admin -e "POSTGRES_INITDB_ARGS=$($envDb.POSTGRES_INITDB_ARGS)" -e "POSTGRES_HOST_AUTH_METHOD=$($envDb.POSTGRES_HOST_AUTH_METHOD)" -e POSTGRES_DB=eduops -e POSTGRES_USER=postgres -e TZ=Asia/Seoul $DbImage
     if ($id -notmatch '^[a-f0-9]{64}$') { throw 'Invalid drill container ID.' }
     Invoke-RestartDocker cp $fixture.FullName "${id}:/run/secrets"
     Invoke-RestartDocker start $id | Out-Null
     Wait-DrillDatabase 0
     Test-DrillLogin
-    $sql = @('exec',$id,'psql','-U','postgres','-d','eduops','-XAtq','-v','ON_ERROR_STOP=1','-c')
+    $sql = @('exec','-u','postgres',$id,'psql','-U','postgres','-d','eduops','-XAtq','-v','ON_ERROR_STOP=1','-c')
     Invoke-RestartDocker @sql 'CREATE TABLE drill_marker (amount integer); INSERT INTO drill_marker VALUES (900);'
     # Allow Docker's restart policy to become active before interrupting PostgreSQL.
     Start-Sleep -Seconds 11
     # Hold a second write open. Its transaction must not survive the interruption.
-    Invoke-RestartDocker exec -d -e PGAPPNAME=drill_pending $id psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c 'BEGIN; INSERT INTO drill_marker VALUES (77); SELECT pg_sleep(180); ROLLBACK;'
+    Invoke-RestartDocker exec -u postgres -d -e PGAPPNAME=drill_pending $id psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c 'BEGIN; INSERT INTO drill_marker VALUES (77); SELECT pg_sleep(180); ROLLBACK;'
     $wait = [Diagnostics.Stopwatch]::StartNew()
     do {
         $pending = Invoke-RestartDocker @sql "SELECT count(*) FROM pg_stat_activity WHERE application_name='drill_pending' AND wait_event='PgSleep' AND backend_xid IS NOT NULL;"
