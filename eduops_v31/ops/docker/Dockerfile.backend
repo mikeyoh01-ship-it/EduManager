@@ -3,8 +3,9 @@ ARG JAVA_BASE=eclipse-temurin:21-jre
 FROM ${JAVA_BUILD} AS build
 WORKDIR /src
 COPY backend/ ./
-RUN chmod +x mvnw \
-    && ./mvnw -B -DskipTests clean package \
+RUN --mount=type=bind,source=ops/github/package-backend.sh,target=/tmp/package-backend.sh \
+    chmod +x mvnw \
+    && bash /tmp/package-backend.sh image \
     && set -- target/*.jar \
     && test "$#" -eq 1 && test -f "$1" \
     && mkdir /out && cp "$1" /out/app.jar

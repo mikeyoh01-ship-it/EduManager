@@ -6,6 +6,7 @@ const largePages = [
   'src/features/course/MasterListRecovery.test.tsx',
   'src/features/education/CourseRunPage.test.tsx',
   'src/features/payment/InstructorPaymentPage.test.tsx',
+  'src/features/platform/PlatformBillingModal.test.tsx',
 ];
 
 export default defineConfig({

@@ -2,9 +2,9 @@
 
 ### V51 앱 고지문 검토 자료
 
-백엔드 통합 시험에서도 상위 POM을 가져오는 단계의 Maven Central HTTP 429에 한해 같은 대기 시간을 적용한다. DB를 사용하는 시험이 시작된 뒤의 실패는 다시 실행하지 않는다.
+Maven Central의 HTTP 429, Spring Boot 상위 POM을 Central에서 찾지 못한 오류, Docker 이미지 빌드 중 Maven Wrapper의 Central 배포 파일 다운로드 실패에는 30초와 90초를 기다려 최대 두 번 더 시도한다. 백엔드 통합 시험에서는 상위 POM 해석 단계에만 재시도를 허용한다. DB를 사용하는 시험이 시작된 뒤의 실패는 다시 실행하지 않는다.
 
-의존성 작업은 Maven Central의 HTTP 429 오류에만 30초와 90초를 기다려 최대 두 번 더 빌드한다. 다른 빌드 실패나 보안 검사 판정에는 재시도를 적용하지 않는다. Maven 검사가 통과하면 잠금 파일로 웹 의존성을 설치하고 [고지문 생성기](../ops/package-notices.py)로 검토용 ZIP을 만든다. 결과는 dependency-review 아티팩트에 포함된다.
+다른 빌드 실패나 보안 검사 판정에는 재시도를 적용하지 않는다. Maven 검사가 통과하면 잠금 파일로 웹 의존성을 설치하고 [고지문 생성기](../ops/package-notices.py)로 검토용 ZIP을 만든다. 결과는 dependency-review 아티팩트에 포함된다.
 
 로컬에서는 eduops_v31에서 backend/target에 JAR 한 개와 같은 빌드의 application.cdx.json, backend-notices.json을 준비하고 frontend에 npm ci를 실행한 다음 아래 명령을 사용한다. 출력 파일은 새 경로여야 한다.
 
