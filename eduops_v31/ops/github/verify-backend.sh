@@ -32,7 +32,7 @@ else:
 PY
 # Use the hosted runner's Maven installation instead of downloading a second distribution.
 mvn --version
-mvn -B -ntp clean verify '-Dtest=*Test,MigrationBridgeIT'
+bash ../ops/github/package-backend.sh verify
 python3 -IB - <<'PY'
 from pathlib import Path
 from xml.etree import ElementTree as ET
