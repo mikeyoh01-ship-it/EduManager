@@ -5,8 +5,12 @@ param([string]$AppImage='eduops-app:qa-v51', [string]$WebImage='eduops-web:qa-v5
       [string]$DbImage='postgres:17-bookworm', [switch]$Monitoring, [switch]$MigrationReview, [switch]$RestoreReview,
       [switch]$BrowserReview, [switch]$HttpsReview, [switch]$QuickSession, [switch]$RoleReview,
       [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview, [switch]$ApiOnly,
+      [switch]$RollbackReview,
       [ValidateNotNullOrEmpty()][string]$GrafanaImage='eduops-grafana:review-v51-1215')
 $ErrorActionPreference = 'Stop'
+if ($RollbackReview -and ($Monitoring -or $MigrationReview -or $RestoreReview -or $BrowserReview -or $HttpsReview -or $QuickSession -or $RoleReview -or $BusinessReview -or $PaymentReview -or $TaxReview -or $RenewalReview -or $ApiOnly)) {
+    throw 'Run RollbackReview separately.'
+}
 if ($ApiOnly -and !($TaxReview -or $RenewalReview)) { throw 'ApiOnly requires TaxReview or RenewalReview.' }
 if ($PSBoundParameters.ContainsKey('GrafanaImage') -and !$Monitoring) {
     throw 'GrafanaImage requires Monitoring.'
@@ -106,6 +110,11 @@ try {
     $check = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c "SELECT max(version::int),has_schema_privilege('edu_app','edu','CREATE') FROM edu.flyway_schema_history WHERE success AND version IS NOT NULL"
     if ($check -ne '51|f') { throw 'Unexpected schema version or runtime DDL grant.' }
     Invoke-ImageCheck exec $db bash -ec 'cd /run/eduops-secrets; printf fixture-runtime >spring.datasource.password; cp /drill/ca.crt bao-ca.crt; cp /drill/credentials/* .; chown 10001:10001 . ./*; chmod 700 .; chmod 600 ./*'
+    if ($RollbackReview) {
+        python -IB "$PSScriptRoot/recovery/rollback.py" $db $holder $network
+        if ($LASTEXITCODE) { throw 'Rollback rehearsal failed.' }
+        return
+    }
     $clientImage = $AppImage
     if ($ApiOnly) {
         # Keep Python and fixture data out of the standard application container.

@@ -78,6 +78,13 @@ try {
     $recovery.Stop()
     Complete-RecoveryPhase 'appDownloadTest'
     $times['stopToVerifiedDownload'] = $recovery.ElapsedMilliseconds
+    Invoke-RecoveryDocker exec $db bash /check/db.sh resume
+    Complete-RecoveryPhase 'resumeArchiveAndBackup'
+    Invoke-RecoveryDocker stop -t 3 $db | Out-Null
+    $db = $null
+    $db = Start-RecoveryDatabase
+    Invoke-RecoveryDocker exec $db bash /check/db.sh restore-again
+    Complete-RecoveryPhase 'secondDbRestoreAndVerify'
     Write-Output ('RECOVERY_MS ' + ($times | ConvertTo-Json -Compress))
     Write-Output 'Coordinated database, Raft and attachment recovery passed.'
 } finally {

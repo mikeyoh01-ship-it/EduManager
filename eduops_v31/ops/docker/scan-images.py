@@ -17,7 +17,16 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True, encoding="utf8").strip()
 
 
-def inspect_image(ref, out, cache, libraries):
+def require_bao_inventory(results):
+    for result in results:
+        if (result.get("Type") == "gobinary"
+                and result.get("Target", "").lstrip("/") == "usr/bin/bao"
+                and result.get("Packages")):
+            return
+    raise ValueError("Missing Go package inventory for /usr/bin/bao")
+
+
+def inspect_image(ref, out, cache, libraries, require_bao=False):
     image = json.loads(docker("image", "inspect", ref))[0]
     identity = image["Id"]
     print(ref, identity, flush=True)
@@ -40,6 +49,8 @@ def inspect_image(ref, out, cache, libraries):
         raise ValueError(f"Image ID mismatch or no OS package inventory for {ref}")
     if libraries and not any(r.get("Type") == "gobinary" and r.get("Packages") for r in report["Results"]):
         raise ValueError(f"No Go binary inventory for {ref}")
+    if require_bao:
+        require_bao_inventory(report["Results"])
     findings = [v for r in report["Results"] for v in r.get("Vulnerabilities", [])]
     file = out / (identity.split(":")[1] + ".json")
     file.write_bytes(data.encode())
@@ -58,11 +69,14 @@ def inspect_image(ref, out, cache, libraries):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--go-tools", action="store_true", help="Include libraries and require a Go binary inventory")
+    parser.add_argument("--require-bao", action="store_true", help="Require Go package inventory for /usr/bin/bao")
     parser.add_argument("--cache-volume", default=CACHE.split(":")[0])
     parser.add_argument("--refresh-db", action="store_true", help="Pull pinned Trivy and update its DB before offline inspection")
     parser.add_argument("out", type=Path)
     parser.add_argument("images", nargs="+")
     args = parser.parse_args()
+    if args.require_bao:
+        args.go_tools = True
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     if not args.cache_volume.replace("-", "").replace("_", "").isalnum():
@@ -77,7 +91,7 @@ def main():
     result = dict(scanner=TRIVY, version=version, started=datetime.now(timezone.utc).isoformat(),
                   scope="OS and application libraries" if args.go_tools else "OS packages only", complete=False, images=[])
     for ref in args.images:
-        result["images"].append(inspect_image(ref, out, cache, args.go_tools))
+        result["images"].append(inspect_image(ref, out, cache, args.go_tools, args.require_bao))
         result["complete"] = len(result["images"]) == len(args.images)
         (out / "summary.json").write_text(json.dumps(result, indent=2), encoding="utf8")
     if any(i["severity"].get(s) for i in result["images"] for s in ("HIGH", "CRITICAL")):

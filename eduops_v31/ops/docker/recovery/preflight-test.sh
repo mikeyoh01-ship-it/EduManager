@@ -27,18 +27,54 @@ source = "secrets/migrate" if migrate and fault != "credentials" else "secrets/a
 app = dict(image="eduops-app:test", build={}, environment=env, read_only=fault != "write",
            cap_drop=["ALL"], security_opt=["no-new-privileges:true"],
            volumes=[mount(source, "/run/eduops-secrets", fault != "rw")])
-print("hidden-fixture" if fault == "json" else json.dumps(dict(services=dict(app=app,db=db))))
+def published(host, target):
+    return dict(host_ip="127.0.0.1", published=str(host), target=target, protocol="tcp")
+db["networks"] = {"data": None}
+bao = dict(networks={"data": None}, environment={"BAO_ADDR": "https://bao:8200", "BAO_CACERT": "/openbao/tls/ca.crt"},
+           volumes=[mount("secrets/bao-tls", "/openbao/tls"), mount("openbao.hcl", "/openbao/config/openbao.hcl")])
+services = dict(app=app, db=db, bao=bao, web=dict(ports=[published(18080, 8080)]),
+                grafana=dict(ports=[published(13000, 3000)]))
+networks = {name: {"internal": True} for name in ("data", "edge", "metrics")}
+if fault == "database-port" and migrate:
+    db["ports"] = [published(5432, 5432)]
+if fault == "public-web":
+    services["web"]["ports"][0]["host_ip"] = "0.0.0.0"
+if fault == "extra-port":
+    services["grafana"]["ports"].append(published(13001, 3000))
+if fault == "host":
+    app["network_mode"] = "host"
+if fault == "bridge":
+    bao["networks"]["updates"] = None
+if fault == "external":
+    networks["data"]["internal"] = False
+if fault == "bao-http":
+    bao["environment"]["BAO_ADDR"] = "http://bao:8200"
+if fault == "bao-write":
+    bao["volumes"][0]["read_only"] = False
+config = dict(services=services, networks=networks)
+if "compose.alerts.yaml" in sys.argv:
+    config["secrets"] = {"alert_webhook": dict(file=os.path.abspath("secrets/alert_webhook"))}
+    services["alertmanager"] = dict(
+        networks={"metrics": None, "notifications": None},
+        volumes=[mount("monitoring/alertmanager.yml", "/etc/alertmanager/alertmanager.yml")],
+        secrets=[dict(source="alert_webhook", target="/run/secrets/alert_webhook")])
+    services["prometheus"] = dict(volumes=[
+        mount("monitoring/targets.json", "/etc/prometheus/alertmanagers/targets.json", fault != "alert-mount")])
+print("hidden-fixture" if fault == "json" else json.dumps(config))
 PY
 exit ${MOCK_COMPOSE_RESULT:-0}
 MOCK
 chmod +x docker
 reject() {
-    if bash preflight.sh >result 2>&1; then exit 1; fi
+    if bash preflight.sh "${@:2}" >result 2>&1; then exit 1; fi
     grep -q "$1" result
     if grep -q 'hidden-fixture' result; then exit 1; fi
 }
 reject 'Missing or unreadable ops/docker/.env'
 mkdir -p secrets/{app,migrate,bao-tls} /mounted/pgbackrest
+for file in openbao.hcl application-container.yml prometheus.yml eduops.rules.yml; do
+    printf 'fixture\n' >"$file"
+done
 printf 'BACKUP_DIR=/mounted\n' >.env
 for f in db_admin grafana_admin monitor_password {app,migrate}/spring.datasource.password \
     app/eduops.bao.{encryption,decryption}-{role,secret}-id; do
@@ -51,7 +87,11 @@ cp secrets/bao-tls/server.crt secrets/bao-tls/ca.crt
 cp secrets/bao-tls/server.crt secrets/app/bao-ca.crt
 bash preflight.sh >result 2>&1 || { cat result; exit 1; }
 if grep -q 'hidden-fixture' result; then exit 1; fi
+: >openbao.hcl
+reject 'Missing or unreadable openbao.hcl'
+printf 'fixture\n' >openbao.hcl
 for pair in 'db_admin app/spring.datasource.password' \
+    'db_admin monitor_password' \
     'migrate/spring.datasource.password app/spring.datasource.password' \
     'app/eduops.bao.encryption-role-id app/eduops.bao.decryption-role-id' \
     'app/eduops.bao.encryption-secret-id app/eduops.bao.decryption-secret-id'; do
@@ -72,6 +112,27 @@ FAULT=rw reject 'runtime: Check database credential'
 FAULT=role reject 'runtime: Check database role'
 FAULT=review reject 'standard app'
 FAULT=write reject 'runtime restrictions'
+FAULT=database-port reject 'migrate: Check published ports'
+FAULT=public-web reject 'runtime: Check published ports'
+FAULT=extra-port reject 'Check published ports'
+FAULT=host reject 'Check published ports'
+FAULT=bridge reject 'Check internal network isolation'
+FAULT=external reject 'Check internal network isolation'
+FAULT=bao-http reject 'Check OpenBao TLS'
+FAULT=bao-write reject 'Check OpenBao TLS'
+mkdir monitoring
+printf 'fixture\n' >monitoring/targets.json
+printf 'fixture\n' >monitoring/alertmanager.yml
+reject 'Missing or unreadable secrets/alert_webhook' --alerts
+for url in 'http://example.invalid/hidden-fixture' 'https://hidden-fixture@example.invalid/' \
+    'https://example.invalid:bad/hidden-fixture' 'https://example.invalid/REPLACE_hidden-fixture'; do
+    printf '%s\n' "$url" >secrets/alert_webhook
+    reject 'Check protected HTTPS webhook' --alerts
+done
+printf 'https://example.invalid/hidden-fixture\n' >secrets/alert_webhook
+FAULT=alert-mount reject 'Check Alertmanager networks' --alerts
+bash preflight.sh --alerts >result 2>&1 || { cat result; exit 1; }
+if grep -q 'hidden-fixture' result; then exit 1; fi
 printf 'export DB_PASSWORD = hidden-fixture\n' >>.env
 reject 'Keep credentials out'
 printf 'BACKUP_DIR=/mounted\n' >.env

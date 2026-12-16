@@ -19,7 +19,12 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static kr.co.eduinsoft.eduops.common.integration.OpenBaoTransitClient.SensitiveField.*;
 import static org.assertj.core.api.Assertions.*;
@@ -44,6 +49,63 @@ class OpenBaoLiveIT {
     @Autowired private OpenBaoHealthIndicator health;
     @Autowired private EduOpsProperties properties;
     @Autowired private ObjectMapper json;
+
+    @Test
+    void concurrentAttachmentKeys() throws Exception {
+        int workers = 20;
+        var client = new OpenBaoTransitClient(properties, json);
+        var readiness = new OpenBaoHealthIndicator(properties, client);
+        long before = System.nanoTime();
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            String state = readiness.health().getStatus().getCode();
+            System.out.printf("OpenBao readiness attempt=%d status=%s elapsedMs=%d%n",
+                    attempt, state, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - before));
+            if ("UP".equals(state)) break;
+            if (attempt == 3) fail("OpenBao did not become ready");
+            Thread.sleep(1000);
+        }
+        var random = new SecureRandom();
+        var failures = new ConcurrentHashMap<String, Integer>();
+        try (var pool = Executors.newFixedThreadPool(workers)) {
+            for (int round = 1; round <= 3; round++) {
+                var ready = new CountDownLatch(workers);
+                var start = new CountDownLatch(1);
+                var futures = new java.util.ArrayList<java.util.concurrent.Future<Long>>();
+                for (int i = 0; i < workers; i++) {
+                    futures.add(pool.submit(() -> {
+                        byte[] key = new byte[32];
+                        byte[] restored = null;
+                        try {
+                            random.nextBytes(key);
+                            UUID id = UUID.randomUUID();
+                            ready.countDown();
+                            if (!start.await(30, TimeUnit.SECONDS)) throw new AssertionError("Start timeout");
+                            long begin = System.nanoTime();
+                            try {
+                                restored = client.unwrapFileKey(id, client.wrapFileKey(id, key));
+                                if (!Arrays.equals(key, restored)) throw new AssertionError("Key mismatch");
+                            } catch (OpenBaoUnavailableException ex) {
+                                failures.merge(ex.diagnostic(), 1, Integer::sum);
+                            }
+                            return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin);
+                        } finally {
+                            Arrays.fill(key, (byte) 0);
+                            if (restored != null) Arrays.fill(restored, (byte) 0);
+                        }
+                    }));
+                }
+                boolean allReady = ready.await(30, TimeUnit.SECONDS);
+                start.countDown();
+                assertThat(allReady).isTrue();
+                long[] times = new long[workers];
+                for (int i = 0; i < workers; i++) times[i] = futures.get(i).get(90, TimeUnit.SECONDS);
+                Arrays.sort(times);
+                System.out.printf("OpenBao round=%d workers=%d p95Ms=%d maxMs=%d cumulativeFailures=%s%n",
+                        round, workers, times[18], times[19], failures);
+            }
+        }
+        assertThat(failures).isEmpty();
+    }
 
     @Test
     void separatedRolesAndFieldBinding() throws Exception {
@@ -125,6 +187,13 @@ class OpenBaoLiveIT {
         assertThat(transit.encrypt(payee, revision, BANK_ACCOUNT, "fixture")).startsWith("vault:v2:");
         signal("pause", "paused");
         try {
+            assertThatThrownBy(() -> transit.wrapFileKey(attachment, key))
+                    .isInstanceOfSatisfying(OpenBaoUnavailableException.class, failure -> {
+                        System.out.println("OpenBao simulated outage=" + failure.diagnostic());
+                        assertThat(failure.diagnostic()).isEqualTo("ENCRYPT_TIMEOUT");
+                        assertThat(failure.getMessage()).isEqualTo("Sensitive-data cryptography is unavailable.");
+                        assertThat(failure.getCause()).isNull();
+                    });
             assertThat(health.health().getStatus().getCode()).isEqualTo("DOWN");
             mvc.perform(put(path + UUID.randomUUID()).session(session).with(csrf()).contentType("application/json").content(body))
                     .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("CRYPTO_UNAVAILABLE"));

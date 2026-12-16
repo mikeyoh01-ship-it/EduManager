@@ -13,6 +13,18 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
 
 
+class BaoInventory(unittest.TestCase):
+    def test_binary_inventory(self):
+        check = runpy.run_path(str(SCRIPT.parent.parent / "docker" / "scan-images.py"))["require_bao_inventory"]
+        valid = dict(Type="gobinary", Target="usr/bin/bao", Packages=[{"Name": "stdlib"}])
+        check([valid])
+        check([dict(valid, Target="/usr/bin/bao")])
+        for invalid in (dict(valid, Target="usr/bin/helper"), dict(valid, Packages=[]),
+                        dict(valid, Type="alpine")):
+            with self.assertRaises(ValueError):
+                check([invalid])
+
+
 class SecurityChecks(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

@@ -30,11 +30,23 @@ try {
     Invoke-RestartDocker @sql 'CREATE TABLE drill_marker (amount integer); INSERT INTO drill_marker VALUES (900);'
     # Allow Docker's restart policy to become active before interrupting PostgreSQL.
     Start-Sleep -Seconds 11
+    # Hold a second write open. Its transaction must not survive the interruption.
+    Invoke-RestartDocker exec -d -e PGAPPNAME=drill_pending $id psql -U postgres -Xq -v ON_ERROR_STOP=1 -c 'BEGIN; INSERT INTO drill_marker VALUES (77); SELECT pg_sleep(180); ROLLBACK;'
+    $wait = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $pending = Invoke-RestartDocker @sql "SELECT count(*) FROM pg_stat_activity WHERE application_name='drill_pending' AND wait_event='PgSleep' AND backend_xid IS NOT NULL;"
+        if ($pending -eq '1') { break }
+        if ($wait.Elapsed.TotalSeconds -gt 30) { throw 'Uncommitted drill transaction not observed.' }
+        Start-Sleep -Milliseconds 250
+    } while ($true)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     Invoke-RestartDocker exec --user postgres $id pg_ctl -D /var/lib/postgresql/data -m immediate -W stop
     Wait-DrillDatabase 1
     $row = Invoke-RestartDocker @sql 'SELECT count(*),sum(amount),pg_is_in_recovery() FROM drill_marker;'
     if ($row -ne '1|900|f') { throw 'Committed marker missing or database still recovering.' }
+    Invoke-RestartDocker @sql 'INSERT INTO drill_marker VALUES (125);'
+    $after = Invoke-RestartDocker @sql 'SELECT count(*),sum(amount) FROM drill_marker;'
+    if ($after -ne '2|1025') { throw 'Post-restart write check failed.' }
     $timer.Stop()
     Write-Output "DB_RESTART_MS $($timer.ElapsedMilliseconds)"
 } finally {

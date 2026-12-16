@@ -8,6 +8,7 @@ base=(docker compose --env-file .env.example -f compose.yaml)
 base+=(-f compose.backup.yaml)
 "${base[@]}" config --format json | python3 -IB check-compose-preflight.py runtime "$BACKUP_DIR"
 "${base[@]}" -f compose.migrate.yaml config --format json | python3 -IB check-compose-preflight.py migrate "$BACKUP_DIR"
+"${base[@]}" -f compose.alerts.yaml config --format json | python3 -IB check-compose-preflight.py alerts "$BACKUP_DIR"
 "${base[@]}" -f compose.migration-review.yaml config --quiet
 docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev --tmpfs /mounted \
     -v "$PWD/preflight.sh:/preflight.sh:ro" \

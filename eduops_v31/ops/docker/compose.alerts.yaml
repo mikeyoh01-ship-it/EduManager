@@ -1,0 +1,25 @@
+# Optional. Requires an approved HTTPS webhook file on the deployment host.
+services:
+  prometheus:
+    volumes:
+      - ./monitoring/targets.json:/etc/prometheus/alertmanagers/targets.json:ro,Z
+  alertmanager:
+    image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command: [--config.file=/etc/alertmanager/alertmanager.yml, --storage.path=/alertmanager, --cluster.listen-address=]
+    networks: [metrics, notifications]
+    secrets: [alert_webhook]
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro,Z
+      - alertstate:/alertmanager
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '5'}
+networks:
+  notifications: {}
+volumes:
+  alertstate: {}
+secrets:
+  alert_webhook: {file: ./secrets/alert_webhook}

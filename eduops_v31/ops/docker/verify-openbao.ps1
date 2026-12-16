@@ -1,7 +1,7 @@
 # Disposable, offline integration test. No production credentials or host ports.
 [CmdletBinding()]
 param([string]$BaoImage = 'eduops-bao:review-v51-p1', [string]$MavenCache = 'eduops-m2',
-      [switch]$HalfCpu)
+      [switch]$HalfCpu, [string]$DbImage = 'postgres:17-bookworm')
 $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path (Join-Path $PSScriptRoot '../../backend')).Path
 $database = $null
@@ -68,11 +68,12 @@ cp -r /cache/. /root/.m2/
 mvn -o -B -ntp -Dtest=OpenBaoLiveIT test
 grep -q 'name=.liveTransitRoundTrip.' target/surefire-reports/TEST-*.xml
 grep -q 'name=.separatedRolesAndFieldBinding.' target/surefire-reports/TEST-*.xml
+grep -q 'name=.concurrentAttachmentKeys.' target/surefire-reports/TEST-*.xml
 if grep -q '<skipped' target/surefire-reports/TEST-*.xml; then exit 1; fi
 '@
 try {
     Invoke-BaoTestDocker volume inspect --format '{{.Name}}' $MavenCache | Out-Null
-    $database = Invoke-BaoTestDocker run --pull=never --rm -d --network none -e POSTGRES_DB=eduops_test -e POSTGRES_PASSWORD=postgres postgres:17-bookworm
+    $database = Invoke-BaoTestDocker run --pull=never --rm -d --network none -e POSTGRES_DB=eduops_test -e POSTGRES_PASSWORD=postgres $DbImage
     $shared = "container:$database"
     $server = Invoke-BaoTestDocker run --pull=never --rm -d --network $shared --user 0 -v /fixture --entrypoint sh $BaoImage -ec $bootstrap.Replace("`r", '')
     Invoke-BaoTestDocker exec $server sh -ec 'for i in $(seq 1 80); do test -f /fixture/ready && exit 0; sleep 1; done; exit 1'

@@ -1,6 +1,93 @@
 # V51 DB 및 OpenBao 보안 영향 검토
 
-2026-12-16 · **운영 전환 보류** · 검토 대상은 로컬 후보 2종이다.
+2026-12-16 · **운영 전환 보류**
+
+## 12월 16일 격리 재검증 및 CI 변경
+
+기존 Bookworm 검사를 유지하고 CI에 `db-noble-review`를 별도 추가했다. OpenBao 검사는 `--require-bao`로 실제 `/usr/bin/bao`의 Go 패키지 목록이 없으면 중단한다. Linux에서 검사·배포 도구 테스트 20건과 셸 문법 검사를 통과했다. 원격 CI는 아직 실행하지 않았다.
+
+Trivy 0.77.0과 01:11 UTC 자료로 로컬 이미지를 재검사했다. Noble DB(`f2a1b0aae304`)는 OS 패키지 140개에서 심각·높음 0건, 중간 62건, 낮음 10건이다. OpenBao(`cec49670fbc6`)는 OS 28개와 bao의 Go 패키지 292개를 확인했고 높음 2건이 남아 배포 차단을 유지한다.
+
+위 두 이미지와 `eduops-app:runtime-qa-v51`, `eduops-web:curl-check-1216`으로 `verify-images.ps1 -ApiOnly`의 RenewalReview와 TaxReview를 각각 실행했다. 가상 담당자의 갱신 업무 6건이 인계 후 4건과 2건으로 나뉘고 조회 전용 계정에는 0건이었다. 가상 지급 정책 5종 9건의 원장과 감사 기록이 일치했다. 실제 수신 확인과 확정 세무 정책의 절사 검증은 남아 있다.
+
+## 대체 구성 검토
+
+### Ubuntu 24.04 기반 PostgreSQL 17
+
+[비교용 Dockerfile](../ops/docker/Dockerfile.db-noble-review)은 Ubuntu 24.04에서 PGDG 서명 키를 지정하고 PostgreSQL 17과 pgBackRest를 설치한다. 공식 PostgreSQL 이미지의 초기화 스크립트를 사용한다. postgres의 UID와 GID는 모두 999다. 운영 호스트의 OS와 Compose 기본 이미지는 변경하지 않았다.
+
+| 12월 16일 로컬 OS 검사 | 패키지 행 | 심각 | 높음 | 중간 | 낮음 | 미분류 |
+|---|---:|---:|---:|---:|---:|---:|
+| [Bookworm](../../output/security-v51/1216-recheck/db/summary.json) | 152 | 2 | 78 | 199 | 183 | 73 |
+| [Noble](../../output/security-v51/1216-recheck/db-noble/summary.json) | 140 | 0 | 0 | 62 | 10 | 0 |
+
+Trivy 0.77.0의 동일한 01시 11분 UTC 데이터와 기존 CI 판정기를 사용했다. 두 배포판의 추적 범위가 달라 경고 감소 수가 실제 수정 개수와 일치하지 않을 수 있다. PGDG 제공 패키지의 개별 공지 및 기반 이미지 외 구성 요소는 추가 검토한다.
+
+Noble에서 dpkg로 확인한 libxml2는 `2.9.14+dfsg-1.3ubuntu3.10`이다. [Ubuntu의 CVE-2026-6653 수정 버전](https://ubuntu.com/security/CVE-2026-6653) 이상인지 빌드 중 검사한다. zlib1g는 `1:1.3.dfsg-3.1ubuntu2.3`이며 [Ubuntu의 CVE-2023-45853 판정](https://ubuntu.com/security/CVE-2023-45853)은 Noble 영향 없음이다.
+
+[검사 파일 체크섬](../../output/security-v51/1216-recheck/db-noble/SHA256SUMS)과 별도로 격리 이관을 확인했다. Bookworm의 V51 합성 DB를 pg_dump로 내보내고 Noble의 PostgreSQL 17.12에 논리 복원했다. 67개 테이블의 행 수 및 내용 해시, 결제 150·배분 125·교재 결제 연결 2건과 한글 검색 결과가 일치했다. 한영 혼합 기관명 7개의 기본 정렬과 ICU 정렬도 각각 일치했다. 운영 데이터 전체의 정렬은 미확인이다.
+
+pgBackRest 2.60.1 통합 시험 첫 실행은 다른 검사와 동시에 진행했고, 백업 전 합성 첨부 업로드에서 앱이 OpenBao 암호화 오류로 HTTP 503을 반환했다. 원인은 미확정이다. 동일 설정의 단독 재시험은 업로드, restic 검사, 결제 900 복원 및 77 제외, Raft 복원·봉인 해제, 앱 다운로드 및 원본 대조까지 통과했다. 원본 중지 요청부터 다운로드 검증까지 141.019초였다. WAL 보관 재개와 재백업에 37.113초, 두 번째 복원에 28.936초가 걸렸다. 두 번째 지점에서 900과 125만 남고 33은 제외됐다. 운영 전 동시 부하에서 암호화 응답과 실패 원인을 확인한다.
+
+저장소 루트에서 아래 순서로 별도 후보를 검증한다. 기존 PostgreSQL 데이터 볼륨을 붙이지 않는다. 패키지 저장소가 바뀌면 새로 빌드한 이미지의 ID와 검사 결과를 함께 기록한다.
+
+```powershell
+$tag = 'eduops-db:noble-review-1216'
+docker build -t $tag -f eduops_v31/ops/docker/Dockerfile.db-noble-review eduops_v31/ops/docker
+$raw = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
+python eduops_v31/ops/docker/scan-images.py --refresh-db $raw $tag
+$status = $LASTEXITCODE
+python eduops_v31/ops/docker/export-image-review.py --targets "$raw/report" $raw
+python eduops_v31/ops/github/check-security.py image "$raw/report" $tag $status
+if ($LASTEXITCODE) { throw 'Image review required.' }
+& ./eduops_v31/ops/docker/verify-alpine-import.ps1 -TargetImage $tag
+& ./eduops_v31/ops/docker/verify-recovery.ps1 -DbImage $tag -BaoImage eduops-bao:check-ab508d6 -ResticImage eduops-restic:review-v51-1215
+```
+
+### Noble 회귀 및 OpenBao 동시 요청 시험
+
+Noble과 격리 ClamAV를 사용한 백엔드 회귀는 변경 후 60건 통과, 실패·오류·건너뜀 0건이다. 별도 OpenBao 2.7.3 실연동 시험은 임시 TLS 서버와 합성 키를 사용했다. 20개 작업이 각각 첨부 키를 암호화하고 다시 풀어 원본과 대조했다. 같은 클라이언트로 3회 반복했다. 각 HTTP 요청의 제한 시간은 3초이며 아래 시간은 인증 및 대기 시간을 포함한 작업 단위 p95다.
+
+| 시험 조건 | 1회차 | 2회차 | 3회차 | 실패 |
+|---|---:|---:|---:|---|
+| 변경 전 새 연결, 다른 회귀 시험과 동시 실행 | 11,757ms | 343ms | 263ms | 첫 회 로그인 1건·복호화 2건 시간 초과 |
+| 변경 전 새 연결, 백엔드 전체 시험 종료 후 | 9,989ms | 176ms | 197ms | 첫 회 로그인 2건 시간 초과 |
+| 변경 후 동일 연결 풀의 준비 상태 UP 확인 후 | 499ms | 81ms | 128ms | 60건 모두 정상 |
+
+기존 준비 상태 검사와 암호화 요청은 각각 별도 HTTP 클라이언트를 사용했다. [준비 상태 검사](../backend/src/main/java/kr/co/eduinsoft/eduops/common/integration/OpenBaoHealthIndicator.java)가 [Transit 클라이언트](../backend/src/main/java/kr/co/eduinsoft/eduops/common/integration/OpenBaoTransitClient.java)의 연결 풀로 상태를 조회하도록 변경했다. 시험에서 첫 상태 조회는 668ms에 UP이었다. 암호화 요청의 재시도나 제한 시간 연장은 적용하지 않았다. 의도적으로 OpenBao를 정지한 경우 ENCRYPT_TIMEOUT을 확인했고 오류 응답은 기존 503을 유지했다. 키·토큰·응답 본문을 진단 정보에 보관하지 않는다.
+
+OpenBao 실연동 3건은 통과했다. 첫 두 시험은 준비 조회 없이 시작했고 호스트 부하도 달라 표의 차이를 변경 효과로만 해석할 수 없다. 이전 복구 훈련의 503에는 단계별 진단이 없어 같은 원인인지 확정할 수 없다. 다음 훈련에서 업로드·다운로드 실패 시 RecoveryLiveIT의 OpenBao recovery failure 코드를 확인한다. 준비 상태 검사 전 요청이나 장시간 유휴 후 재연결은 추가 확인 대상이다.
+
+```powershell
+& ./eduops_v31/ops/docker/verify-backend.ps1 -DbImage eduops-db:noble-review-1216
+& ./eduops_v31/ops/docker/verify-openbao.ps1 -DbImage eduops-db:noble-review-1216 -BaoImage eduops-bao:check-ab508d6
+```
+
+### OpenBao 릴리스 후보 판정
+
+12월 16일 조회한 [최신 정식 버전 2.7.3](https://github.com/openbao/openbao/releases/tag/v2.7.3)의 [go.mod](https://github.com/openbao/openbao/blob/v2.7.3/go.mod)와 [실행 파일 검사](../../output/security-v51/1216-recheck/bao/findings.csv)는 go-jose v3.0.5 및 v4.1.4를 포함한다. [개발 커밋 ea93649](https://github.com/openbao/openbao/blob/ea9364914181875d2408e94690246684626a58f1/go.mod)의 루트 go.mod·go.sum, sdk 및 api의 go.mod에는 v4.1.9가 있고 v3 항목은 없다. 개발 커밋은 운영 후보로 채택하지 않았다.
+
+후속 정식 이미지의 다이제스트를 확정한 뒤 `scan-images.py --go-tools`로 실제 bao 실행 파일을 검사한다. [제작사 공지](https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q)에 따른 v3 제거 또는 수정, v4 수정 여부와 전체 심각·높음 항목을 확인한다. 이후 AppRole 권한 분리, 키 순환, 기존 Raft 스냅샷 복구와 첨부 복호화를 다시 검증한다.
+
+## CI 기본 후보 재검토
+
+2026-12-16 10시 11분(KST)에 갱신된 취약점 DB와 Trivy 0.77.0으로 로컬에서 CI의 두 이미지 검사를 재실행했다. 원격 워크플로는 재실행하지 않았다. 두 검사 모두 종료 코드 1로 차단됐다. [검사 파일 6개의 SHA-256](../../output/security-v51/1216-recheck/SHA256SUMS)은 이 기록과 함께 보관한다.
+
+| 검사 대상 | 심각 | 높음 | 고유 차단 공지 | 수정 버전이 표시된 차단 행 |
+|---|---:|---:|---:|---:|
+| [DB Bookworm](../../output/security-v51/1216-recheck/db/summary.json) | 2 | 78 | 29 | 0/80 |
+| [OpenBao 2.7.3](../../output/security-v51/1216-recheck/bao/summary.json) | 0 | 2 | 1 | 1/2 |
+
+같은 날 이전 로컬 기록과 공지·심각도·패키지·설치 버전·수정 버전을 대조했다. [DB 결과](../../output/security-v51/1216-recheck/db/findings.csv)에서 미분류 CVE-2026-150246 두 행만 빠졌다. [OpenBao 결과](../../output/security-v51/1216-recheck/bao/findings.csv)는 동일했다. [공식 최신 릴리스](https://github.com/openbao/openbao/releases/latest)는 조회 당시 2.7.3이다. [go-jose 공지](https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q)의 v4 수정판 4.1.6은 현재 bao 실행 파일에 포함되지 않았다. 운영체제 패키지 갱신만으로 내장 모듈을 교체할 수 없다. 후속 이미지에서 v3와 v4를 각각 재확인한다.
+
+`ab508d6`의 DB 기본 이미지는 Bookworm이다. 새로 빌드한 이미지의 임시 컨테이너에서 패키지 색인을 갱신했다. `apt list --upgradable` 결과가 비었고 PostgreSQL 17.12 및 pgBackRest 2.60.1의 설치 버전과 저장소 후보가 같았다. 두 실행 파일 모두 libz와 libxml2를 연결한다.
+
+| 심각 공지 | 설치 버전과 저장소 후보 | 판단 근거와 후속 조치 |
+|---|---|---|
+| [CVE-2023-45853](https://security-tracker.debian.org/tracker/CVE-2023-45853) | zlib1g 1:1.2.13.dfsg-1+deb12u1 | Debian은 소스 패키지를 영향 대상으로 표시하지만 Bookworm에서 해당 MiniZip을 빌드하지 않는다고 명시한다. 이미지에서 zlib1g의 설치 파일 목록과 /usr 아래 파일명 검색에 MiniZip이 없었다. 해당 패키지의 비영향 검토 근거로만 사용한다. 별도 번들·확장 여부와 최종 판단은 보안 담당자가 확인한다. |
+| [CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653) | libxml2 2.9.14+dfsg-1.3~deb12u6 | Debian은 Bookworm 수정을 연기했다. 현재 저장소에서 상위 버전을 제공하지 않는다. 수정판이 나오면 다시 빌드하고 DB 기동·이관·시점 복구를 확인한다. |
+
+## 이전 Trixie 및 OpenBao 후보 비교
 
 [PostgreSQL 17.12 및 pgBackRest 2.60.1](../../output/security-v51/1216-local/db-trixie-ssl/summary.json)의 심각 1행과 높음 66행은 고유 공지 20개다. [OpenBao 2.7.3](../../output/security-v51/1216-local/bao/summary.json)의 높음 2행은 고유 공지 1개다. 21개 모두 미종결이다. 다른 이미지와 중간·낮음·미분류 항목은 이번 검토 범위 밖이다.
 

@@ -2,6 +2,8 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 const largePages = [
+  'src/features/auth/LoginPage.test.tsx',
+  'src/features/course/MasterListRecovery.test.tsx',
   'src/features/education/CourseRunPage.test.tsx',
   'src/features/payment/InstructorPaymentPage.test.tsx',
 ];
@@ -15,7 +17,7 @@ export default defineConfig({
     testTimeout: 25000,
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
-    // Avoid overlapping the two largest jsdom suites with other render-heavy tests.
+    // Avoid overlapping render-heavy jsdom suites with other files.
     projects: [
       {
         extends: true,

@@ -6,6 +6,23 @@ failures=0
 block() { printf 'BLOCK %s\n' "$1" >&2; failures=$((failures + 1)); }
 present() { [[ -f "$1" && -s "$1" && -r "$1" ]]; }
 
+modes=(runtime migrate)
+if [[ $# == 1 && $1 == --alerts ]]; then
+    modes+=(alerts)
+    for file in monitoring/alertmanager.yml monitoring/targets.json secrets/alert_webhook; do
+        if ! present "$file"; then block "Missing or unreadable $file"; fi
+    done
+    if ! python3 -IB check-compose-preflight.py webhook; then
+        block 'Check protected HTTPS webhook file'
+    fi
+elif (( $# )); then
+    block 'Usage: bash preflight.sh [--alerts]'
+fi
+
+for file in openbao.hcl application-container.yml prometheus.yml eduops.rules.yml; do
+    if ! present "$file"; then block "Missing or unreadable $file"; fi
+done
+
 if ! present .env; then
     block 'Missing or unreadable ops/docker/.env'
 else
@@ -24,9 +41,10 @@ else
     if ! command -v python3 >/dev/null || ! present check-compose-preflight.py; then
         block 'Install host Python 3 and check-compose-preflight.py for Compose validation'
     else
-        for mode in runtime migrate; do
+        for mode in "${modes[@]}"; do
             extra=()
             if [[ $mode == migrate ]]; then extra=(-f compose.migrate.yaml); fi
+            if [[ $mode == alerts ]]; then extra=(-f compose.alerts.yaml); fi
             if ! "${compose[@]}" "${extra[@]}" config --format json 2>/dev/null |
                 python3 -IB check-compose-preflight.py "$mode" "$backup_dir"; then
                 block "Check Docker Compose and required variables for $mode"
@@ -41,7 +59,7 @@ for file in db_admin grafana_admin monitor_password pgbackrest.conf \
     if ! present "secrets/$file"; then block "Missing or unreadable secrets/$file"; fi
 done
 if ! python3 -IB check-compose-preflight.py credentials; then
-    block 'Credential separation failed. Check DB passwords and OpenBao role and secret IDs'
+    block 'Credential separation failed. Check DB passwords including monitoring and OpenBao role and secret IDs'
 fi
 if present secrets/pgbackrest.conf; then
     if ! grep -Eq '^repo1-cipher-type=aes-256-cbc[[:space:]]*$' secrets/pgbackrest.conf ||

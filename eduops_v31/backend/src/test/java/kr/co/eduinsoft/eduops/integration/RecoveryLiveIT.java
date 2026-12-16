@@ -1,6 +1,7 @@
 package kr.co.eduinsoft.eduops.integration;
 
 import kr.co.eduinsoft.eduops.common.integration.ClamAvScanner;
+import kr.co.eduinsoft.eduops.common.integration.OpenBaoTransitClient.OpenBaoUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -35,6 +37,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class RecoveryLiveIT {
+    private static void diagnoseCrypto(MvcResult result) {
+        if (result.getResolvedException() instanceof OpenBaoUnavailableException failure) {
+            System.out.println("OpenBao recovery failure=" + failure.diagnostic());
+        }
+    }
+
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate db;
     @Autowired private PasswordEncoder passwords;
@@ -72,7 +80,8 @@ class RecoveryLiveIT {
                 """, run, org);
         var file = new MockMultipartFile("file", "fixture.png", "image/png", image());
         mvc.perform(multipart("/api/attachments").file(file).param("courseRunId", run.toString())
-                .session(login()).header("Idempotency-Key", id).with(csrf())).andExpect(status().isNoContent());
+                .session(login()).header("Idempotency-Key", id).with(csrf()))
+                .andDo(RecoveryLiveIT::diagnoseCrypto).andExpect(status().isNoContent());
         assertThat(db.queryForObject("SELECT wrapped_dek LIKE 'vault:v%:%' FROM edu.attachment WHERE id=?", Boolean.class, id)).isTrue();
     }
 
@@ -80,6 +89,7 @@ class RecoveryLiveIT {
     void download() throws Exception {
         UUID id = db.queryForObject("SELECT id FROM edu.attachment", UUID.class);
         byte[] contents = mvc.perform(get("/api/attachments/" + id + "/download").session(login()))
+                .andDo(RecoveryLiveIT::diagnoseCrypto)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         assertThat(contents).isEqualTo(image());
         assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents)))

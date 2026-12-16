@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
@@ -45,6 +45,12 @@ vi.mock('../../components/CommonDataGrid/CommonDataGrid', () => ({
 }));
 
 afterEach(() => vi.resetAllMocks());
+
+// Scope the retry lookup to the alert instead of computing all grid header names.
+async function retryButton() {
+  const alert = await screen.findByText('다시 시도');
+  return within(alert.closest<HTMLElement>('[role="alert"]')!).getByRole('button', { name: '다시 시도' });
+}
 
 // The mock resolves immediately. Flush its React updates before reading the next page.
 async function clickAndSettle(control: HTMLElement) {
@@ -319,8 +325,8 @@ it('clears the applied payment keyword on page two without losing the other filt
   fireEvent.click(screen.getByRole('checkbox', { name: '금액 불일치만' }));
   const input = screen.getByRole('textbox', { name: '검색어' });
   fireEvent.change(input, { target: { value: ' test ' } });
-  fireEvent.click(screen.getByRole('button', { name: '조회' }));
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
+  fireEvent.click(screen.getByText('조회', { selector: 'button' }));
+  fireEvent.click(screen.getByText('2페이지', { selector: 'button' }));
   fireEvent.change(input, { target: { value: 'new' } });
   fireEvent.change(input, { target: { value: '' } });
   await screen.findByText('초안');
@@ -340,7 +346,7 @@ it('reloads the same payment search once on explicit submit and shows the update
   render(<InstructorPaymentPage />);
   await screen.findByText('초안');
   fireEvent.change(screen.getByRole('textbox', { name: '검색어' }), { target: { value: 'test' } });
-  const submit = screen.getByRole('button', { name: '조회' });
+  const submit = screen.getByText('조회', { selector: 'button' });
   fireEvent.click(submit);
   await screen.findByText('초안');
   fireEvent.click(submit);
@@ -362,14 +368,15 @@ it('resets payment filters and search in one request while retaining organizatio
   await screen.findByText('초안');
   const input = screen.getByRole('textbox', { name: '검색어' });
   fireEvent.change(input, { target: { value: 'test' } });
-  fireEvent.click(screen.getByRole('button', { name: '조회' }));
+  fireEvent.click(screen.getByText('조회', { selector: 'button' }));
   for (const [name, option] of [['분기', '하계'], ['지급 상태', '승인'], ['세무구분', '면세']]) {
     fireEvent.mouseDown(screen.getByRole('combobox', { name }));
     fireEvent.click(await screen.findByText(option));
   }
   fireEvent.click(screen.getByRole('checkbox', { name: '금액 불일치만' }));
-  for (const name of ['실제 지급액 미확인 3건 보기', '30행', '기관', '2페이지']) {
-    fireEvent.click(await screen.findByRole('button', { name }));
+  await clickAndSettle(await screen.findByRole('button', { name: '실제 지급액 미확인 3건 보기' }));
+  for (const name of ['30행', '기관', '2페이지']) {
+    await clickAndSettle(screen.getByText(name, { selector: 'button' }));
   }
   const org = '&organizationId=fixture-organization';
   const sort = '&sort=organizationName%2Casc';
@@ -377,8 +384,8 @@ it('resets payment filters and search in one request while retaining organizatio
     + org + '&status=APPROVED&taxMode=EXEMPT&mismatchOnly=true&missingAmount=actualPaid' + sort);
   fireEvent.change(input, { target: { value: '미제출' } });
   const before = request.mock.calls.length;
-  fireEvent.click(screen.getByRole('button', { name: '조회 조건 초기화' }));
-  await screen.findByRole('cell', { name: '초안' });
+  await clickAndSettle(screen.getByRole('button', { name: '조회 조건 초기화' }));
+  expect(paymentCell('초안')).toHaveAccessibleName('초안');
   expect(request.mock.calls.slice(before).map(([url]) => url)).toEqual([
     '/api/instructor-payments?page=1&size=30&keyword=&year=2026&season=WINTER' + org + sort,
   ]);
@@ -399,11 +406,11 @@ it('applies the mismatch filter to the whole organization list and keeps it on r
     .mockResolvedValueOnce(all);
   render(<InstructorPaymentPage organizationId="fixture-organization" />);
   await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
+  fireEvent.click(screen.getByText('2페이지', { selector: 'button' }));
   await screen.findByText('초안');
   const filter = screen.getByRole('checkbox', { name: '금액 불일치만' });
   fireEvent.click(filter);
-  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+  fireEvent.click(await retryButton());
   expect(await screen.findByText('예정 대비 -20원')).toBeVisible();
   expect(filter).toBeChecked();
   fireEvent.click(filter);
@@ -427,12 +434,12 @@ it('filters organization payments by tax mode while preserving status across ret
   fireEvent.mouseDown(screen.getByRole('combobox', { name: '지급 상태' }));
   await clickAndSettle(await screen.findByText('초안'));
   paymentCell('초안');
-  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  await clickAndSettle(screen.getByText('2페이지', { selector: 'button' }));
   paymentCell('초안');
   const select = screen.getByRole('combobox', { name: '세무구분' });
   fireEvent.mouseDown(select);
   await clickAndSettle(await screen.findByText('VAT 포함'));
-  await clickAndSettle(await screen.findByRole('button', { name: '다시 시도' }));
+  await clickAndSettle(await retryButton());
   paymentCell('VAT 포함');
   fireEvent.mouseDown(select);
   await clickAndSettle(await screen.findByText('전체 세무구분'));
@@ -454,12 +461,12 @@ it('filters organization payments by status from page one, retries and restores 
     .mockResolvedValueOnce(all);
   render(<InstructorPaymentPage organizationId="fixture-organization" />);
   await screen.findByText('초안');
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
+  fireEvent.click(screen.getByText('2페이지', { selector: 'button' }));
   await screen.findByText('초안');
   const select = screen.getByRole('combobox', { name: '지급 상태' });
   fireEvent.mouseDown(select);
   fireEvent.click(await screen.findByText('검토 필요'));
-  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+  fireEvent.click(await retryButton());
   expect(await screen.findByRole('cell', { name: '검토 필요' })).toBeVisible();
   fireEvent.mouseDown(select);
   fireEvent.click(await screen.findByText('전체 상태'));
@@ -494,14 +501,14 @@ it('returns to page one on a payment sort and retains the order across pages and
     .mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(data);
   render(<InstructorPaymentPage organizationId="fixture-organization" />);
   await screen.findByText('초안');
-  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  await clickAndSettle(screen.getByText('2페이지', { selector: 'button' }));
   paymentCell('초안');
-  await clickAndSettle(screen.getByRole('button', { name: '기본금액' }));
-  await clickAndSettle(await screen.findByRole('button', { name: '다시 시도' }));
+  await clickAndSettle(screen.getByText('기본금액', { selector: 'button' }));
+  await clickAndSettle(await retryButton());
   paymentCell('초안');
-  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  await clickAndSettle(screen.getByText('2페이지', { selector: 'button' }));
   paymentCell('초안');
-  await clickAndSettle(screen.getByRole('button', { name: '기본금액' }));
+  await clickAndSettle(screen.getByText('기본금액', { selector: 'button' }));
   paymentCell('초안');
   const filters = '&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';
   expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([
@@ -523,10 +530,10 @@ it('opens the missing amount count on page one and keeps the organization and mi
   await screen.findByText('초안');
   await clickAndSettle(screen.getByRole('checkbox', { name: '금액 불일치만' }));
   paymentCell('초안');
-  await clickAndSettle(screen.getByRole('button', { name: '2페이지' }));
+  await clickAndSettle(screen.getByText('2페이지', { selector: 'button' }));
   paymentCell('부분 지급');
   await clickAndSettle(screen.getByRole('button', { name: '실제 지급액 미확인 3건 보기' }));
-  await clickAndSettle(await screen.findByRole('button', { name: '다시 시도' }));
+  await clickAndSettle(await retryButton());
   paymentCell('검토');
   await clickAndSettle(screen.getByRole('button', { name: '실제 지급액 미확인 필터 해제' }));
   paymentCell('초안');
@@ -590,8 +597,8 @@ it('returns to the last available page after retrying a shrinking payment list',
   render(<InstructorPaymentPage organizationId="fixture-organization" />);
 
   expect(await screen.findByText('초안')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '2페이지' }));
-  fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+  fireEvent.click(screen.getByText('2페이지', { selector: 'button' }));
+  fireEvent.click(await retryButton());
 
   expect(await screen.findByText('요청')).toBeVisible();
   const filters = '&size=20&keyword=&year=2026&season=WINTER&organizationId=fixture-organization';

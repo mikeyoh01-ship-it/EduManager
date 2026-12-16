@@ -1,0 +1,164 @@
+[
+    {
+        "url":  "https://raw.githubusercontent.com/apache/httpd/2.4.72/LICENSE",
+        "name":  "apache-httpd-2.4.72-LICENSE.txt",
+        "file":  "1216-notices/upstream/apache-httpd-2.4.72-LICENSE.txt",
+        "sha256":  "47b8c2b6c3309282a99d4a3001575c790fead690cc14734628c4667d2bbffc43"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/apache/httpd/2.4.72/NOTICE",
+        "name":  "apache-httpd-2.4.72-NOTICE.txt",
+        "file":  "1216-notices/upstream/apache-httpd-2.4.72-NOTICE.txt",
+        "sha256":  "e13ed577b7fb9084118758837ff30d14824ff7efab958000295067428712149c"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING.txt",
+        "name":  "Cisco-Talos-clamav-clamav-1.5.5-COPYING.txt",
+        "file":  "1216-notices/upstream/Cisco-Talos-clamav-clamav-1.5.5-COPYING.txt.txt",
+        "sha256":  "0c4fd2fa9733fc9122503797648710851e4ee6d9e4969dd33fcbd8c63cd2f584"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.bzip2",
+        "name":  "clamav-COPYING.bzip2.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.bzip2.txt",
+        "sha256":  "d72a145c90918184a05ef65a04c9e6f7466faa59bc1b82c8f6a8ddc7ddcb9bed"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.curl",
+        "name":  "clamav-COPYING.curl.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.curl.txt",
+        "sha256":  "8c8824f50e73a021f5dde1fccbf69685939247399a33a32abab1fa448c9ddabb"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.file",
+        "name":  "clamav-COPYING.file.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.file.txt",
+        "sha256":  "dfb818a0d41411c6fb1c193c68b73018ceadd1994bda41ad541cbff292894bc6"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.getopt",
+        "name":  "clamav-COPYING.getopt.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.getopt.txt",
+        "sha256":  "6dce638b76399e7521ad8e182d3e33e4496c85b3b69b6ff434b53017101e82ad"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.LGPL",
+        "name":  "clamav-COPYING.LGPL.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.LGPL.txt",
+        "sha256":  "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.llvm",
+        "name":  "clamav-COPYING.llvm.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.llvm.txt",
+        "sha256":  "e3a9b913515a42f8ff3ef1551c3a2cdba383c39ed959729e0e2911219496ad74"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.lzma",
+        "name":  "clamav-COPYING.lzma.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.lzma.txt",
+        "sha256":  "c7cbcf00b59dc61165b655b45bf6c21bb685d593861e7abbc78460c499167b42"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.pcre",
+        "name":  "clamav-COPYING.pcre.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.pcre.txt",
+        "sha256":  "accdcf2455c07b99abea59016b3663eaef926a92092d103bfaa25fed27cf6b24"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.regex",
+        "name":  "clamav-COPYING.regex.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.regex.txt",
+        "sha256":  "e2c1395a3d9fea6d5d25847c9d783db6e2cc8b085b4025861f459139c5dfd90b"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.unrar",
+        "name":  "clamav-COPYING.unrar.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.unrar.txt",
+        "sha256":  "1faccc6b5c7b958fb807a3f573d5be9bf7889fe898f7e0617c544b05a81bfd00"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.YARA",
+        "name":  "clamav-COPYING.YARA.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.YARA.txt",
+        "sha256":  "a20d6317c5384e8d4c05f9c31097878675d9429ec46090656166039cc10bc957"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.5.5/COPYING/COPYING.zlib",
+        "name":  "clamav-COPYING.zlib.txt",
+        "file":  "1216-notices/upstream/clamav-COPYING.zlib.txt",
+        "sha256":  "c2f77553f8d870c5635b0dace0519253233f172b33ce1fdf6578610706294eee"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/openbao/openbao/v2.7.3/LICENSE",
+        "name":  "openbao-openbao-v2.7.3-LICENSE.txt",
+        "file":  "1216-notices/upstream/openbao-openbao-v2.7.3-LICENSE.txt",
+        "sha256":  "d6b1a865f1c8c697d343bd4e0ce61025f91898486a1f00d727f32e8644af77d3"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus/prometheus/v3.17.0/LICENSE",
+        "name":  "prometheus-v3.17.0-LICENSE.txt",
+        "file":  "1215/runtime/licenses/prometheus-v3.17.0-LICENSE.txt",
+        "sha256":  "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus/prometheus/v3.17.0/NOTICE",
+        "name":  "prometheus-v3.17.0-NOTICE.txt",
+        "file":  "1215/runtime/licenses/prometheus-v3.17.0-NOTICE.txt",
+        "sha256":  "ac9e304462a58a4d71b6488423d4447e614c8b31d517fe24345016522c102a78"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus/node_exporter/v1.13.1/LICENSE",
+        "name":  "node_exporter-v1.13.1-LICENSE.txt",
+        "file":  "1215/runtime/licenses/node_exporter-v1.13.1-LICENSE.txt",
+        "sha256":  "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus/node_exporter/v1.13.1/NOTICE",
+        "name":  "node_exporter-v1.13.1-NOTICE.txt",
+        "file":  "1215/runtime/licenses/node_exporter-v1.13.1-NOTICE.txt",
+        "sha256":  "486749a1a95a4c91fd0782c27cf7c9f72f21140e4c3853609cd91c3e921d1ba6"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus-community/postgres_exporter/v0.21.1/LICENSE",
+        "name":  "postgres_exporter-v0.21.1-LICENSE.txt",
+        "file":  "1215/runtime/licenses/postgres_exporter-v0.21.1-LICENSE.txt",
+        "sha256":  "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus-community/postgres_exporter/v0.21.1/NOTICE",
+        "name":  "postgres_exporter-v0.21.1-NOTICE.txt",
+        "file":  "1215/runtime/licenses/postgres_exporter-v0.21.1-NOTICE.txt",
+        "sha256":  "ba174b27362bcef60916a2d576478f3eefea3d805fefb253143663c4b0a819f8"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/grafana/grafana/v13.4.0/LICENSE",
+        "name":  "grafana-v13.4.0-LICENSE.txt",
+        "file":  "1215/runtime/licenses/grafana-v13.4.0-LICENSE.txt",
+        "sha256":  "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/grafana/grafana/v13.4.0/LICENSING.md",
+        "name":  "grafana-v13.4.0-LICENSING.md.txt",
+        "file":  "1215/runtime/licenses/grafana-v13.4.0-LICENSING.md.txt",
+        "sha256":  "4393edddf47e6bea89b817a2eb28f99d8a245da390bf6a6ed317e070e018948d"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/restic/restic/v0.20.0/LICENSE",
+        "name":  "restic-v0.20.0-LICENSE.txt",
+        "file":  "1215/runtime/licenses/restic-v0.20.0-LICENSE.txt",
+        "sha256":  "6f08a01a9fab5b24e139a09f15cc24a73087c7bc09e3bacf099fdf2d767bf897"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus/alertmanager/v0.35.1/LICENSE",
+        "name":  "alertmanager-v0.35.1-LICENSE.txt",
+        "file":  "1215/alertmanager/LICENSE.txt",
+        "sha256":  "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+        "url":  "https://raw.githubusercontent.com/prometheus/alertmanager/v0.35.1/NOTICE",
+        "name":  "alertmanager-v0.35.1-NOTICE.txt",
+        "file":  "1215/alertmanager/NOTICE.txt",
+        "sha256":  "24f7d73529defd2e28b4bb5e0f0396cebb6d3e74b7f66a26b62d0d3251431582"
+    }
+]

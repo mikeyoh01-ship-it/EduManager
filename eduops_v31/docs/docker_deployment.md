@@ -281,7 +281,25 @@ docker pull prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffc
 
 검수용 내부 네트워크에만 임시 계정과 수신기를 만든다. Grafana에서 Prometheus의 앱·Exporter 수집 상태와 DB 연결 지표를 조회한다. 임시 Exporter를 중지하고 경보가 도착하면 다시 생성한다. 수신한 발생·해제 알림의 업무명, 인스턴스와 시작 시각을 대조한다. 검수에서는 수집·평가 주기를 3초로 단축하며 1분 지속 조건은 유지한다. 실제 담당자에게 발송하지 않는다.
 
-Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 주기로 평가하며 1분간 수집에 실패하면 EduOpsTargetDown이 발생한다. 수집이 정상이고 pg_up이 0이면 EduOpsPostgresUnavailable을 평가한다. 운영 임계시간은 인수 시 조정한다. 운영 수신 경로는 설정하지 않았다. 검수용 monitoring 폴더의 임시 계정, 데이터 소스와 웹훅은 운영에 사용하지 않는다. 이전 구성으로 복귀하려면 두 설정 파일의 마운트와 prometheus.yml을 이전 버전으로 함께 복원한다.
+Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 주기로 평가하며 1분간 수집에 실패하면 EduOpsTargetDown이 발생한다. 수집이 정상이고 pg_up이 0이면 EduOpsPostgresUnavailable을 평가한다. 후자는 모니터링 계정의 연결 실패도 포함하므로 DB와 계정 상태를 함께 확인한다. 운영 임계시간은 인수 시 조정한다.
+
+### 관리자 장애 및 복구 알림
+
+기본 구성은 외부 수신처를 등록하지 않는다. 승인된 수신처가 준비되면 [알림 추가 구성](../ops/docker/compose.alerts.yaml)을 사용한다. Alertmanager는 내부 metrics 망에서 알림을 받고 notifications 망으로 웹훅을 보낸다. 호스트에 관리 포트를 게시하지 않는다. 수신처는 Alertmanager 웹훅 JSON을 처리하고 성공 시 2xx로 응답해야 한다. 리디렉션을 따르지 않는다.
+
+1. 운영 담당자가 승인한 HTTPS 주소 한 줄을 `ops/docker/secrets/alert_webhook`에 보관한다. Alertmanager 실행 계정이 파일을 읽을 수 있는지 확인한다. 주소를 Git, 명령행, .env 또는 검수 기록에 남기지 않는다. 실제 수신처와 통신 허용 범위를 별도 확인한다.
+2. `ops/docker`에서 `sudo bash preflight.sh --alerts`를 실행한다. 이 검사는 URL 형식과 Compose 연결 설정을 확인하며 발송하지 않는다. 승인 다이제스트와 기존 Prometheus 이미지의 일치 여부를 확인한다.
+3. 배포와 발송 승인 후에만 아래 명령으로 반영한다. 이후 전체 구성 갱신 시에도 알림 파일을 함께 지정한다. 기본 구성만으로 Prometheus를 다시 만들면 수신처 연결이 해제된다.
+
+```bash
+base=(docker compose --env-file .env -f compose.yaml -f compose.backup.yaml)
+"${base[@]}" -f compose.alerts.yaml up -d --no-deps --no-build --pull never alertmanager prometheus
+```
+
+4. Prometheus의 활성 Alertmanager 대상과 수신 측의 장애·복구 한 쌍을 확인한다. 동일 fingerprint와 startsAt, alertname, job, instance를 대조한다. 운영 서비스 중단 없이 승인된 시험 경보를 사용한다. 반복 간격 4시간은 예시값이다. 당직자가 확인한 시각과 내부 증빙 번호를 남긴다.
+5. 이전 기본 구성으로 복귀할 때는 같은 셸에서 `"${base[@]}" up -d --no-deps --no-build --pull never prometheus`로 알림 대상 마운트를 해제하고 `"${base[@]}" -f compose.alerts.yaml stop alertmanager`로 발송을 중지한다. 알림 상태 볼륨을 보존한다.
+
+격리 시험은 검수용 임시 자격 증명과 내부 HTTP 수신기를 사용한다. Prometheus 수집과 평가 주기는 3초로 단축하고 장애 지속 기준은 1분으로 유지한다. 운영 HTTPS 경로, 실제 당직자 수신, 모니터링 서버 자체 중단은 별도 확인한다.
 
 ### OpenBao 실연동 검사
 
@@ -312,7 +330,9 @@ docker pull restic/restic:0.18.0
 
 성공 시 `RECOVERY_MS`에 단계별 경과 시간이 밀리초로 출력된다. `stopToVerifiedDownload`는 중지 요청부터 복원 후 앱 다운로드 테스트 종료까지의 전체 시간이다. 개별 단계와 중복 합산하지 않는다. Maven 테스트 기동과 Docker 명령 처리 시간도 포함한다.
 
-별도 검사 `./ops/docker/verify-db-restart.ps1 -DbImage eduops-db:review-v51-1215`는 Compose의 DB 재시작 정책을 확인하고 독립된 임시 DB에 같은 정책을 적용한다. 가상 금액을 커밋한 뒤 PostgreSQL을 즉시 종료한다. Docker가 한 번 재시작한 후 복구 완료 상태와 금액을 확인하기까지의 시간이 `DB_RESTART_MS`다. 이 검사는 DB 볼륨이 남아 있는 상황만 다룬다. 백업 복구는 담당자가 복구 지점을 정하고 별도 절차를 시작해야 한다.
+첫 다운로드 검증 후 격리 DB에서 WAL 보관을 다시 켜고 pgBackRest 검사를 실행한다. 새 전체 백업을 만든 뒤 합성 결제 125를 입력하고 복구 지점을 지정한 다음 33을 추가한다. 새 DB로 두 번째 복원을 수행해 900과 125만 남고 첨부 메타데이터가 1건인지 확인한다. 이 두 단계의 시간은 각각 `resumeArchiveAndBackup`, `secondDbRestoreAndVerify`에 기록하며 첫 다운로드 시간에서 제외한다. 두 번째 복원은 DB만 대상으로 한다.
+
+별도 검사 `./ops/docker/verify-db-restart.ps1 -DbImage eduops-db:check-ab508d6`는 Compose의 DB 재시작 정책을 독립된 임시 DB에 적용한다. 가상 금액 900을 커밋하고 다른 세션에서 77을 입력한 뒤 미확정 거래가 열린 상태를 확인하고 PostgreSQL을 즉시 종료한다. Docker가 한 번 재시작한 뒤 900만 남아야 한다. 새 금액 125를 저장하고 2건 합계 1,025를 확인할 때까지의 시간이 `DB_RESTART_MS`다. 이 검사는 DB 볼륨이 남아 있는 상황만 다룬다. 백업 복구는 담당자가 복구 지점을 정하고 별도 절차를 시작해야 한다.
 
 정상 종료 시 임시 컨테이너와 익명 볼륨을 정리한다. 이 훈련에서는 일회용 자격증명, 단일 봉인 해제 키, 가상 데이터만 사용한다. 운영에서는 독립 백업 장치와 키의 별도 보관, 운영 인증서, 다인 봉인 해제, 실제 장애 알림과 RPO/RTO를 인수 환경에서 별도 검증한다. 운영 볼륨에 이 훈련의 복구 명령을 실행하지 않는다.
 
@@ -446,6 +466,11 @@ DB 관리자, 앱, 마이그레이션 계정의 비밀번호 파일은 서로 �
 
 | 검사 항목 | 통과 조건 |
 |---|---|
+| 게시 포트 | 웹은 127.0.0.1의 TCP 18080에서 8080으로, Grafana는 TCP 13000에서 3000으로만 연결한다. 나머지 서비스에는 게시 포트가 없고 모든 서비스에서 network_mode 재정의를 사용하지 않는다. |
+| 내부망 | edge, data, metrics에 internal 설정이 적용되고 DB와 OpenBao는 data에만 연결한다. |
+| OpenBao | BAO_ADDR은 https://bao:8200, BAO_CACERT는 /openbao/tls/ca.crt이며 secrets/bao-tls와 openbao.hcl을 지정한 위치에 읽기 전용으로 연결한다. |
+| 설정 파일 | openbao.hcl, application-container.yml, prometheus.yml, eduops.rules.yml이 모두 읽을 수 있는 파일이며 비어 있지 않다. |
+| DB 비밀번호 | 관리자·앱·마이그레이션·모니터링 계정의 비밀번호는 앞뒤 공백을 제외한 값이 비어 있지 않고 서로 다르다. |
 | 백업 | DB의 실제 쓰기 경로가 점검한 `BACKUP_DIR/pgbackrest`와 일치하고 pgBackRest 설정 파일은 읽기 전용 |
 | 일반 앱 | `eduops-app` 이미지, 이관 검토 빌드·루트·전용 마운트 제외, 읽기 전용 루트, 권한 상승 방지 및 추가 권한 없음 |
 | 일반 실행 | `secrets/app` 읽기 전용, DB 계정과 Flyway 초기 SQL에 마이그레이션용 재정의 없음 |
@@ -486,6 +511,19 @@ sudo bash ./backup.sh full
 
 ## 7. 버전 교체 및 롤백
 GitHub 승인 태그에서 소스를 내려받아 동일 compose project name/볼륨 유지. 이전 이미지 digest와 DB migration 기록, 백업 완료 및 호환성 검증 후 app/web만 재배포. DB·OpenBao 메이저 변경은 별도 작업. GHCR에서 받은 이미지 사용 시 compose의 app/web image를 private GHCR 경로와 digest로 override하고 build 항목 제거 또는 `--no-build`로 적용한다. DB 이미지 및 나머지 인프라는 동일 승인 버전 유지. 이전 이미지 롤백은 스키마 호환 시만 가능하며 destructive migration은 별도 복구 승인 필요. `docker compose down`은 점검 시만; 무중단 보장 없음.
+
+### 승인된 로컬 앱·웹 이미지 교체
+
+[교체 도구](../ops/docker/release.py)는 Linux의 기존 Compose 배포에서 앱과 웹만 교체한다. 두 버전 모두 현재 스키마와 설정에 호환되며 백업과 원복 승인을 확보한 경우에 사용한다. DB 변경, 최초 설치, GHCR 직접 참조, 다른 Compose 프로젝트로의 이전은 지원하지 않는다. 교체 중 서비스가 중단될 수 있다.
+
+1. 현재와 대상 버전의 로컬 이미지 쌍을 각각 eduops-app, eduops-web 저장소에 준비한다. 현재 실행 버전은 일반 파일인 `.env`에 따옴표 없이 `EDUOPS_TAG=현재태그` 한 줄로 유지한다. 셸의 태그 재정의는 해제한다.
+2. `ops/docker`에서 `sudo python3 -IB release.py 대상태그`로 사전 점검을 수행한다. 출력된 현재 및 대상 이미지 ID를 승인한 로컬 이미지와 대조하고 레지스트리 다이제스트는 별도로 확인한다. 대상 버전의 보안 검사와 승인 여부는 운영 담당자가 판단한다.
+3. 승인 후 같은 경로에서 `sudo python3 -IB release.py 대상태그 --apply`를 실행한다. 작업 중 다른 배포나 태그·설정 변경을 중단한다. 도구는 다운로드와 빌드 없이 앱·웹만 재생성한다. DB 준비 상태를 포함한 앱 readiness, Apache 설정, 웹 첫 화면과 CSRF 프록시 응답을 확인한 뒤에만 .env 태그를 교체한다.
+4. 종료 코드 0은 요청한 점검 또는 교체 성공이다. 1은 사전 점검 실패, 2는 교체 실패 후 직전 버전 복귀 확인, 3은 복귀 미확인이다. 3 또는 호스트 중단 시 추가 교체를 멈추고 실행 이미지와 .env, 서비스 상태를 대조한다. DB 자동 복원은 수행하지 않는다. 정상 교체 후 수동 복귀가 필요하면 직전 호환 태그를 대상으로 같은 절차를 따른다.
+
+### 격리 복귀 시험
+
+저장소 루트에서 `./eduops_v31/ops/docker/verify-images.ps1 -RollbackReview -DbImage eduops-db:check-ab508d6 -BaoImage eduops-bao:check-ab508d6`를 실행한다. 로컬에 qa-v51과 review-v51-1214 앱·웹 쌍, 검수용 DB·OpenBao·ClamAV 이미지 및 Python 3가 필요하다. 격리 프로젝트에서 첫 교체 후 두 번째 교체의 웹 기동 실패를 유도하고 이전 이미지와 결제 합계를 확인한다. 운영 설정 파일은 사용하지 않는다.
 
 ## 8. 개발 완료 체크리스트
 - 실제 Dockerfile 빌드 및 정확한 단일 JAR 확인, compose config/healthcheck, 실행 UID와 SELinux 검증

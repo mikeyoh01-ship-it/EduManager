@@ -2,13 +2,51 @@
 import json
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def webhook_valid(path):
+    try:
+        value = path.read_text(encoding="utf-8").rstrip("\r\n")
+        url = urlsplit(value)
+        return (value.startswith("https://") and bool(url.hostname) and url.username is None
+                and url.port != 0 and not url.fragment and "REPLACE_" not in value
+                and not any(c.isspace() or not c.isprintable() or c == "\\" for c in value))
+    except (ValueError, OSError):
+        return False
+
+
+def network_errors(config):
+    services = config["services"]
+    expected = {"web": ("18080", 8080), "grafana": ("13000", 3000)}
+    errors = []
+    valid = expected.keys() <= services.keys()
+    for name, service in services.items():
+        ports = service.get("ports", [])
+        if service.get("network_mode") or not isinstance(ports, list):
+            valid = False
+        elif name not in expected:
+            valid = valid and not ports
+        elif len(ports) != 1:
+            valid = False
+        else:
+            port = ports[0]
+            valid = valid and (port.get("host_ip") == "127.0.0.1"
+                               and port.get("protocol", "tcp") == "tcp"
+                               and (str(port["published"]), port["target"]) == expected[name])
+    if not valid:
+        errors.append("Check published ports and network mode")
+    if (any(config["networks"][key].get("internal") is not True for key in ("edge", "data", "metrics"))
+            or any(set(services[key]["networks"]) != {"data"} for key in ("db", "bao"))):
+        errors.append("Check internal network isolation")
+    return errors
 
 
 def check(config, mode, backup):
     services = config["services"]
     app = services["app"]
     env = app["environment"]
-    errors = []
+    errors = network_errors(config)
 
     def bind(service, target, expected, readonly):
         mounts = [v for v in service["volumes"] if v["target"] == target]
@@ -18,6 +56,23 @@ def check(config, mode, backup):
         return (mount["type"] == "bind" and Path(mount["source"]) == Path(expected).absolute()
                 and mount.get("read_only", False) is readonly)
 
+    if mode == "alerts":
+        manager = services["alertmanager"]
+        if (set(manager["networks"]) != {"metrics", "notifications"}
+                or not bind(manager, "/etc/alertmanager/alertmanager.yml", "monitoring/alertmanager.yml", True)
+                or not bind(services["prometheus"], "/etc/prometheus/alertmanagers/targets.json",
+                            "monitoring/targets.json", True)
+                or Path(config["secrets"]["alert_webhook"]["file"]) != Path("secrets/alert_webhook").absolute()
+                or not any(s["source"] == "alert_webhook" and s["target"] in
+                           ("alert_webhook", "/run/secrets/alert_webhook") for s in manager["secrets"])):
+            errors.append("Check Alertmanager networks, configuration and webhook mount")
+    bao = services["bao"]
+    bao_env = bao["environment"]
+    if (bao_env.get("BAO_ADDR") != "https://bao:8200"
+            or bao_env.get("BAO_CACERT") != "/openbao/tls/ca.crt"
+            or not bind(bao, "/openbao/tls", "secrets/bao-tls", True)
+            or not bind(bao, "/openbao/config/openbao.hcl", "openbao.hcl", True)):
+        errors.append("Check OpenBao TLS settings and read-only mounts")
     if not bind(services["db"], "/backup/pgbackrest", Path(backup) / "pgbackrest", False):
         errors.append("Resolved backup mount differs from checked location")
     if not bind(services["db"], "/etc/pgbackrest/pgbackrest.conf", "secrets/pgbackrest.conf", True):
@@ -43,7 +98,7 @@ def check(config, mode, backup):
 
 def credentials_separated(folder):
     groups = [
-        ["db_admin", "app/spring.datasource.password", "migrate/spring.datasource.password"],
+        ["db_admin", "monitor_password", "app/spring.datasource.password", "migrate/spring.datasource.password"],
         ["app/eduops.bao.encryption-role-id", "app/eduops.bao.decryption-role-id"],
         ["app/eduops.bao.encryption-secret-id", "app/eduops.bao.decryption-secret-id"],
     ]
@@ -61,6 +116,8 @@ def credentials_separated(folder):
 
 
 def main():
+    if sys.argv[1:] == ["webhook"]:
+        return int(not webhook_valid(Path("secrets/alert_webhook")))
     if sys.argv[1:] == ["credentials"]:
         try:
             return int(not credentials_separated(Path("secrets")))
@@ -68,7 +125,7 @@ def main():
             return 1
     try:
         mode, backup = sys.argv[1:]
-        if mode not in ("runtime", "migrate"):
+        if mode not in ("runtime", "migrate", "alerts"):
             return 1
         errors = check(json.load(sys.stdin), mode, backup)
     except (ValueError, TypeError, KeyError, AttributeError, OSError):

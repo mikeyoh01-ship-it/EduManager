@@ -2,7 +2,78 @@
 
 2026-12-16 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 16일 후보 확인
+
+커밋 `ab508d6`의 [GitHub Actions 실행 49695813498](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49695813498)에서 10개 작업 중 8개가 성공했다. DB 이미지에서 심각 2건·높음 78건, OpenBao 이미지에서 높음 2건이 보고돼 두 검사가 실패했다. 이 수치는 해당 실행의 탐지 건수다. 아래 이전 조합의 공지 수와 합산하지 않는다.
+
+[같은 커밋의 로컬 재검사](security_impact_v51.md)에서도 두 이미지의 차단 건수가 동일했다. 보안 조치 후 배포 후보 커밋의 CI 성공 기록과 [인수 시험 및 잔여 승인 근거](acceptance_v51.md)를 함께 검토한다. 후보가 바뀌면 변경 영향과 재시험 범위를 기록한다.
+
 [Trixie DB와 OpenBao 영향 검토](security_impact_v51.md)에서 우선 공지 21개를 대조했다. 두 후보 모두 차단 상태다. 아래 11개 조합은 12월 15일 검토 기록이며 Trixie 전환은 승인되지 않았다.
+
+### 대체 DB 전환 검토
+
+[Noble 후보 검증](security_impact_v51.md#ubuntu-2404-기반-postgresql-17)에서 OS 검사 심각·높음은 모두 0건이며, 합성 자료의 논리 이관과 정렬 대조에 통과했다. 통합 복구는 첫 실행의 암호화 오류 후 단독 재시험에서 두 시점 모두 통과했다. 우선 검토 후보로 기록한다. 기본 Bookworm과 원격 CI는 변경하지 않았다. 전환 전 동시 부하 재검증, 최종 패키지 및 고지 검토, 실제 이관과 복귀 훈련 및 별도 승인이 필요하다. OpenBao는 정식 이미지의 차단 항목이 남아 있다.
+
+12월 16일 격리 시험에서 Bookworm과 Alpine의 PostgreSQL 17에 [혼합 기관명 표본 7개](../ops/docker/check-alpine-import.sh)를 적용했다. Bookworm 기본 정렬의 첫 항목은 가온교육, Alpine 기본 정렬은 B교육이었다. 두 환경 모두 한국어 ICU, 영어 ICU에서 한글 우선 정렬, 여기에 구두점 가중치 조정을 추가한 설정에서 가온-교육이 먼저 나왔다. 세 경우 모두 기존 순서와 달라 기본 이미지를 유지한다. 정렬 정책을 확정한 뒤 복원 데이터로 목록 페이지 경계와 검색·출력을 재검증한다.
+
+## 장애 및 복구 알림 검증
+
+[관리자 알림 구성](docker_deployment.md#관리자-장애-및-복구-알림)을 외부 통신이 차단된 임시 환경에서 시험했다. Grafana에서 앱 및 PostgreSQL 수집 상태와 pg_up을 확인했다. PostgreSQL 수집기 중지, 모니터링 계정 연결 차단, 앱 일시 정지에 대해 내부 웹훅이 critical 장애 3건과 복구 3건을 수신했다. 각 쌍의 식별자와 시작 시각이 일치했다.
+
+저장소 루트에서 실행한 시험 명령은 다음과 같다.
+
+```powershell
+& ./eduops_v31/ops/docker/verify-images.ps1 -Monitoring -AppImage eduops-app:runtime-qa-v51 -WebImage eduops-web:curl-check-1216 -DbImage eduops-db:check-ab508d6 -BaoImage eduops-bao:check-ab508d6 -GrafanaImage eduops-grafana:metrics-v51
+```
+
+실제 수신 주소는 등록하지 않았다. 운영 HTTPS 전송, 방화벽, 수신자 확인과 운영 임계시간 검수가 남아 있어 잔여승인 12-A는 보류한다.
+
+## 12월 16일 앱·웹 교체 및 복귀 시험
+
+[격리 복귀 시험](docker_deployment.md#격리-복귀-시험)에서 V51 임시 DB를 유지한 채 qa-v51에서 review-v51-1214로 교체했다. 다음 교체에서 qa-v51 웹 기동을 의도적으로 실패시켰다. 직전 앱·웹 이미지 ID로 돌아온 후 준비 상태, Apache 설정, 첫 화면, CSRF 프록시 및 합성 결제 2건 합계 1,025를 확인했다. Linux 모의 시험에서 교체 실패 시 .env 원본 유지와 성공 시 태그 갱신·권한 보존을 확인했다.
+
+이 시험은 로컬 검수 태그 두 쌍을 사용했다. 최종 승인 이미지와 운영 호스트의 복귀 시험, 외부 HTTPS 및 실제 업무 점검은 남아 있다. 보안 검사 실패에 따른 배포 보류를 유지한다.
+
+## 12월 16일 자동 재시작 및 연속 복구 시험
+
+격리된 로컬 컨테이너에서 합성 자료로 각각 한 번 실행했다. 아래 명령은 저장소 루트 기준이다.
+
+```powershell
+& ./eduops_v31/ops/docker/verify-db-restart.ps1 -DbImage eduops-db:check-ab508d6
+& ./eduops_v31/ops/docker/verify-recovery.ps1 -DbImage eduops-db:check-ab508d6 -BaoImage eduops-bao:check-ab508d6 -ResticImage eduops-restic:review-v51-1215
+```
+
+| 측정 범위 | 소요 시간 | 결과 |
+|---|---:|---|
+| DB 즉시 종료 요청부터 자동 재시작 및 새 쓰기 확인까지 | 2.996초 | 확정 900 유지, 미확정 77 제외, 신규 125 저장 |
+| 원본 중지 요청부터 앱의 첨부 다운로드 확인까지 | 68.857초 | restic 무결성 검사, DB 지정 시점 복원, OpenBao Raft 복원 및 봉인 해제, 복호화한 파일 대조 통과 |
+| 복원된 DB의 WAL 보관 재개와 재백업 및 다음 복구 지점 확인 | 23.207초 | 새 전체 백업과 추가 결제 기록 후 pgBackRest 검사 통과 |
+| 첫 복원 DB 중지부터 새 DB의 두 번째 복원 확인까지 | 36.048초 | 900과 125만 유지, 이후 33 제외, 첨부 메타데이터 1건 |
+
+자동 재시작과 백업 복원은 별도 시험이다. 운영 서버 재부팅, 실제 자료 규모, 장애 감지와 승인 대기, 운영 키 관리자의 봉인 해제 시간은 측정하지 않았다. [복구 훈련 절차](docker_deployment.md#격리-복구-훈련)를 참고해 운영 환경의 데이터 손실 구간과 복구 시간을 따로 측정한다. 잔여승인 12-B는 보류한다.
+
+## 12월 16일 실행 환경 고지 검토
+
+[실행 환경 고지 ZIP](../../output/security-v51/1216-notices/runtime-notices-v51.zip)과 [앱 고지 ZIP](../../output/security-v51/1216-local/application-notices-v51.zip)을 함께 검토한다. [이미지별 집계](../../output/security-v51/1216-notices/summary.json)는 16일 앱·웹·DB·OpenBao·ClamAV와 15일 부속 서비스 6개를 합친 검토 자료다. 아래 15일 조합의 통계와 구분한다. 최종 배포 이미지가 확정되면 ID와 원문을 다시 대조한다.
+
+| 범위 | 확보한 자료 | 남은 확인 |
+|---|---|---|
+| OS | 전체 3,477행 중 Go 이외 457행. 앱 140행과 DB 152행은 각각 이미지의 저작권 파일에 연결했다. | 라이선스 공란 15행 중 앱·DB 14행은 연결된 원문을 검토한다. 웹의 .httpd-so-deps는 의존 패키지 구성을 확인한다. Alpine 패키지별 원문 수집은 남아 있다. |
+| Temurin 21.0.13.1 | 실행 파일 등 4개 해시와 legal 원문 34개를 기존 기록과 대조하고 NOTICE를 포함했다. | 배포 방식별 원문과 소스 제공 범위를 확인한다. |
+| 서비스 | [출처와 해시](../../output/security-v51/1216-notices/sources.json) 27건. Apache 2.4.72, OpenBao 2.7.3, ClamAV 1.5.5와 부속 서비스 고지 자료를 포함한다. | ClamAV의 UnRAR 등 부속 코드 포함 여부, Grafana 수정 내역과 번들 플러그인별 조건을 확인한다. |
+| Go 모듈 | 원본 검사 3,020행의 라이선스 열이 비어 있어 별도 수집했다. 이름·버전 1,097개 조합 중 1,037개에서 고지 파일을 확보했다. | 미확인 60개 조합의 출처와 원문을 검토하고 확보한 자료는 배포 바이너리와 대조한다. |
+
+### Go 모듈 고지 자료
+
+[원문 ZIP](../../output/security-v51/1216-notices/go-notices.zip) · [버전별 출처와 해시](../../output/security-v51/1216-notices/go-notices.json) · [미확인 목록](../../output/security-v51/1216-notices/go-pending.csv)
+
+검사 대상별 2,959행을 중복 제거한 원문 422개에 연결했다. ZIP의 index.json에서 각 파일의 해시를 찾아 texts 폴더의 같은 이름 파일을 열 수 있다. 공개 Go 프록시의 버전별 모듈 루트에서 파일을 가져왔고 Go 표준 라이브러리 두 버전과 RoaringBitmap은 버전 태그의 LICENSE를 사용했다. 수집 상태는 라이선스 적합성이나 하위 폴더 고지의 완전성을 보증하지 않는다.
+
+직접 대조할 59개 조합은 버전 공란, 로컬 경로 또는 표준 모듈 버전과 다른 서비스 표기다. 빌드 기록과 플러그인별 소스 버전을 확인한다. 별도로 yeqown/reedsolomon v1.0.0은 루트에서 고지 원문을 찾지 못했다. 다른 버전의 조건을 대신 적용하지 않는다.
+
+저장소 루트에서 `python -B eduops_v31/ops/go-notices.py --verify`로 오프라인 검증한다. 옵션 없이 실행하면 수집 대기 및 재시도 대상만 조회한다.
+
+저장소 루트에서 `python -B eduops_v31/ops/package-runtime-notices.py --verify`로 ZIP과 내부 파일, 원문, 패키지 수 및 JRE 해시를 확인한다. 옵션을 빼면 기록된 앱·DB 이미지가 있는 로컬 Docker에서 다시 생성한다. 검증 성공은 고지 자료의 무결성을 의미한다. 11주차 승인은 보류한다.
 
 ## 12월 15일 조합의 우선 검토 항목
 

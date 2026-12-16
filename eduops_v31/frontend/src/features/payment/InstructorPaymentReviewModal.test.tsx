@@ -55,7 +55,7 @@ it('keeps fractional tax visible after blur and requires explicit correction bef
   fireEvent.blur(tax);
   expect(tax).toHaveDisplayValue('300.4');
   fireEvent.click(save);
-  expect(await screen.findByText('원 단위로 숫자만 18자리까지 입력하세요.')).toBeVisible();
+  expect(await screen.findByText('원 단위로 숫자만 18자리까지 입력하세요.', {}, { timeout: 5000 })).toBeVisible();
   expect(apiRequest).toHaveBeenCalledTimes(1);
   fireEvent.change(tax, { target: { value: '300' } });
   fireEvent.click(save);
@@ -71,7 +71,7 @@ it('rejects negative, overlong and zero payment inputs without clamping them', a
   fireEvent.change(income, { target: { value: '-1' } });
   fireEvent.change(gross, { target: { value: '0' } });
   fireEvent.click(save);
-  expect(await screen.findByText('1원 이상 입력하세요.')).toBeVisible();
+  expect(await screen.findByText('1원 이상 입력하세요.', {}, { timeout: 5000 })).toBeVisible();
   expect(screen.getAllByText('원 단위로 숫자만 18자리까지 입력하세요.')).toHaveLength(2);
   expect(base).toHaveDisplayValue('1000000000000000000');
   expect(income).toHaveDisplayValue('-1');

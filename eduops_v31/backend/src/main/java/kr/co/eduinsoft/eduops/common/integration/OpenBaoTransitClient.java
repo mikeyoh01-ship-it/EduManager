@@ -64,6 +64,20 @@ public class OpenBaoTransitClient {
                 .build();
     }
 
+    // Readiness establishes TLS on the same connection pool used for AppRole and Transit.
+    boolean isAvailable() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("/v1/sys/health"))
+                    .timeout(timeout).GET().build();
+            return httpClient.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
     public String encrypt(UUID payeeId, UUID secureRecordId, SensitiveField field, String plaintext) {
         if (plaintext == null || plaintext.isEmpty()) {
             throw new IllegalArgumentException("Sensitive plaintext is required.");
@@ -211,17 +225,23 @@ public class OpenBaoTransitClient {
             }
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new OpenBaoUnavailableException();
+                throw new OpenBaoUnavailableException(path, "HTTP_" + response.statusCode());
             }
             return objectMapper.readValue(response.body(), Map.class);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new OpenBaoUnavailableException();
+            throw new OpenBaoUnavailableException(path, "INTERRUPTED");
+        } catch (java.net.http.HttpTimeoutException ex) {
+            throw new OpenBaoUnavailableException(path, "TIMEOUT");
+        } catch (javax.net.ssl.SSLException ex) {
+            throw new OpenBaoUnavailableException(path, "TLS");
+        } catch (java.io.IOException ex) {
+            throw new OpenBaoUnavailableException(path, "IO");
         } catch (Exception ex) {
             if (ex instanceof OpenBaoUnavailableException unavailable) {
                 throw unavailable;
             }
-            throw new OpenBaoUnavailableException();
+            throw new OpenBaoUnavailableException(path, "INVALID_RESPONSE");
         } finally {
             if (body != null) {
                 Arrays.fill(body, (byte) 0);
@@ -298,8 +318,22 @@ public class OpenBaoTransitClient {
     }
 
     public static final class OpenBaoUnavailableException extends RuntimeException {
+        private final String diagnostic;
+
         public OpenBaoUnavailableException() {
-            super("Sensitive-data cryptography is unavailable.");
+            this("", "INVALID_DATA");
         }
+
+        private OpenBaoUnavailableException(String path, String reason) {
+            super("Sensitive-data cryptography is unavailable.");
+            // Never retain key names, request data, original exceptions or server messages.
+            String stage = path.equals("auth/approle/login") ? "LOGIN"
+                    : path.equals("auth/token/renew-self") ? "RENEW"
+                    : path.startsWith("transit/encrypt/") ? "ENCRYPT"
+                    : path.startsWith("transit/decrypt/") ? "DECRYPT" : "VALIDATION";
+            diagnostic = stage + "_" + reason;
+        }
+
+        public String diagnostic() { return diagnostic; }
     }
 }

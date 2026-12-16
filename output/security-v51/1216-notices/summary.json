@@ -1,0 +1,101 @@
+{
+  "app": {
+    "image": "eduops-app:runtime-qa-v51",
+    "id": "sha256:517606753fd84ea1f4a631dddee245a18dc478ffe0c5450afb716f13186a7f87",
+    "source": "1216-local/app",
+    "packages": 140,
+    "blank_go": 0,
+    "blank_other": 9,
+    "copyright_files": 140
+  },
+  "web-patched": {
+    "image": "eduops-web:curl-check-1216",
+    "id": "sha256:47fe75b8189e73b820dbac51c2020876098ac17756cec903699ea6dc89280c5d",
+    "source": "1216-local/web-patched",
+    "packages": 41,
+    "blank_go": 0,
+    "blank_other": 1,
+    "copyright_files": 0
+  },
+  "clamav": {
+    "image": "clamav/clamav:1.5.5",
+    "id": "sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd",
+    "source": "1216-local/clamav",
+    "packages": 39,
+    "blank_go": 0,
+    "blank_other": 0,
+    "copyright_files": 0
+  },
+  "db": {
+    "image": "eduops-db:check-ab508d6",
+    "id": "sha256:8e52036967b64575084d6ef0e64aabd5194974fd0ed141e388ddf1d376cca47a",
+    "source": "1216-recheck/db",
+    "packages": 152,
+    "blank_go": 0,
+    "blank_other": 5,
+    "copyright_files": 152
+  },
+  "bao": {
+    "image": "eduops-bao:check-ab508d6",
+    "id": "sha256:cec49670fbc60d3d0832618e3b2418c102c46c3f643193d57bdf2a253c468d96",
+    "source": "1216-recheck/bao",
+    "packages": 320,
+    "blank_go": 292,
+    "blank_other": 0,
+    "copyright_files": 0
+  },
+  "eduops-grafana": {
+    "image": "eduops-grafana:metrics-v51",
+    "id": "sha256:e35f24545c8eba1b2ab1a490cea42cceef749f3914aa25664bc93baefcffb5b6",
+    "source": "1215/metrics",
+    "packages": 1906,
+    "blank_go": 1877,
+    "blank_other": 0,
+    "copyright_files": 0
+  },
+  "eduops-restic": {
+    "image": "eduops-restic:review-v51-1215",
+    "id": "sha256:84b8b99ac911833fc45af6573b4e060171b501c62779a616c9900f8dce2a072c",
+    "source": "1215/current",
+    "packages": 117,
+    "blank_go": 89,
+    "blank_other": 0,
+    "copyright_files": 0
+  },
+  "prometheus": {
+    "image": "prom/prometheus:v3.17.0",
+    "id": "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c",
+    "source": "1215/current",
+    "packages": 445,
+    "blank_go": 445,
+    "blank_other": 0,
+    "copyright_files": 0
+  },
+  "alertmanager": {
+    "image": "prom/alertmanager:v0.35.1",
+    "id": "sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+    "source": "1215/current",
+    "packages": 234,
+    "blank_go": 234,
+    "blank_other": 0,
+    "copyright_files": 0
+  },
+  "node-exporter": {
+    "image": "prom/node-exporter:v1.13.1",
+    "id": "sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe",
+    "source": "1215/current",
+    "packages": 49,
+    "blank_go": 49,
+    "blank_other": 0,
+    "copyright_files": 0
+  },
+  "postgres-exporter": {
+    "image": "prometheuscommunity/postgres-exporter:v0.21.1",
+    "id": "sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7",
+    "source": "1215/current",
+    "packages": 34,
+    "blank_go": 34,
+    "blank_other": 0,
+    "copyright_files": 0
+  }
+}

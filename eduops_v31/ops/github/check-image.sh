@@ -7,8 +7,8 @@ tag="eduops-$service:ci-${GITHUB_SHA:?}"
 options=()
 case "$service" in
   app) file=backend ;;
-  web|db) file=$service ;;
-  bao) file=services; options+=(--go-tools) ;;
+  web|db|db-noble-review) file=$service ;;
+  bao) file=services; options+=(--go-tools --require-bao) ;;
   clamav)
     tag=clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     docker pull "$tag"
