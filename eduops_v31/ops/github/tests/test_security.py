@@ -1,4 +1,6 @@
 import csv
+import contextlib
+import io
 import json
 import os
 import runpy
@@ -8,12 +10,29 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
 
 
 class BaoInventory(unittest.TestCase):
+    def test_bao_summary(self):
+        summarize = runpy.run_path(str(SCRIPT))["summarize_bao"]
+        runtime = dict(type="gobinary", target="/usr/bin/bao", package="stdlib", version="v1.27.4")
+        module = dict(runtime, package="golang.org/x/net", version="v0.62.0")
+        finding = dict(module, installed="v0.62.0", severity="HIGH", fixed="0.64.0")
+        output = io.StringIO()
+        with patch.dict(os.environ, GITHUB_STEP_SUMMARY=""), contextlib.redirect_stdout(output):
+            summarize([runtime, module], [finding, dict(finding, target="usr/bin/helper")])
+        self.assertIn("x/net (v0.62.0): blocking rows 1, with a listed fix 1", output.getvalue())
+        with self.assertRaises(ValueError):
+            summarize([runtime, module], [dict(finding, target="")])
+        self.assertIn("go-jose/v3 (not listed)", output.getvalue())
+        for inventory in ([module], [runtime], [runtime, dict(module, version="v0.64.0")]):
+            with self.assertRaises(ValueError):
+                summarize(inventory, [finding])
+
     def test_binary_inventory(self):
         check = runpy.run_path(str(SCRIPT.parent.parent / "docker" / "scan-images.py"))["require_bao_inventory"]
         valid = dict(Type="gobinary", Target="usr/bin/bao", Packages=[{"Name": "stdlib"}])

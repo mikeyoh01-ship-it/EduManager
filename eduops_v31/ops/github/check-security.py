@@ -90,6 +90,29 @@ def check_maven(folder):
     return bool(osv["findings"])
 
 
+def summarize_bao(packages, findings):
+    def binary(row):
+        return row.get("type") == "gobinary" and row.get("target") in ("usr/bin/bao", "/usr/bin/bao")
+
+    require(all(row.get("type") and row.get("target") for row in packages + findings),
+            "Missing OpenBao scan target")
+    inventory = {(row["package"], row["version"]) for row in packages if binary(row)}
+    require(any(name == "stdlib" and version for name, version in inventory),
+            "Missing Go runtime version for bao")
+    blocked = [row for row in findings if binary(row) and row["severity"] in ("HIGH", "CRITICAL")]
+    require(all((row["package"], row["installed"]) in inventory for row in blocked),
+            "OpenBao finding does not match binary inventory")
+    # Only emit known module names and validated versions into the Actions summary.
+    for module in ("github.com/go-jose/go-jose/v3", "github.com/go-jose/go-jose/v4",
+                   "golang.org/x/net", "stdlib"):
+        versions = sorted(version for name, version in inventory if name == module)
+        display = [v if re.fullmatch(r"v?[0-9]+(?:\.[0-9]+){2}", v) else "other" for v in versions]
+        rows = [row for row in blocked if row["package"] == module]
+        fixed = sum(bool(row["fixed"].strip()) for row in rows)
+        summary(f"- bao {module} ({', '.join(display) or 'not listed'}): "
+                f"blocking rows {len(rows)}, with a listed fix {fixed}.")
+
+
 def check_image(folder, tag):
     report, = json.loads((folder / "summary.json").read_bytes())
     item, = report["images"]
@@ -115,6 +138,8 @@ def check_image(folder, tag):
             and isinstance(item["withFix"], dict) and fixes == Counter(item["withFix"])
             and not counts.keys() - {"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"},
             "Image inventory or advisory counts disagree")
+    if tag.startswith("eduops-bao:ci-"):
+        summarize_bao(packages, findings)
     summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
             f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")
     blocking = {row["advisory"] for row in findings if row["severity"] in ("CRITICAL", "HIGH")}

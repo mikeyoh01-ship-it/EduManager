@@ -16,6 +16,21 @@ source)
     bash /checks/tests/book-payments.sh
     sql <<'SQL'
 INSERT INTO edu.organization(name) VALUES ('한빛교육'), ('가온교육'), ('나래교육'), ('서울연수원');
+INSERT INTO edu.education_year VALUES (2026) ON CONFLICT DO NOTHING;
+INSERT INTO edu.education_season(business_year,season_code,sort_order)
+VALUES (2026,'UNCLASSIFIED',99) ON CONFLICT DO NOTHING;
+WITH recipient AS (
+    INSERT INTO edu.payee(type,legal_name) VALUES ('PERSON','V51-test') RETURNING id
+), payment AS (
+    INSERT INTO edu.instructor_payment(organization_id,payee_id,business_year,season_code,
+        purpose,tax_mode,gross_amount,net_expected,actual_paid,income_tax,local_tax,status,paid_at,approved_by)
+    SELECT o.id,r.id,2026,'UNCLASSIFIED','V51-test','PERSON_33',10000,9670,9670,300,30,'PAID',
+           '2026-01-10 09:00+09','10000000-0000-0000-0000-000000000001'
+    FROM edu.organization o CROSS JOIN recipient r WHERE o.name='한빛교육'
+    RETURNING id
+)
+INSERT INTO edu.tax_remittance(instructor_payment_id,tax_month,income_tax,local_tax)
+SELECT id,'2026-01-01',300,30 FROM payment;
 SQL
     pg_dump -Fc -f source.dump
     ;;
@@ -29,6 +44,11 @@ rollback)
 *) exit 2 ;;
 esac
 snapshot() {
+sql -f /checks/reconcile-money.sql > "$1.money"
+test -s "$1.money"
+grep -Fxq 'instructor_payment|"PAID"|actual_paid|1|1|9670' "$1.money"
+grep -Fxq 'tax_remittance|"PENDING"|income_tax|1|1|300' "$1.money"
+echo "$1 financial groups: $(wc -l < "$1.money")"
 sql > "$1.rows" <<'SQL'
 SELECT format('SELECT %L, count(*), md5(string_agg(row_to_json(t)::text, chr(10) ORDER BY row_to_json(t)::text COLLATE "C")) FROM edu.%I t', tablename, tablename)
 FROM pg_tables WHERE schemaname='edu' ORDER BY tablename COLLATE "C"
@@ -60,7 +80,7 @@ snapshot "$1"
 sql > "$1.results" <<'SQL'
 SELECT string_agg(name, ',' ORDER BY name) FROM edu.organization WHERE name ILIKE '%교육%';
 SELECT count(*) FROM edu.organization WHERE name LIKE '서울%';
-SELECT sum(amount)=150 FROM edu.payment;
+SELECT sum(amount)=150 FROM edu.payment WHERE transfer_ref IS DISTINCT FROM 'V51-return';
 SELECT sum(amount)=125 FROM edu.payment_allocation;
 SELECT count(*) FROM edu.book_payment;
 SQL
@@ -77,6 +97,7 @@ cat "$1.mixed"
 if [[ $1 != source ]]; then
     baseline=source
     if [[ $1 == rollback ]]; then baseline=return; fi
+    diff -q "$baseline.money" "$1.money"
     diff -u "$baseline.rows" "$1.rows"
     diff -u "$baseline.sequences" "$1.sequences"
     diff -u "$baseline.access" "$1.access"
@@ -90,7 +111,14 @@ if [[ $1 != source ]]; then
     if [[ $1 == target && ${2:-} == True ]]; then
         sql -c "INSERT INTO edu.organization(name) VALUES ('V51-roundtrip')"
         sql -c "SELECT nextval('edu.course_code_seq')"
+        sql -c "INSERT INTO edu.payment(amount,paid_at,transfer_ref) VALUES (1,now(),'V51-return')"
         snapshot return
+        if diff -q target.money return.money; then
+            echo 'Missing payment change in return snapshot.' >&2
+            exit 1
+        else
+            [[ $? == 1 ]]
+        fi
         pg_dump -Fc -f return.dump
     fi
 fi

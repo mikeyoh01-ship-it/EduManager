@@ -1512,27 +1512,18 @@ class AuthAndRbacIntegrationTest {
                  "replacement":{"amount":"50000","paidDate":"%s","transferRef":"FIX-%s"}}
                 """.formatted(first, date, id);
         assertThat(postBookPayment(reverse, finance, key, fix.replace("FIX-", "TEST-")).getResponse().getStatus()).isEqualTo(409);
-        assertThat(postBookPayment(reverse, finance, key, fix).getResponse().getStatus()).isEqualTo(200);
-        assertThat(postBookPayment(reverse, finance, key, fix).getResponse().getStatus()).isEqualTo(200);
-        assertThat(postBookPayment(reverse, finance, key, cancel).getResponse().getStatus()).isEqualTo(409);
+        var secondFinance = loginAs("workflow.finance", "TestPass!2026#");
+        UUID applied = racePayments(reverse, finance, secondFinance, fix, fix, key, UUID.randomUUID(), 200);
+        assertThat(postBookPayment(reverse, finance, applied, fix).getResponse().getStatus()).isEqualTo(200);
+        assertThat(postBookPayment(reverse, finance, applied, cancel).getResponse().getStatus()).isEqualTo(409);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.instructor_transfer_reversal WHERE original_id = ?",
+                Integer.class, first)).isEqualTo(1);
         assertThat(postBookPayment(reverse, finance, UUID.randomUUID(), cancel.replace("\"version\":8", "\"version\":10"))
                 .getResponse().getStatus()).isEqualTo(409);
         mockMvc.perform(get(path + "/transfers").session(finance)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[2].replacementRef").value("FIX-" + id));
         String removeLast = cancel.replace(first.toString(), last.toString()).replace("\"version\":8", "\"version\":10");
-        var gate = new CyclicBarrier(2);
-        var secondFinance = loginAs("workflow.finance", "TestPass!2026#");
-        try (var pool = Executors.newFixedThreadPool(2)) {
-            var a = pool.submit(() -> {
-                gate.await(10, TimeUnit.SECONDS);
-                return postBookPayment(reverse, finance, UUID.randomUUID(), removeLast).getResponse().getStatus();
-            });
-            var b = pool.submit(() -> {
-                gate.await(10, TimeUnit.SECONDS);
-                return postBookPayment(reverse, secondFinance, UUID.randomUUID(), removeLast).getResponse().getStatus();
-            });
-            assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 409);
-        }
+        racePayments(reverse, finance, secondFinance, removeLast, removeLast, UUID.randomUUID(), UUID.randomUUID(), 200);
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT actual_paid = 50000 AND status = 'PARTIAL' AND paid_at IS NULL AND version = 11
                 FROM edu.instructor_payment WHERE id = ?
@@ -3193,18 +3184,25 @@ class AuthAndRbacIntegrationTest {
 
     private void assertConcurrentPaymentStatuses(String endpoint, MockHttpSession firstSession, MockHttpSession secondSession,
             String firstBody, String secondBody) throws Exception {
+        racePayments(endpoint, firstSession, secondSession, firstBody, secondBody, UUID.randomUUID(), UUID.randomUUID(), 201);
+    }
+
+    private UUID racePayments(String endpoint, MockHttpSession firstSession, MockHttpSession secondSession,
+            String firstBody, String secondBody, UUID firstKey, UUID secondKey, int successStatus) throws Exception {
         var start = new CyclicBarrier(2);
         try (var workers = Executors.newFixedThreadPool(2)) {
             var first = workers.submit(() -> {
                 start.await(10, TimeUnit.SECONDS);
-                return postBookPayment(endpoint, firstSession, UUID.randomUUID(), firstBody).getResponse().getStatus();
+                return postBookPayment(endpoint, firstSession, firstKey, firstBody).getResponse().getStatus();
             });
             var second = workers.submit(() -> {
                 start.await(10, TimeUnit.SECONDS);
-                return postBookPayment(endpoint, secondSession, UUID.randomUUID(), secondBody).getResponse().getStatus();
+                return postBookPayment(endpoint, secondSession, secondKey, secondBody).getResponse().getStatus();
             });
-            assertThat(List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(201, 409);
+            int firstStatus = first.get(15, TimeUnit.SECONDS);
+            assertThat(List.of(firstStatus, second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(successStatus, 409);
+            return firstStatus == successStatus ? firstKey : secondKey;
         }
     }
 

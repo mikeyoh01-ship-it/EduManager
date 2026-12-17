@@ -2,6 +2,22 @@
 
 2026-12-17 · **운영 전환 보류**
 
+## 12월 17일 OpenBao 후보 검토
+
+확인 시점의 [최신 정식판](https://github.com/openbao/openbao/releases/tag/v2.7.3)은 현재 이미지와 같은 2.7.3이다. [개발 브랜치의 go.mod](https://github.com/openbao/openbao/blob/d0d9e5976764ee588dc5fda6b8758a605e36f295/go.mod)에 go-jose/v4 4.1.9와 x/net 0.63.0이 선언돼 있다. x/net은 보고서의 수정 기준 0.64.0에 미달한다. 이 파일만으로는 실행 파일에서 v3가 제거됐는지 또는 Go 1.27.5로 빌드됐는지 판단할 수 없다. 이미지 고정을 유지한다.
+
+[CI 판정기](../ops/github/check-security.py)는 다음 OpenBao 후보부터 실행 파일의 네 구성 요소별 버전과 차단 행 수, 수정 버전이 표시된 행 수를 요약한다. 아래 CI 보고서로 재검증한 차단 행은 표준 라이브러리 5개, x/net 2개, go-jose/v4와 v3 각 1개다. v3만 수정 버전이 표시되지 않았다. 목록에 없는 모듈은 제거 여부를 별도로 확인한다. 전체 이미지 차단 기준은 유지한다.
+
+## 12월 17일 GitHub Actions 검사
+
+커밋 `8adb3f2`의 [CI 실행 49939654940](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49939654940)에서 받은 보고서 3개의 ZIP 파일을 GitHub가 제공한 SHA-256과 대조했다. Trivy 자료 갱신 시각은 12월 17일 04:08 KST다. 심각·높음 행을 심각도, 공지 ID, 패키지, 설치 버전, 수정 버전별로 비교한 결과 아래 로컬 검사와 중복 행 수까지 일치했다. 두 검사의 건수를 합산하지 않는다.
+
+| CI 보고서 | 심각 | 높음 | 고유 차단 공지 | 수정 버전 표시 행 | 판정 |
+|---|---:|---:|---:|---:|---|
+| [Bookworm](../../output/security-v51/ci-49939654940/image-review-db/findings.csv) | 2 | 82 | 30 | 0 | 차단 |
+| [Noble](../../output/security-v51/ci-49939654940/image-review-db-noble-review/findings.csv) | 0 | 0 | 0 | 0 | 통과 |
+| [OpenBao](../../output/security-v51/ci-49939654940/image-review-bao/findings.csv) | 0 | 9 | 6 | 8 | 차단 |
+
 ## 12월 17일 로컬 이미지 비교
 
 Trivy 0.77.0의 새 캐시 `eduops-review-v51-1217`에 12월 17일 04:08 KST 자료를 내려받았다. 기존 캐시를 사용한 첫 실행은 시간 초과로 집계에서 제외했다. 세 이미지의 정제 보고서를 각각 기존 CI 판정기로 검사했다.

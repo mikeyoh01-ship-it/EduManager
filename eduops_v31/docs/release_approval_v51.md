@@ -2,9 +2,13 @@
 
 2026-12-17 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
-## 12월 17일 로컬 검토
+## 12월 17일 CI 및 로컬 검토
 
-[Noble 왕복 이관](docker_deployment.md#postgresql-17-bookworm과-noble-간-전환-리허설)에서 합성 테이블 67개, 시퀀스 3개 및 권한 비교 1,476건이 양방향으로 일치했다. 신규 CI 단계는 아직 원격 검증 전이다. [최신 로컬 검사](security_impact_v51.md)에서 기존 DB 84행과 OpenBao 9행이 차단됐다. Noble 심각·높음 0건을 확인했다. 실제 원본 대조와 현업 승인 전에는 운영 이미지 및 데이터 볼륨을 유지한다.
+Noble 후보 `eduops-db:noble-review-1216`으로 [격리 HTTP 성능 검사](docker_deployment.md#격리-http-성능-검사)를 실행했다. 20명 동시 조회 200건에서 p95 218 ms, 오류 0건이었다. 같은 이미지로 `./ops/docker/verify-backend.ps1 -DbImage eduops-db:noble-review-1216`을 실행해 지급 승인·이체 정정·취소·교재 결제 배분 경합을 포함한 백엔드 테스트 60개가 모두 통과했다. 로컬 합성 자료로 검증했으며 운영과 같은 환경에서의 인수 시험은 남아 있다.
+
+커밋 `8adb3f2`의 [CI 실행 49939654940](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49939654940)에서 11개 작업 중 9개가 통과했다. [Bookworm → Noble → 새 Bookworm 왕복 이관](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49939654940/job/153924060110)과 [Noble 인증·장애 복구](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49939654940/job/153924060161)는 통과했다. 기존 DB와 OpenBao 이미지 검사 실패로 운영 반영을 보류한다.
+
+로컬 [Noble 왕복 이관](docker_deployment.md#postgresql-17-bookworm과-noble-간-전환-리허설)에서 합성 테이블 67개, 시퀀스 3개 및 권한 비교 1,476건이 양방향으로 일치했다. [CI와 로컬 검사](security_impact_v51.md)에서 각각 기존 DB 84행과 OpenBao 9행이 차단됐다. Noble 심각·높음 0건을 확인했다. 실제 원본 대조와 현업 승인 전에는 운영 이미지 및 데이터 볼륨을 유지한다.
 
 ## 12월 16일 후보 확인
 
