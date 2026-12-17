@@ -16,7 +16,7 @@ ARG MIGRATION_REVIEW=false
 # Refresh installed runtime packages together, including the matching libc and locale packages.
 RUN --mount=type=bind,source=ops/migration,target=/mnt/migration \
     case "$MIGRATION_REVIEW" in true|false) ;; *) exit 2 ;; esac \
-    && apt-get update && apt-get -y --no-install-recommends upgrade \
+    && apt-get -o APT::Update::Error-Mode=any update && apt-get -y --no-install-recommends upgrade \
     && apt-get install -y --no-install-recommends curl \
     && if [ "$MIGRATION_REVIEW" = true ]; then \
          apt-get install -y --no-install-recommends python3 \
@@ -29,6 +29,10 @@ RUN --mount=type=bind,source=ops/migration,target=/mnt/migration \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 10001 eduops && useradd -u 10001 -g 10001 -M eduops \
     && install -d -m 0700 -o 10001 -g 10001 /var/lib/eduops/files
+# Account changes are build-only. Keep dpkg metadata for vulnerability scans.
+RUN rm -f /usr/sbin/usermod \
+    && test ! -e /usr/sbin/usermod \
+    && test -z "$(find /usr -name usermod -o -name accounts-daemon)"
 WORKDIR /app
 COPY --from=build /out/app.jar /app/app.jar
 USER 10001:10001

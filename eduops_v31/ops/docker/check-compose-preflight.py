@@ -37,8 +37,11 @@ def network_errors(config):
                                and (str(port["published"]), port["target"]) == expected[name])
     if not valid:
         errors.append("Check published ports and network mode")
-    if (any(config["networks"][key].get("internal") is not True for key in ("edge", "data", "metrics"))
-            or any(set(services[key]["networks"]) != {"data"} for key in ("db", "bao"))):
+    transit_members = {name for name, service in services.items() if "transit" in service.get("networks", {})}
+    if (any(config["networks"][key].get("internal") is not True for key in ("edge", "data", "metrics", "transit"))
+            or transit_members != {"app", "bao"}
+            or set(services["bao"]["networks"]) != {"transit"}
+            or set(services["db"]["networks"]) != {"data"}):
         errors.append("Check internal network isolation")
     return errors
 
@@ -58,6 +61,8 @@ def check(config, mode, backup):
             or config["volumes"]["pgdata"] != {"name": f"{config['name']}_pgdata_{variant}"}):
         errors.append("Check DB variant, image and isolated data volume")
     db_env = services["db"].get("environment", {})
+    if db.get("privileged") or "no-new-privileges:true" not in db.get("security_opt", []):
+        errors.append("Check database privilege restrictions")
     if (db_env.get("POSTGRES_INITDB_ARGS") != "--auth-local=peer --auth-host=scram-sha-256"
             or db_env.get("POSTGRES_HOST_AUTH_METHOD") != "scram-sha-256"
             or db_env.get("POSTGRES_PASSWORD_FILE") != "/run/secrets/db_admin"

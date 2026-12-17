@@ -12,6 +12,7 @@ services:
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
       TZ: Asia/Seoul
     secrets: [db_admin]
+    security_opt: [no-new-privileges:true]
     volumes:
       - noble_data:/var/lib/postgresql/data
     networks: [candidate]

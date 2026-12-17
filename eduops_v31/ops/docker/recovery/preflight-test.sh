@@ -31,6 +31,8 @@ app = dict(image="eduops-app:test", build={}, environment=env, read_only=fault !
 def published(host, target):
     return dict(host_ip="127.0.0.1", published=str(host), target=target, protocol="tcp")
 db["networks"] = {"data": None}
+if fault != "db-privileges":
+    db["security_opt"] = ["no-new-privileges:true"]
 db["environment"] = dict(POSTGRES_PASSWORD_FILE="/run/secrets/db_admin",
                          POSTGRES_INITDB_ARGS="--auth-local=peer --auth-host=scram-sha-256",
                          POSTGRES_HOST_AUTH_METHOD="scram-sha-256")
@@ -40,11 +42,20 @@ if fault == "db-host":
     db["environment"]["POSTGRES_HOST_AUTH_METHOD"] = "trust"
 if fault == "db-password":
     db["environment"]["POSTGRES_PASSWORD"] = "hidden-fixture"
-bao = dict(networks={"data": None}, environment={"BAO_ADDR": "https://bao:8200", "BAO_CACERT": "/openbao/tls/ca.crt"},
+app["networks"] = {"data": None, "edge": None, "metrics": None, "transit": None}
+bao = dict(networks={"transit": None}, environment={"BAO_ADDR": "https://bao:8200", "BAO_CACERT": "/openbao/tls/ca.crt"},
            volumes=[mount("secrets/bao-tls", "/openbao/tls"), mount("openbao.hcl", "/openbao/config/openbao.hcl")])
 services = dict(app=app, db=db, bao=bao, web=dict(ports=[published(18080, 8080)]),
                 grafana=dict(ports=[published(13000, 3000)]))
-networks = {name: {"internal": True} for name in ("data", "edge", "metrics")}
+networks = {name: {"internal": True} for name in ("data", "edge", "metrics", "transit")}
+if fault == "extra-transit":
+    services["web"]["networks"] = {"transit": None}
+if fault == "missing-transit":
+    del app["networks"]["transit"]
+if fault == "public-transit":
+    networks["transit"]["internal"] = False
+if fault == "shared-bao":
+    bao["networks"] = {"data": None}
 if fault == "database-port" and migrate:
     db["ports"] = [published(5432, 5432)]
 if fault == "public-web":
@@ -131,11 +142,16 @@ FAULT=write reject 'runtime restrictions'
 FAULT=database-port reject 'migrate: Check published ports'
 FAULT=public-web reject 'runtime: Check published ports'
 FAULT=db-local reject 'Check PostgreSQL initialization authentication'
+FAULT=db-privileges reject 'Check database privilege restrictions'
 FAULT=db-host reject 'Check PostgreSQL initialization authentication'
 FAULT=db-password reject 'Check PostgreSQL initialization authentication'
 FAULT=extra-port reject 'Check published ports'
 FAULT=host reject 'Check published ports'
 FAULT=bridge reject 'Check internal network isolation'
+FAULT=extra-transit reject 'Check internal network isolation'
+FAULT=missing-transit reject 'Check internal network isolation'
+FAULT=public-transit reject 'Check internal network isolation'
+FAULT=shared-bao reject 'Check internal network isolation'
 FAULT=external reject 'Check internal network isolation'
 FAULT=bao-http reject 'Check OpenBao TLS'
 FAULT=bao-write reject 'Check OpenBao TLS'

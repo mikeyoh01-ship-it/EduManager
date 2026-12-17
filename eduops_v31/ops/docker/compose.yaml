@@ -21,6 +21,7 @@ services:
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
       TZ: Asia/Seoul
     secrets: [db_admin]
+    security_opt: [no-new-privileges:true]
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks: [data]
@@ -43,7 +44,7 @@ services:
       - baodata:/openbao/data
       - ./openbao.hcl:/openbao/config/openbao.hcl:ro,Z
       - ./secrets/bao-tls:/openbao/tls:ro,Z
-    networks: [data]
+    networks: [transit]
     restart: unless-stopped
     logging: *log
     healthcheck:
@@ -89,7 +90,7 @@ services:
         condition: service_healthy
       clamav:
         condition: service_healthy
-    networks: [edge, data, metrics]
+    networks: [edge, data, metrics, transit]
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -150,6 +151,7 @@ services:
 networks:
   edge: {internal: true}
   data: {internal: true}
+  transit: {internal: true}
   metrics: {internal: true}
   updates: {}
   web_host: {}

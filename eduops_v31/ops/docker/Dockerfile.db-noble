@@ -20,6 +20,10 @@ RUN set -eux; \
     install -d -o postgres -g postgres -m 3775 /var/run/postgresql; \
     postgres --version; pgbackrest version; \
     rm -rf /var/lib/apt/lists/*
+# PostgreSQL startup uses gosu and never modifies OS accounts.
+RUN rm -f /usr/sbin/usermod \
+    && test ! -e /usr/sbin/usermod \
+    && test -z "$(find /usr -name usermod -o -name accounts-daemon)"
 ENV LANG=en_US.utf8
 VOLUME /var/lib/postgresql/data
 ENTRYPOINT ["docker-entrypoint.sh"]

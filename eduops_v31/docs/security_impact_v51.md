@@ -1,6 +1,29 @@
-# V51 DB 및 OpenBao 보안 영향 검토
+# V51 앱·DB 및 OpenBao 보안 영향 검토
 
 2026-12-17 · **운영 전환 보류**
+
+## 12월 17일 OpenBao JSON 처리 및 접근 경로 점검
+
+[Go 공지 GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038)에 따르면 CVE-2026-97050은 일부 JSON 오류 처리에서 입력 크기에 비해 과도한 CPU와 메모리를 사용할 수 있는 문제다. 1.27 계열의 수정 기준은 1.27.5다. 확인 시점의 [OpenBao 정식판 2.7.3](https://github.com/openbao/openbao/releases/tag/v2.7.3)을 기반으로 다시 빌드한 로컬 이미지 ID는 `sha256:87439dcbd251f60209ec43b3694acf4ed48e6266a587b42672bb22afc9e6a8ca`다.
+
+Trivy 0.77.0의 12월 17일 01:08 UTC 자료로 OS와 Go 실행 파일을 검사했다. 심각 0행, 높음 10행(고유 공지 7개)으로 차단됐다. Go 1.27.4 표준 라이브러리 6행, x/net 0.62.0 2행, go-jose v3.0.5와 v4.1.4 각 1행이다. v3만 수정 버전이 표시되지 않았다. 운영체제 패키지 갱신으로 실행 파일에 내장된 모듈은 바뀌지 않았다. 실제 요청별 취약 코드 도달 여부는 미확인이다.
+
+Compose에서 OpenBao를 앱 전용 내부망 `transit`으로 분리했다. 같은 내부망 구성을 복제하고 모의 TCP 8200 포트로 시험했을 때 앱만 연결됐고 DB, ClamAV, postgres-exporter, 웹에서는 이름과 IP로 모두 연결되지 않았다. 앱을 통해 전달되는 요청과 호스트 관리자의 접근은 이 시험 범위에서 제외한다. 기존 배포에 적용할 때 앱과 OpenBao를 함께 갱신하고 봉인 해제, TLS, AppRole 및 기존 암호문 복호화를 확인한다. 수정 이미지가 나오면 내장 모듈, 전체 이미지 보안 판정 및 Raft 복구를 다시 검증한다.
+
+## 12월 17일 앱과 Noble의 CVE-2026-150246 대응
+
+[Ubuntu 공지](https://ubuntu.com/security/CVE-2026-150246)는 shadow의 로컬 권한 상승 문제를 높음으로 분류한다. 확인 당시 Ubuntu 26.04와 24.04 모두 평가 중이다. [Red Hat 설명](https://access.redhat.com/security/cve/cve-2026-150246)에 따르면 권한이 있는 서비스가 신뢰할 수 없는 입력을 usermod에 전달하는 경로가 관련된다.
+
+[CI 49979137538](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49979137538) 이후 두 Dockerfile에서 계정 생성이 끝나면 `/usr/sbin/usermod`를 제거하고 `/usr` 아래 usermod와 accounts-daemon이 없는지 검사한다. DB Compose에 앱과 같은 `no-new-privileges`를 적용했다. 패키지 메타데이터와 보안 차단 기준은 유지했다. 이 조치는 실행 경로를 줄이며 공급자 수정 또는 예외 승인을 대신하지 않는다.
+
+Trivy 0.77.0의 2026-12-17 01:08 UTC 자료로 재빌드한 로컬 이미지의 OS 패키지를 검사했다. 두 이미지 모두 AccountsService 미설치와 usermod 부재를 확인했다. 아래 SHA-256은 로컬 이미지 ID이며 배포용 레지스트리 다이제스트와 구분한다.
+
+| 이미지 | 이미지 ID | 높음 등급 패키지 | 수정 버전 | 판정 |
+|---|---|---|---|---|
+| 앱 26.04 | `sha256:da9b2672c42ad8d435783b2341730545044a79d6c2dae60d0257e8bb9877c775` | login.defs, passwd (1:4.17.4-2ubuntu3.2) | 미표시 | 차단 |
+| Noble 24.04 | `sha256:62a6896240c9a4830ead7f64d0ed7ad8cacc186275316f7dddec608a2ee88c00` | login, passwd (1:4.13+dfsg1-4ubuntu3.2) | 미표시 | 차단 |
+
+아래 전일 및 당일 초기 검사 수치는 각 시점의 기록이다. Ubuntu 판정이 갱신되면 두 이미지를 새 패키지로 다시 빌드하고 실행 파일, 기동·복구, 업무 API, 전체 보안 검사를 반복한다. 운영 호스트의 서비스와 추가 마운트는 별도 검토한다.
 
 ## 12월 17일 OpenBao 후보 검토
 
@@ -144,7 +167,7 @@ OpenBao 실연동 3건은 통과했다. 첫 두 시험은 준비 조회 없이 �
 
 1. **DB의 XML 처리 경로를 먼저 검토한다.** [Debian](https://security-tracker.debian.org/tracker/CVE-2026-6653)은 설치된 libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3을 영향 버전으로 분류한다. 배포판의 낮은 우선순위와 Trivy의 심각 판정을 함께 기록하고 기존 차단 기준을 유지한다. PostgreSQL은 XML 지원 빌드다. 두 실행 파일에서 libxml2 연결을 확인했다. 백엔드 매퍼·마이그레이션·Java 소스에서 XMLPARSE, XMLTABLE, XPath, XML 형변환 등 직접적인 SQL 사용은 찾지 못했다. [백업 설정 예시](../ops/docker/pgbackrest.conf.example)는 로컬 저장소를 쓴다. 실제 DB 함수·확장, 관리용 쿼리, 백업 저장소와 외부 입력 경로는 미확인이다. 수정 패키지 반영 후 이관, 정렬, 암호화 백업 및 시점 복구를 재시험한다.
 2. **OpenBao의 내장 모듈 두 계열을 모두 확인한다.** [제작사 공지](https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q)는 RSA 키가 포함된 JWK 처리 시 과도한 CPU 사용 가능성을 설명한다. [검사 결과](../../output/security-v51/1216-local/bao/findings.csv)의 v3.0.5와 v4.1.4가 모두 해당한다. v4는 4.1.6에서 수정됐고 v3 수정 버전은 공지에 없다. 조회한 [OpenBao 배포 버전](https://github.com/openbao/openbao/releases/tag/v2.7.3)은 현재 후보와 동일하다. [앱 클라이언트](../backend/src/main/java/kr/co/eduinsoft/eduops/common/integration/OpenBaoTransitClient.java)는 AppRole 로그인과 Transit 암복호화를 호출한다. [격리 시험](../ops/docker/verify-openbao.ps1)은 AES 키와 역할별 권한을 사용한다. 운영 JWT·OIDC 인증 방식, JWK 처리 플러그인 및 접근 권한은 설정 예시만으로 확인할 수 없다. 제품 공급자의 영향 판정 또는 두 모듈의 수정·제거 근거를 확보하고 역할 분리와 키 복구를 재시험한다.
-3. **나머지 공지는 설치 상태와 사용 경로를 구분한다.** 도구나 모듈이 있는 경우 실제 운영 작업·유지보수 스크립트에서 사용되는지 확인한다. 파일이 보이지 않은 경우에도 운영 이미지, 추가 설치 파일, 마운트와 동적 로딩을 확인해야 한다. [Compose](../ops/docker/compose.yaml)에서 DB와 OpenBao는 내부 data 네트워크에 있고 호스트 포트를 게시하지 않는다. 실제 배포의 접근 범위는 미검증이다.
+3. **나머지 공지는 설치 상태와 사용 경로를 구분한다.** 도구나 모듈이 있는 경우 실제 운영 작업·유지보수 스크립트에서 사용되는지 확인한다. 파일이 보이지 않은 경우에도 운영 이미지, 추가 설치 파일, 마운트와 동적 로딩을 확인해야 한다. [Compose](../ops/docker/compose.yaml)에서 DB는 data, OpenBao는 transit 내부망에 있고 호스트 포트를 게시하지 않는다. 실제 배포의 접근 범위는 미검증이다.
 
 ## 공지별 근거
 

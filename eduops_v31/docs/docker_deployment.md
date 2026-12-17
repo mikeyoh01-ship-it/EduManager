@@ -355,7 +355,7 @@ flowchart TD
  H -->|127.0.0.1:18080| W[web: Apache + React]
  W -->|edge /api| A[app: Java21 Spring Boot4]
  A -->|data| D[(db: PostgreSQL17 + pgBackRest)]
- A -->|data / TLS| B[bao: OpenBao Transit]
+ A -->|transit / TLS| B[bao: OpenBao Transit]
  A -->|data| C[clamav]
  A --> F[(암호화 증빙 볼륨)]
  P[Prometheus] -->|metrics| A
@@ -379,7 +379,7 @@ flowchart TD
 | prometheus / postgres-exporter | 지표 | 없음 |
 | grafana | 관리자 모니터링 | 127.0.0.1:13000 (SSH 터널) |
 
-edge, data, metrics는 분리된 내부 네트워크, ClamAV 업데이트만 별도 egress. app의 관리 포트는 컨테이너 내부 다른 네트워크에서도 접근 가능할 수 있으므로 actuator SecurityFilterChain으로 수집자만 허용하고 민감 endpoint는 비활성화한다. Docker published port는 호스트 방화벽 규칙을 우회할 수 있으므로 loopback bind, Docker 방화벽 정책, 외부 실측을 함께 검증한다. 내부 네트워크와 loopback publish 호환성은 선정 Engine 버전에서 확인한다. 필요 시 web에 전용 비내부 ingress 네트워크를 추가하고 외부 포트는 loopback 유지한다.
+OpenBao는 앱과 공유하는 내부망 `transit`에만 연결한다. `data`와 `edge`, `metrics`는 별도 내부망으로 유지하고 ClamAV 업데이트에는 전용 외부 연결을 사용한다. app의 관리 포트는 컨테이너 내부 다른 네트워크에서도 접근 가능할 수 있으므로 actuator SecurityFilterChain으로 수집자만 허용하고 민감 endpoint는 비활성화한다. Docker published port는 호스트 방화벽 규칙을 우회할 수 있으므로 loopback bind, Docker 방화벽 정책, 외부 실측을 함께 검증한다. 내부 네트워크와 loopback publish 호환성은 선정 Engine 버전에서 확인한다. 필요 시 web에 전용 비내부 ingress 네트워크를 추가하고 외부 포트는 loopback 유지한다.
 
 ## 2. 사전 준비 및 설치
 실제 도메인, 서버 IP, 백업 마운트, 내부 CA, 이미지 버전은 운영 담당자가 결정한다. 기존 서버에서 무조건 실행하지 않는다. Rocky Linux 9에서 CentOS/RHEL 호환 저장소 이용 가능 여부 및 패키지 서명을 공식 문서와 실서버에서 확인한다.
@@ -490,7 +490,7 @@ DB 관리자, 앱, 마이그레이션 계정의 비밀번호 파일은 서로 �
 | 검사 항목 | 통과 조건 |
 |---|---|
 | 게시 포트 | 웹은 127.0.0.1의 TCP 18080에서 8080으로, Grafana는 TCP 13000에서 3000으로만 연결한다. 나머지 서비스에는 게시 포트가 없고 모든 서비스에서 network_mode 재정의를 사용하지 않는다. |
-| 내부망 | edge, data, metrics에 internal 설정이 적용되고 DB와 OpenBao는 data에만 연결한다. |
+| 내부망 | edge, data, metrics, transit은 내부망이다. DB는 data에만, OpenBao는 transit에만 연결한다. transit에는 앱과 OpenBao만 연결한다. |
 | OpenBao | BAO_ADDR은 https://bao:8200, BAO_CACERT는 /openbao/tls/ca.crt이며 secrets/bao-tls와 openbao.hcl을 지정한 위치에 읽기 전용으로 연결한다. |
 | 설정 파일 | openbao.hcl, application-container.yml, prometheus.yml, eduops.rules.yml이 모두 읽을 수 있는 파일이며 비어 있지 않다. |
 | DB 비밀번호 | 관리자·앱·마이그레이션·모니터링 계정의 비밀번호는 앞뒤 공백을 제외한 값이 비어 있지 않고 서로 다르다. |
