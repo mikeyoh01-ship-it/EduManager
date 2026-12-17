@@ -2,6 +2,8 @@
 
 ### V51 앱 고지문 검토 자료
 
+GitHub Actions의 `backend`와 `dependency-security`는 `actions/setup-java`에서 `eduops_v31/backend/pom.xml`을 기준으로 Maven 캐시를 공유한다. 새 POM의 첫 실행에서도 캐시를 쓸 수 있도록 백엔드 작업이 끝난 뒤 의존성 검사를 시작한다. 백엔드가 실패해도 실행이 취소되지 않았다면 의존성 검사를 진행한다. 캐시가 없으면 Maven이 필요한 파일을 내려받는다. JAR은 각 작업에서 다시 빌드하며 OSV·라이선스·고지문 검사는 매번 수행한다. 별도 Docker 빌드는 이 캐시를 사용하지 않는다.
+
 [백엔드 Docker 빌드](../ops/docker/Dockerfile.backend)는 다이제스트로 고정한 Maven 공식 이미지에서 Maven 3.9.16을 가져와 Java 21 빌드 단계에서만 사용한다. 빌드 중 Wrapper 배포 파일을 내려받지 않는다. 로컬 개발용 Wrapper는 3.9.9를 유지한다. 새 빌드 환경은 이미지 레지스트리와 Maven 의존성 저장소에 접근할 수 있어야 한다.
 
 Maven Central의 HTTP 429 또는 Spring Boot 상위 POM을 Central에서 찾지 못한 오류에는 30초와 90초를 기다려 최대 두 번 더 시도한다. 백엔드 통합 시험에서는 상위 POM 해석 단계에만 재시도를 허용한다. DB를 사용하는 시험이 시작된 뒤의 실패는 다시 실행하지 않는다.
