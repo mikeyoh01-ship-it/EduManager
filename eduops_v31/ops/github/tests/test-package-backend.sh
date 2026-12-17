@@ -3,15 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
-trap 'rm -f -- "$work"/{success,recover,limited,other,parent,tests,missing,wrapper,mvnw}; rmdir "$work"' EXIT
-cat > "$work/mvnw" <<'EOF'
-#!/usr/bin/env bash
-echo attempt
-echo 'wget: Failed to fetch https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz'
-exit 7
-EOF
-chmod +x "$work/mvnw"
-for mode in success recover limited other parent tests missing wrapper; do
+trap 'rm -f -- "$work"/{success,recover,limited,other,parent,tests,missing,image,image429}; rmdir "$work"' EXIT
+for mode in success recover limited other parent tests missing image image429; do
     (
         attempts=0
         sleep() {
@@ -22,6 +15,12 @@ for mode in success recover limited other parent tests missing wrapper; do
         }
         mvn() {
             echo attempt
+            if [[ $mode == image* ]]; then
+                [[ "$*" == '-B -ntp -U -DskipTests clean package' ]] || return 88
+                if [[ $mode == image || $attempts == 1 ]]; then return 0; fi
+                echo 'https://repo.maven.apache.org/maven2 status code: 429'
+                return 7
+            fi
             if [[ $mode == missing ]]; then
                 if (( attempts == 1 )); then return 0; fi
                 echo 'Non-resolvable parent POM for example: Could not find artifact org.springframework.boot:spring-boot-starter-parent:pom:4.0.10 in central (https://repo.maven.apache.org/maven2)'
@@ -41,7 +40,7 @@ for mode in success recover limited other parent tests missing wrapper; do
             if [[ $mode != other ]]; then echo 'https://repo.maven.apache.org/maven2 HTTP Status: 429'; fi
             return 7
         }
-        if [[ $mode == wrapper ]]; then
+        if [[ $mode == image* ]]; then
             script=$PWD/package-backend.sh
             cd "$work"
             source "$script" image
@@ -53,7 +52,7 @@ for mode in success recover limited other parent tests missing wrapper; do
     ) >"$work/$mode" || return_code=$?
     count=$(grep -cx attempt "$work/$mode")
     case "$mode:$count:${return_code:-0}" in
-        success:1:0|recover:2:0|limited:3:7|other:1:7|parent:2:0|tests:1:7|missing:2:0|wrapper:3:7) ;;
+        success:1:0|recover:2:0|limited:3:7|other:1:7|parent:2:0|tests:1:7|missing:2:0|image:1:0|image429:2:0) ;;
         *) exit 1 ;;
     esac
     unset return_code

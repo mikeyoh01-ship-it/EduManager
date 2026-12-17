@@ -1,11 +1,13 @@
 ARG JAVA_BUILD=eclipse-temurin:21-jdk
 ARG JAVA_BASE=eclipse-temurin:21-jre
+FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS maven
 FROM ${JAVA_BUILD} AS build
+COPY --from=maven /usr/share/maven /usr/share/maven
+ENV PATH=/usr/share/maven/bin:${PATH}
 WORKDIR /src
 COPY backend/ ./
 RUN --mount=type=bind,source=ops/github/package-backend.sh,target=/tmp/package-backend.sh \
-    chmod +x mvnw \
-    && bash /tmp/package-backend.sh image \
+    bash /tmp/package-backend.sh image \
     && set -- target/*.jar \
     && test "$#" -eq 1 && test -f "$1" \
     && mkdir /out && cp "$1" /out/app.jar
