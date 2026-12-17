@@ -339,7 +339,7 @@ docker pull restic/restic:0.18.0
 
 성공 시 `RECOVERY_MS`에 단계별 경과 시간이 밀리초로 출력된다. `stopToVerifiedDownload`는 중지 요청부터 복원 후 앱 다운로드 테스트 종료까지의 전체 시간이다. 개별 단계와 중복 합산하지 않는다. Maven 테스트 기동과 Docker 명령 처리 시간도 포함한다.
 
-첫 다운로드 검증 후 격리 DB에서 WAL 보관을 다시 켜고 pgBackRest 검사를 실행한다. 새 전체 백업을 만든 뒤 합성 결제 125를 입력하고 복구 지점을 지정한 다음 33을 추가한다. 새 DB로 두 번째 복원을 수행해 900과 125만 남고 첨부 메타데이터가 1건인지 확인한다. 이 두 단계의 시간은 각각 `resumeArchiveAndBackup`, `secondDbRestoreAndVerify`에 기록하며 첫 다운로드 시간에서 제외한다. 두 번째 복원은 DB만 대상으로 한다.
+첫 다운로드 검증 후 격리 DB에서 WAL 보관을 다시 켜고 pgBackRest 검사를 실행한다. 새 전체 백업을 만든 뒤 합성 결제 125를 입력하고 복구 지점 `eduops_after_recovery`를 지정한 다음 33을 추가한다. 새 DB로 두 번째 복원을 수행해 900과 125만 남고 첨부 메타데이터가 1건인지 확인한다. 이어서 앱을 다시 시작해 로그인, 첨부 복호화, 원본 바이트와 SHA-256 대조를 반복한다. 이때 첫 복원에서 되살린 OpenBao와 파일을 유지한다. 이 세 단계의 시간은 각각 `resumeArchiveAndBackup`, `secondDbRestoreAndVerify`, `secondAppDownloadTest`에 기록하며 첫 다운로드 시간에서 제외한다.
 
 별도 검사 `./ops/docker/verify-db-restart.ps1 -DbImage eduops-db:check-ab508d6`는 Compose의 DB 재시작 정책을 독립된 임시 DB에 적용한다. 가상 금액 900을 커밋하고 다른 세션에서 77을 입력한 뒤 미확정 거래가 열린 상태를 확인하고 PostgreSQL을 즉시 종료한다. Docker가 한 번 재시작한 뒤 900만 남아야 한다. 새 금액 125를 저장하고 2건 합계 1,025를 확인할 때까지의 시간이 `DB_RESTART_MS`다. 이 검사는 DB 볼륨이 남아 있는 상황만 다룬다. 백업 복구는 담당자가 복구 지점을 정하고 별도 절차를 시작해야 한다.
 
@@ -533,6 +533,39 @@ docker compose --env-file .env -f compose.yaml -f compose.backup.yaml exec -T -u
 ```
 
 오류가 있거나 결과가 0이 아니면 전환을 보류한다. 파일 조회만으로 현재 연결에 적용된 규칙은 확정할 수 없다. 기존 관리 세션과 복구 가능한 설정 사본을 유지하고, 승인된 변경 창에서 서비스 계정의 SCRAM 호환성, 별도 신규 연결, 백업과 모니터링 접속을 확인한다. 접속 실패 시 기존 설정으로 복귀한다. 인증 변경을 위해 기존 데이터 볼륨을 삭제하지 않는다.
+
+### Noble DB 단독 배포 후보
+
+[독립 Compose 구성](../ops/docker/compose.noble.yaml)은 PostgreSQL 17만 실행한다. 운영 기본값은 Bookworm으로 유지한다. 기존 구성과 병합하거나 운영 데이터 디렉터리, 비밀번호, 백업 저장소를 연결하지 않는다. 후보는 전용 내부 네트워크와 새 볼륨을 사용하며 호스트 포트를 열지 않는다. 앱 연결과 WAL 보관은 이 구성의 검증 범위에서 제외한다.
+
+검사한 로컬 이미지가 있는 환경에서 `eduops_v31` 기준으로 다음 명령을 실행한다. 예시 태그는 실제 검사한 이미지에 맞춘다.
+
+```powershell
+python -IB ops/docker/verify-noble-compose.py --image eduops-db:noble-review-1216
+```
+
+검증기는 임의 프로젝트와 일회용 비밀번호를 만들고 Ubuntu Noble, PostgreSQL 17, 시간대, 인증 규칙, TCP 로그인, pgBackRest 설치 및 컨테이너 재생성 후 데이터 보존을 검사한다. 종료 시 해당 시험 프로젝트의 볼륨까지 정리한다. CI에서는 이미지 검사와 장애 복구 시험을 통과한 같은 후보를 사용한다.
+
+수동 검수로 데이터를 유지하려면 별도 프로젝트 이름과 새 비밀번호 파일을 준비한다. `NOBLE_DB_IMAGE`는 검사한 로컬 이미지 참조로, `NOBLE_DB_SECRET`은 저장소 밖에서 관리하는 후보 전용 비밀번호 파일의 절대 경로로 설정한다. 이미지 자동 다운로드는 비활성화되어 있다. 아래 명령은 `eduops_v31/ops/docker`에서 실행한다.
+
+```powershell
+docker compose --env-file .env.example -p eduops-noble -f compose.noble.yaml config --quiet
+docker compose --env-file .env.example -p eduops-noble -f compose.noble.yaml up -d --wait
+docker compose --env-file .env.example -p eduops-noble -f compose.noble.yaml ps
+```
+
+검수가 끝나면 `docker compose --env-file .env.example -p eduops-noble -f compose.noble.yaml down`으로 중지한다. 이때 `eduops-noble_noble_data`는 유지된다. 새 검수는 사용한 적 없는 프로젝트 이름으로 시작한다. 비밀번호 파일 변경만으로 기존 볼륨의 DB 비밀번호가 바뀌지 않는다. 운영 전환은 아래 왕복 이관과 실제 자료 대조, 백업·복구 검증 및 승인 후 별도로 진행한다.
+
+#### Noble 앱 연동과 시점 복구 검증
+
+아래 명령은 `eduops_v31`에서 실행한다. 먼저 현재 소스로 빌드한 앱 이미지를 지정한다. 12월 13일 빌드된 로컬 `eduops-app:qa-v51`은 총액 검증 추가 전 버전으로, 총액 불일치 요청을 204로 처리했다. 같은 태그라도 빌드 출처를 확인한다.
+
+```powershell
+./ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:noble-review-1216 -AppImage eduops-app:noble-check-c118f6e -WebImage eduops-web:roles-hardened-v51
+./ops/docker/verify-recovery.ps1 -DbImage eduops-db:noble-review-1216 -ResticImage eduops-restic:review-v51-1215
+```
+
+두 검사는 단독 Compose와 같은 Noble 이미지를 각각 새 임시 DB로 기동한다. 첫 검사는 컨테이너 앱의 업무 API와 원장·감사를 대조한다. 둘째 검사는 현재 소스의 Spring 통합 테스트로 두 복구 지점에서 첨부 다운로드를 검증한다. 운영 비밀번호 분실, 실데이터 복구 시간, 운영 백업 장치와의 연동은 별도 확인한다.
 
 ### PostgreSQL 17 Bookworm과 Noble 간 전환 리허설
 

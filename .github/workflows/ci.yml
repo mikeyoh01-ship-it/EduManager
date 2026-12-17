@@ -116,6 +116,8 @@ jobs:
           docker build -f ops/docker/Dockerfile.db-noble-review -t eduops-db:noble-transfer .
           pwsh -NoProfile -File ops/docker/verify-alpine-import.ps1 -RoundTrip \
             -SourceImage eduops-db:qa-v51 -TargetImage eduops-db:noble-transfer -StorageImage python:3.12-bookworm
+      - name: Check payment review, remittance and ledger on Noble
+        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:noble-transfer -BaoImage eduops-bao:qa-v51
 
   dependency-security:
     runs-on: ubuntu-24.04
@@ -191,6 +193,9 @@ jobs:
       - name: Verify Noble database authentication and crash recovery
         if: matrix.service == 'db-noble-review'
         run: pwsh -NoProfile -File ops/docker/verify-db-restart.ps1 -DbImage "eduops-db-noble-review:ci-$GITHUB_SHA"
+      - name: Verify standalone Noble Compose isolation and data persistence
+        if: matrix.service == 'db-noble-review'
+        run: python3 -IB ops/docker/verify-noble-compose.py --image "eduops-db-noble-review:ci-$GITHUB_SHA"
       - name: Keep sanitized image evidence
         if: ${{ !cancelled() && steps.scan.outputs.report != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

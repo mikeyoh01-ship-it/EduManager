@@ -85,6 +85,8 @@ try {
     $db = Start-RecoveryDatabase
     Invoke-RecoveryDocker exec $db bash /check/db.sh restore-again
     Complete-RecoveryPhase 'secondDbRestoreAndVerify'
+    Invoke-RecoveryDocker exec $app bash /check/app.sh download
+    Complete-RecoveryPhase 'secondAppDownloadTest'
     Write-Output ('RECOVERY_MS ' + ($times | ConvertTo-Json -Compress))
     Write-Output 'Coordinated database, Raft and attachment recovery passed.'
 } finally {

@@ -4,6 +4,8 @@
 
 ## 12월 17일 CI 및 로컬 검토
 
+로컬 [Noble 앱 연동 및 시점 복구](docker_deployment.md#noble-앱-연동과-시점-복구-검증)에서 `c118f6e`의 백엔드 JAR을 기존 V51 런타임 이미지에 넣어 지급·세금 API와 원장·감사 대조를 통과했다. 별도 합성 복구 시험에서 원본 중지부터 첫 복호화 다운로드 확인까지 51.826초, WAL 보관 재개와 재백업 17.021초, 두 번째 DB 복원 20.935초, 두 번째 앱 다운로드 검사 22.073초가 걸렸다. 첫 지점에는 900원, 두 번째 지점에는 900원과 125원만 남았다. 두 번째 검사에서는 첫 복원본의 파일과 OpenBao를 유지했다. 신규 CI 단계는 원격 검증 전이다.
+
 Noble 후보 `eduops-db:noble-review-1216`으로 [격리 HTTP 성능 검사](docker_deployment.md#격리-http-성능-검사)를 실행했다. 20명 동시 조회 200건에서 p95 218 ms, 오류 0건이었다. 같은 이미지로 `./ops/docker/verify-backend.ps1 -DbImage eduops-db:noble-review-1216`을 실행해 지급 승인·이체 정정·취소·교재 결제 배분 경합을 포함한 백엔드 테스트 60개가 모두 통과했다. 로컬 합성 자료로 검증했으며 운영과 같은 환경에서의 인수 시험은 남아 있다.
 
 커밋 `8adb3f2`의 [CI 실행 49939654940](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49939654940)에서 11개 작업 중 9개가 통과했다. [Bookworm → Noble → 새 Bookworm 왕복 이관](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49939654940/job/153924060110)과 [Noble 인증·장애 복구](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49939654940/job/153924060161)는 통과했다. 기존 DB와 OpenBao 이미지 검사 실패로 운영 반영을 보류한다.

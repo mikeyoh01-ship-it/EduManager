@@ -1,0 +1,35 @@
+# Standalone DB candidate. Never merge with the runtime or backup stack.
+name: eduops-noble
+services:
+  db:
+    image: ${NOBLE_DB_IMAGE:?select the inspected Noble image}
+    pull_policy: never
+    environment:
+      POSTGRES_DB: eduops
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      TZ: Asia/Seoul
+    secrets: [db_admin]
+    volumes:
+      - noble_data:/var/lib/postgresql/data
+    networks: [candidate]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, eduops]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+networks:
+  candidate: {internal: true}
+volumes:
+  noble_data: {}
+secrets:
+  db_admin:
+    file: ${NOBLE_DB_SECRET:?select a separate candidate password file}
