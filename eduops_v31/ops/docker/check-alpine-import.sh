@@ -35,6 +35,25 @@ FROM pg_tables WHERE schemaname='edu' ORDER BY tablename COLLATE "C"
 \gexec
 SQL
 test -s "$1.rows"
+sql > "$1.sequences" <<'SQL'
+SELECT format('SELECT %L,last_value,is_called FROM edu.%I', sequencename, sequencename)
+FROM pg_sequences WHERE schemaname='edu' ORDER BY sequencename COLLATE "C"
+\gexec
+SQL
+test -s "$1.sequences"
+sql > "$1.access" <<'SQL'
+SELECT c.relname, pg_get_userbyid(c.relowner), r.rolname, p.privilege,
+       CASE WHEN c.relkind='S' THEN has_sequence_privilege(r.oid,c.oid,p.privilege)
+            ELSE has_table_privilege(r.oid,c.oid,p.privilege) END
+FROM pg_class c CROSS JOIN pg_roles r
+CROSS JOIN LATERAL unnest(CASE WHEN c.relkind='S' THEN ARRAY['USAGE','SELECT','UPDATE']
+    ELSE ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] END) p(privilege)
+WHERE c.relnamespace='edu'::regnamespace AND c.relkind IN ('r','p','v','m','S')
+  AND r.rolname IN ('edu_owner','edu_migrate','edu_app')
+ORDER BY c.relname COLLATE "C",r.rolname COLLATE "C",p.privilege COLLATE "C";
+SQL
+test -s "$1.access"
+echo "$1 sequences: $(wc -l < "$1.sequences"), privilege checks: $(wc -l < "$1.access")"
 echo "$1 tables: $(wc -l < "$1.rows")"
 }
 snapshot "$1"
@@ -59,6 +78,8 @@ if [[ $1 != source ]]; then
     baseline=source
     if [[ $1 == rollback ]]; then baseline=return; fi
     diff -u "$baseline.rows" "$1.rows"
+    diff -u "$baseline.sequences" "$1.sequences"
+    diff -u "$baseline.access" "$1.access"
     diff -u source.results "$1.results"
     [[ $(cut -d '|' -f 2 source.mixed) == "$(cut -d '|' -f 2 "$1.mixed")" ]]
     echo 'V51 logical restore, Korean ordering/search and payment checks passed.'
@@ -68,6 +89,7 @@ if [[ $1 != source ]]; then
     fi
     if [[ $1 == target && ${2:-} == True ]]; then
         sql -c "INSERT INTO edu.organization(name) VALUES ('V51-roundtrip')"
+        sql -c "SELECT nextval('edu.course_code_seq')"
         snapshot return
         pg_dump -Fc -f return.dump
     fi

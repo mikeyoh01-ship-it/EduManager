@@ -527,6 +527,10 @@ docker compose --env-file .env -f compose.yaml -f compose.backup.yaml exec -T -u
 
 ### PostgreSQL 17 Bookworm과 Noble 간 전환 리허설
 
+2026-12-17에는 DB를 peer·SCRAM으로 초기화하고 두 방향에서 테이블 67개 외에 시퀀스 3개의 마지막 값과 호출 여부, 객체 소유자 및 권한 1,476건을 대조했다. 대상에서 과정 코드 시퀀스를 한 번 전진시켜 복귀 시 상태가 보존되는지도 확인했다. 검사 대상은 edu 스키마의 테이블·뷰·시퀀스에 대한 edu_owner, edu_migrate, edu_app의 유효 권한이다. 운영 계정의 별도 역할 멤버십, 함수·열 단위 권한과 실제 데이터는 별도로 대조한다.
+
+CI의 business-api 작업은 두 DB 이미지를 직접 빌드하고 `-SourceImage eduops-db:qa-v51 -TargetImage eduops-db:noble-transfer -StorageImage python:3.12-bookworm -RoundTrip`으로 같은 검사를 실행하도록 구성했다. 아래 로컬 명령은 기존 임시 저장용 restic 이미지를 사용한다. 운영용 Compose와 보안 판정 기준은 유지한다.
+
 저장소 루트에서 다음 명령으로 격리된 임시 DB 세 개를 사용한다. [후보 이미지 빌드 절차](security_impact_v51.md)를 먼저 확인한다.
 
 ```powershell

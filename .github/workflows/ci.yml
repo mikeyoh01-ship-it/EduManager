@@ -110,6 +110,12 @@ jobs:
       - name: Check payment review, remittance and ledger
         if: ${{ !cancelled() && steps.images.outcome == 'success' }}
         run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
+      - name: Verify Bookworm to Noble migration and return to a fresh Bookworm database
+        if: ${{ !cancelled() && steps.images.outcome == 'success' }}
+        run: |
+          docker build -f ops/docker/Dockerfile.db-noble-review -t eduops-db:noble-transfer .
+          pwsh -NoProfile -File ops/docker/verify-alpine-import.ps1 -RoundTrip \
+            -SourceImage eduops-db:qa-v51 -TargetImage eduops-db:noble-transfer -StorageImage python:3.12-bookworm
 
   dependency-security:
     runs-on: ubuntu-24.04

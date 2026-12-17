@@ -1,8 +1,18 @@
 # V51 운영 배포 승인 체크리스트
 
-2026-12-16 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+2026-12-17 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+
+## 12월 17일 로컬 검토
+
+[Noble 왕복 이관](docker_deployment.md#postgresql-17-bookworm과-noble-간-전환-리허설)에서 합성 테이블 67개, 시퀀스 3개 및 권한 비교 1,476건이 양방향으로 일치했다. 신규 CI 단계는 아직 원격 검증 전이다. [최신 로컬 검사](security_impact_v51.md)에서 기존 DB 84행과 OpenBao 9행이 차단됐다. Noble 심각·높음 0건을 확인했다. 실제 원본 대조와 현업 승인 전에는 운영 이미지 및 데이터 볼륨을 유지한다.
 
 ## 12월 16일 후보 확인
+
+`12e5ebe`의 최초 실행은 8/11개 통과했다. Maven 3.9.9 다운로드 실패 후 [업무 API 작업 재실행](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49760217964/job/153381064953)이 성공해 최종 9/11개 통과했다.
+
+커밋 `12e5ebe`의 [CI 실행 49760217964](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49760217964)에서 신규 DB 인증 및 Noble 재시작 시험은 통과했다. [보안 증빙](security_impact_v51.md)에서 Bookworm 심각 2행·높음 78행, OpenBao 높음 9행을 확인했다. Noble은 심각·높음 0행이다. 기존 이미지 보안 차단과 운영 전환 보류를 유지한다.
+
+이후 로컬 [복구 훈련](../ops/docker/recovery/db.sh)에서 신뢰 기반 접속을 제거하고 임시 암호를 사용했다. Noble DB 초기화 직후와 두 차례 복원 직후에 소켓 peer, TCP SCRAM, 정상 인증 및 잘못된 암호 거부를 확인했다. 격리된 저장소에 임시 암호를 별도로 유지했으므로 운영 비밀 자체의 분실 복구는 검증 범위에 포함되지 않는다. 원본 중지부터 Raft 키와 첨부 복원 및 다운로드 확인까지 49.037초, WAL 재개·재백업 19.182초, 두 번째 시점 복원 22.108초였다.
 
 커밋 `618d2ee`의 [CI 실행 49758550137](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49758550137)에서 11개 중 9개가 통과했다. Noble 재시작 검사를 포함한다. 기존 DB와 OpenBao 이미지 보안 검사 실패로 배포를 보류한다.
 

@@ -1,0 +1,28 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-16 19:08:46.362651016 +0000 UTC\n  NextUpdate: 2026-12-17 19:08:46.362650545 +0000 UTC\n  DownloadedAt: 2026-12-16 23:44:36.605881597 +0000 UTC",
+    "started": "2026-12-16T23:50:07.604556+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-db:noble-review-1216",
+        "id": "sha256:f2a1b0aae3048823a16d909c6110c6b319487afb43a21a134117e8b13e0980d2",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "ubuntu",
+          "Name": "24.04"
+        },
+        "packages": 140,
+        "severity": {
+          "MEDIUM": 53,
+          "LOW": 10
+        },
+        "withFix": {},
+        "report": "f2a1b0aae3048823a16d909c6110c6b319487afb43a21a134117e8b13e0980d2.json",
+        "sha256": "8a4a62f1809b4a6492ceed871f2406117bea327d0a90d4fc01d9aee3fe39bb3f"
+      }
+    ]
+  }
+]

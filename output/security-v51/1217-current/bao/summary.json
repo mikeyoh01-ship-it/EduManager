@@ -1,0 +1,45 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-16 19:08:46.362651016 +0000 UTC\n  NextUpdate: 2026-12-17 19:08:46.362650545 +0000 UTC\n  DownloadedAt: 2026-12-16 23:44:36.605881597 +0000 UTC",
+    "started": "2026-12-16T23:51:50.404665+00:00",
+    "scope": "OS and application libraries",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-bao:check-ab508d6",
+        "id": "sha256:cec49670fbc60d3d0832618e3b2418c102c46c3f643193d57bdf2a253c468d96",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 320,
+        "severity": {
+          "HIGH": 9,
+          "MEDIUM": 6,
+          "UNKNOWN": 1
+        },
+        "withFix": {
+          "HIGH": 8,
+          "MEDIUM": 4,
+          "UNKNOWN": 1
+        },
+        "report": "cec49670fbc60d3d0832618e3b2418c102c46c3f643193d57bdf2a253c468d96.json",
+        "sha256": "ee7055d9068e7432181e0e4f93efdfd548dd4d0b298ac5658afc3397c228cc24",
+        "targets": [
+          {
+            "target": "/input.tar (alpine 3.24.4)",
+            "type": "alpine",
+            "packages": 28
+          },
+          {
+            "target": "usr/bin/bao",
+            "type": "gobinary",
+            "packages": 292
+          }
+        ]
+      }
+    ]
+  }
+]

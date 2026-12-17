@@ -1,6 +1,39 @@
 # V51 DB 및 OpenBao 보안 영향 검토
 
-2026-12-16 · **운영 전환 보류**
+2026-12-17 · **운영 전환 보류**
+
+## 12월 17일 로컬 이미지 비교
+
+Trivy 0.77.0의 새 캐시 `eduops-review-v51-1217`에 12월 17일 04:08 KST 자료를 내려받았다. 기존 캐시를 사용한 첫 실행은 시간 초과로 집계에서 제외했다. 세 이미지의 정제 보고서를 각각 기존 CI 판정기로 검사했다.
+
+| 대상 | 심각 | 높음 | 고유 차단 공지 | 수정 버전 표시 행 |
+|---|---:|---:|---:|---:|
+| [Bookworm](../../output/security-v51/1217-current/db/findings.csv) | 2 | 82 | 30 | 0 |
+| [Noble](../../output/security-v51/1217-current/db-noble/findings.csv) | 0 | 0 | 0 | 0 |
+| [OpenBao](../../output/security-v51/1217-current/bao/findings.csv) | 0 | 9 | 6 | 8 |
+
+전일 CI와 비교하면 Bookworm의 CVE-2026-137717에 libgssapi-krb5-2, libk5crypto3, libkrb5-3, libkrb5support0 네 행이 추가됐다. 로컬 이미지와 CI 빌드는 별개이며 배포판별 OS 검사 범위도 다르다. Noble의 검사 통과만으로 실제 이관 또는 운영 승인을 확정하지 않는다. [OpenBao 정식 릴리스](https://github.com/openbao/openbao/releases/latest)는 확인 당시 2.7.3이며 운영 이미지 교체를 보류한다.
+
+## 12월 16일 07:07 UTC 검사 자료 갱신
+
+[CI 실행 49760217964](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49760217964)의 커밋 `12e5ebe`에서 생성한 정제 보고서 3개를 내려받아 `check-security.py image`로 재판정했다. 아래 수치는 패키지별 탐지 행 수다. 이전 01:11 UTC 자료와 합산하지 않는다.
+
+| 이미지 | 심각 | 높음 | 고유 차단 공지 | 수정 버전 표시 행 |
+|---|---:|---:|---:|---:|
+| [Bookworm DB](../../output/security-v51/ci-49760217964/image-review-db/findings.csv) | 2 | 78 | 29 | 0 |
+| [Noble DB 후보](../../output/security-v51/ci-49760217964/image-review-db-noble-review/findings.csv) | 0 | 0 | 0 | 0 |
+| [OpenBao](../../output/security-v51/ci-49760217964/image-review-bao/findings.csv) | 0 | 9 | 6 | 8 |
+
+OpenBao의 기존 go-jose v3.0.5와 v4.1.4 두 행에 Go 표준 라이브러리 5행과 x/net 2행이 추가됐다. 후속 정식 이미지에서 실제 `usr/bin/bao`의 다음 항목을 재검증한다.
+
+| 구성 요소 | 설치 버전 | 보고서에 표시된 수정 기준 | 공지 |
+|---|---|---|---|
+| go-jose/v3 | 3.0.5 | 수정판 미표시. 제거 또는 공급자 조치 확인 | CVE-2026-116587 |
+| go-jose/v4 | 4.1.4 | 4.1.6 | CVE-2026-116587 |
+| golang.org/x/net | 0.62.0 | 0.64.0 | CVE-2026-97044, 97047 |
+| Go 표준 라이브러리 | 1.27.4 | 같은 계열 1.27.5 | CVE-2026-97044, 97047, 97048, 97049, 97053 |
+
+수정 버전 표시는 해당 모듈의 정보다. 공식 OpenBao 이미지의 반영 여부는 별도로 확인한다. 후보 재검사에서 전체 심각·높음 판정을 유지하고 AppRole 권한, 키 순환, Raft 복원 및 기존 첨부 복호화를 재시험한다.
 
 ## 12월 16일 격리 재검증 및 CI 변경
 

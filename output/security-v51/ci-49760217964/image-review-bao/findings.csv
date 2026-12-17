@@ -1,0 +1,17 @@
+﻿image,severity,advisory,package,installed,fixed,type,target
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-116587,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-116587,github.com/go-jose/go-jose/v4,v4.1.4,4.1.6,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,HIGH,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,MEDIUM,CVE-2026-116585,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,MEDIUM,CVE-2026-116585,github.com/go-jose/go-jose/v4,v4.1.4,4.1.5,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,MEDIUM,CVE-2026-116586,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,MEDIUM,CVE-2026-116586,github.com/go-jose/go-jose/v4,v4.1.4,4.1.5,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/sdk,v1.45.0,1.47.0,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/trace,v1.45.0,1.47.0,gobinary,usr/bin/bao
+eduops-bao:ci-12e5ebea923f87fbd7e19711929febd483dc6473,UNKNOWN,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/bin/bao

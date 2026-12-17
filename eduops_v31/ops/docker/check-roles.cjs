@@ -24,18 +24,21 @@ const routes = [
 module.exports = async (page, origin, stage, snapshot) => {
   const button = name => page.getByRole('button', { name, exact: true });
   const login = page.getByPlaceholder('직원 아이디');
-  const api = await page.context().newPage();
   const restricted = /PRIVATE|26건 · 351원|지급 1번 · 1시트 2행|검토 대상 1건/;
   const checkApi = async (path, allowed) => {
-    const response = await api.goto(origin + path);
-    assert.equal(response.status(), allowed ? 200 : 403, path + ' status ' + response.status());
+    const { status, payload } = await page.evaluate(async url => {
+      const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000) });
+      return { status: response.status, payload: response.status === 403 ? await response.json() : null };
+    }, origin + path);
+    assert.equal(status, allowed ? 200 : 403, path + ' status ' + status);
     if (!allowed) {
-      const payload = await response.json();
       assert.ok(payload.code);
       assert.doesNotMatch(JSON.stringify(payload), /PRIVATE|reviewqa|reviewerId|password_hash|contractedInstructorFee|evidenceId|stackTrace/i);
     }
   };
-  await page.goto(origin);
+  const initial = await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  assert.equal(initial.status(), 200, 'Role review application entry');
+  await login.waitFor({ timeout: 45000 });
   for (const role of stage === 'extraGrant' ? ['VIEWER'] : Object.keys(menus)) {
     const account = role === 'SUPER_ADMIN' ? 'reviewqa' : role.toLowerCase() + 'qa';
     const finance = ['SUPER_ADMIN', 'ADMIN', 'FINANCE', 'APPROVER'].includes(role);
@@ -100,7 +103,6 @@ module.exports = async (page, origin, stage, snapshot) => {
     await button('로그아웃').click();
     await login.waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), restricted);
-    await api.goto('about:blank');
     console.log('Role ' + role + ' passed');
   }
 };

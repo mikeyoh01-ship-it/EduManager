@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+test -s /drill/db-pass
+export EDUOPS_TEST_DB_PASSWORD="$(cat /drill/db-pass)"
 if [[ $1 == upload ]]; then
     mkdir -p /root/.m2
     cp -r /cache/. /root/.m2/

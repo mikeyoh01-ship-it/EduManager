@@ -6,6 +6,8 @@ export PGDATA=/var/lib/postgresql/data PGUSER=postgres
 if [[ $1 == prepare ]]; then
     mkdir -p /drill/{pgrepo,credentials,source,transit}
     chown postgres:postgres /drill/pgrepo
+    openssl rand -hex 32 >/drill/db-pass
+    chown postgres:postgres /drill/db-pass
     openssl rand -hex 32 >/drill/restic-pass
     openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
         -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' \
@@ -23,15 +25,24 @@ if [[ $1 == prepare || $1 == restore || $1 == restore-again ]]; then
     exec gosu postgres bash "$0" "pg-$1"
 fi
 
+verify_auth() {
+    test "$(psql -XAt -c "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL OR auth_method IS DISTINCT FROM CASE WHEN type='local' THEN 'peer' ELSE 'scram-sha-256' END")" = 0
+    test "$(PGPASSWORD=$(cat /drill/db-pass) psql -XAtw -h 127.0.0.1 -c 'SELECT 1')" = 1
+    if PGPASSWORD=invalid-fixture psql -XAtw -h 127.0.0.1 -c 'SELECT 1' >/tmp/auth-check 2>&1; then exit 1; fi
+    grep -q 'password authentication failed' /tmp/auth-check
+    echo 'Peer and SCRAM checks passed.'
+}
+
 case "$1" in
 pg-prepare)
-    initdb --no-locale --encoding=UTF8 --auth=trust >/dev/null
+    initdb --no-locale --encoding=UTF8 --auth-local=peer --auth-host=scram-sha-256 --pwfile=/drill/db-pass >/dev/null
     cat >>"$PGDATA/postgresql.conf" <<'CONF'
 listen_addresses = '127.0.0.1'
 archive_mode = on
 archive_command = 'pgbackrest --stanza=eduops archive-push %p'
 CONF
     pg_ctl -l /tmp/postgres.log -w start
+    verify_auth
     psql -Xq -v ON_ERROR_STOP=1 -c 'CREATE ROLE edu_owner NOLOGIN; CREATE ROLE edu_migrate NOLOGIN; CREATE ROLE edu_app NOLOGIN;'
     createdb eduops_test
     pgbackrest --stanza=eduops stanza-create
@@ -41,6 +52,9 @@ backup)
     gosu postgres pgbackrest --stanza=eduops --type=full --start-fast backup
     ;;
 point)
+    exec gosu postgres bash "$0" pg-point
+    ;;
+pg-point)
     psql -Xq -v ON_ERROR_STOP=1 -d eduops_test <<'SQL'
 INSERT INTO edu.payment (amount,paid_at) VALUES (900, now());
 SELECT pg_create_restore_point('eduops_consistent');
@@ -48,8 +62,8 @@ INSERT INTO edu.payment (amount,paid_at) VALUES (77, now());
 SELECT pg_switch_wal();
 SQL
     test "$(psql -XAt -d eduops_test -c 'SELECT sum(amount) FROM edu.payment')" = 977
-    gosu postgres pgbackrest --stanza=eduops check
-    gosu postgres pgbackrest --stanza=eduops info
+    pgbackrest --stanza=eduops check
+    pgbackrest --stanza=eduops info
     ;;
 resume)
     exec gosu postgres bash "$0" pg-resume
@@ -84,6 +98,7 @@ pg-restore|pg-restore-again)
         sleep 1
     done
     test "$(psql -XAt -c 'SELECT pg_is_in_recovery()')" = f
+    verify_auth
     test "$(psql -XAt -d eduops_test -c "SELECT string_agg(amount::text, ',' ORDER BY amount) FROM edu.payment")" = "$expected"
     test "$(psql -XAt -d eduops_test -c 'SELECT count(*) FROM edu.attachment')" = 1
     echo "Verified $target. Later payment excluded."
