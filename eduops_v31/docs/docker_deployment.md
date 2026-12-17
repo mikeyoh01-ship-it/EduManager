@@ -99,7 +99,7 @@ Go 실행 파일의 패키지 목록이 없으면 검사가 중단된다. 심각
 ```powershell
 docker build -f ops/docker/Dockerfile.backend -t eduops-app:qa-v51 .
 docker build -f ops/docker/Dockerfile.web -t eduops-web:qa-v51 .
-docker build -f ops/docker/Dockerfile.db -t eduops-db:qa-v51 .
+docker build -f ops/docker/Dockerfile.db-bookworm -t eduops-db:qa-v51 .
 ./ops/docker/verify-images.ps1 -DbImage eduops-db:qa-v51
 ```
 
@@ -326,7 +326,7 @@ base=(docker compose --env-file .env -f compose.yaml -f compose.backup.yaml)
 테스트 전용 Docker 환경과 PowerShell을 사용한다. Maven 캐시 볼륨 `eduops-m2`와 `maven:3.9-eclipse-temurin-21` 이미지를 준비하고 프로젝트 루트에서 실행한다. 빌드와 이미지 다운로드 이후 훈련은 외부 네트워크 없이 진행한다.
 
 ```powershell
-Get-Content ops/docker/Dockerfile.db -Raw -Encoding utf8 | docker build -t eduops-db:restore-check -
+Get-Content ops/docker/Dockerfile.db-noble -Raw -Encoding utf8 | docker build -t eduops-db:restore-check -
 docker image inspect eduops-bao:review-v51-p1 --format '{{.Id}}'
 docker pull restic/restic:0.18.0
 ./ops/docker/verify-recovery.ps1
@@ -399,7 +399,7 @@ Docker 그룹은 사실상 root 수준이므로 일반 업무 직원에게 권�
 ```bash
 cd ops/docker
 umask 077
-cp .env.example .env
+test ! -e .env && cp .env.example .env || exit 1
 mkdir -p secrets/app secrets/bao-tls
 # 아래는 신규 비밀 생성 예시. 기존 비밀번호 덮어쓰기 금지.
 for f in db_admin grafana_admin monitor_password; do
@@ -407,6 +407,20 @@ for f in db_admin grafana_admin monitor_password; do
 done
 ```
 별도로 `secrets/app/spring.datasource.password`, OpenBao AppRole credential 파일, `bao-ca.crt`, `secrets/bao-tls/server.crt`, `server.key`, `ca.crt`를 보안 담당자가 공급한다. TLS 인증서 SAN에 bao를 포함한다. 실제 컨테이너 UID/GID에 최소 읽기 권한 부여, 상위 폴더 접근 및 SELinux :Z 확인. 앱 UID 10001에 appfiles 쓰기 권한 초기화, 임시 파일 암호화 디스크 및 swap 정책 적용. Compose secrets는 로컬 파일 마운트이며 자체 암호화 저장소가 아니다. 파일과 백업 접근 통제를 별도로 한다. 비밀값을 .env, Git, 명령행 인수, 이미지 레이어에 기록하지 않는다.
+
+### 신규 설치와 기존 DB 전환
+
+신규 설치는 `.env.example`의 `DB_VARIANT=noble`을 사용한다. 기존 설치에서 변수가 없으면 Compose 해석이 중단된다. 기존 환경 파일을 덮어쓰거나 변수만 추가해 서비스를 재기동하면 빈 DB에 연결될 수 있다. 전환 전까지 기존 배포본과 백업 작업을 함께 유지한다. 셸에 별도 `DB_VARIANT`를 설정하지 않는다.
+
+| 구분 | DB_VARIANT | 기본 프로젝트의 데이터 볼륨 | BACKUP_DIR 아래 저장소 |
+|---|---|---|---|
+| 신규 기본 | noble | eduops_pgdata_noble | pgbackrest-noble |
+| 역이관 대상 | bookworm | eduops_pgdata_bookworm | pgbackrest-bookworm |
+
+1. 기존 `eduops_pgdata`와 `pgbackrest` 저장소를 보존한다. 기존 DB에 쓰는 앱과 배치를 중지하고 최종 논리 덤프, 역할, OpenBao 키 및 파일 백업의 기준 시점을 기록한다.
+2. 대상 볼륨과 백업 경로가 새 위치인지 확인한다. 이전 시험 데이터가 있으면 중단한다. 사전 검사 후 승인된 이미지로 DB만 기동한다. 이미지 태그는 `eduops-db-${DB_VARIANT}:${EDUOPS_TAG}`이며 자동으로 가져오지 않는다. 빌드가 필요하면 `docker compose --env-file .env -f compose.yaml -f compose.backup.yaml build db`를 사용하고 배포할 이미지의 다이제스트와 검사 결과를 확인한다.
+3. 백업 저장소와 WAL 보관을 초기화하고 역할 및 데이터를 논리 복원한다. [금액 대조](acceptance_v51.md#v51-복원-전후-금액-대조), 권한·시퀀스·한글 정렬, 첨부 복호화 및 복원 후 전체 백업을 확인한다. 승인 후 앱과 배치를 연결한다.
+4. 복귀 시 Noble에 쓰기가 있었다면 최신 덤프를 다시 만들고 `DB_VARIANT=bookworm`으로 새 대상에 역이관한다. 보안 차단 해소 또는 유효한 예외 승인과 위 검증이 필요하다. 배포판 간 물리 볼륨, WAL, pgBackRest 저장소를 공유하지 않는다.
 
 ## 4. 초기 DB/OpenBao 및 배포 절차
 
@@ -480,7 +494,7 @@ DB 관리자, 앱, 마이그레이션 계정의 비밀번호 파일은 서로 �
 | OpenBao | BAO_ADDR은 https://bao:8200, BAO_CACERT는 /openbao/tls/ca.crt이며 secrets/bao-tls와 openbao.hcl을 지정한 위치에 읽기 전용으로 연결한다. |
 | 설정 파일 | openbao.hcl, application-container.yml, prometheus.yml, eduops.rules.yml이 모두 읽을 수 있는 파일이며 비어 있지 않다. |
 | DB 비밀번호 | 관리자·앱·마이그레이션·모니터링 계정의 비밀번호는 앞뒤 공백을 제외한 값이 비어 있지 않고 서로 다르다. |
-| 백업 | DB의 실제 쓰기 경로가 점검한 `BACKUP_DIR/pgbackrest`와 일치하고 pgBackRest 설정 파일은 읽기 전용 |
+| 백업 | DB의 실제 쓰기 경로가 점검한 `BACKUP_DIR/pgbackrest-${DB_VARIANT}`와 일치하고 pgBackRest 설정 파일은 읽기 전용 |
 | 일반 앱 | `eduops-app` 이미지, 이관 검토 빌드·루트·전용 마운트 제외, 읽기 전용 루트, 권한 상승 방지 및 추가 권한 없음 |
 | 일반 실행 | `secrets/app` 읽기 전용, DB 계정과 Flyway 초기 SQL에 마이그레이션용 재정의 없음 |
 | DB 변경 | `secrets/migrate` 읽기 전용, `edu_migrate` 계정과 `SET ROLE edu_owner` 설정 |
@@ -505,12 +519,12 @@ docker run --rm --pull=never --network none --read-only --user 0 \
 
 운영 인수 때 합성 파일을 등록하고 복구한 DB의 `edu.attachment.id`와 파일명을 대조한다. 해당 키 버전도 복구한 뒤 다운로드한 파일의 SHA-256을 원본과 비교한다. 중단 시 남은 파일은 DB 백업과 대조하기 전 삭제하지 않는다. 보존 기한과 파기 절차를 확정하기 전에는 실제 개인정보가 포함된 파일을 등록하지 않는다.
 볼륨 pgdata, baodata, appfiles, grafdata, promdata는 배포와 독립 유지. `docker compose down -v`, `docker volume prune` 운영 금지. 서로 다른 배포 방식 간 DB 데이터 디렉터리를 직접 복사하지 않는다. 백업 마운트가 없으면 작업 중단하고 로컬 디스크에 대체 저장 금지. `compose.backup.yaml`은 pgBackRest overlay로 기본 구성에 추가한다. `BACKUP_DIR`를 실제 독립 마운트로 지정하고 postgres UID 권한 및 SELinux 확인. pgbackrest.conf.example을 secrets/pgbackrest.conf로 복제 후 암호화 패스프레이즈 별도 설정. 최초 기동 전에 overlay를 적용하고 모든 이후 명령에 동일 -f 옵션 사용한다. 새 stanza 초기화 후 WAL 아카이빙 성공 확인 전 운영 데이터 입력 금지.
-최초 기동 전에 `.env`의 `BACKUP_DIR` 아래에 실제 디렉터리 `pgbackrest`를 준비한다. 백업 장치가 마운트된 상태에서 PostgreSQL 계정의 쓰기 권한을 확인한다. Compose는 누락된 저장소와 설정 파일을 자동 생성하지 않는다. 아래 예시는 기본 마운트 경로를 사용한다. 예약 실행 시 `backup.sh`는 Linux 호스트와 실행 중인 컨테이너가 가리키는 저장소의 장치 번호와 inode를 대조한다. 불일치하면 마운트 상태와 DB 컨테이너의 연결 경로를 먼저 점검한다.
+최초 기동 전에 `.env`의 `BACKUP_DIR` 아래에 실제 디렉터리 `pgbackrest-noble` 또는 `pgbackrest-bookworm`를 준비한다. 백업 장치가 마운트된 상태에서 PostgreSQL 계정의 쓰기 권한을 확인한다. Compose는 누락된 저장소와 설정 파일을 자동 생성하지 않는다. 아래 예시는 기본 마운트 경로를 사용한다. 예약 실행 시 `backup.sh`는 Linux 호스트와 실행 중인 컨테이너가 가리키는 저장소의 장치 번호와 inode를 대조한다. 불일치하면 마운트 상태와 DB 컨테이너의 연결 경로를 먼저 점검한다.
 
 ```bash
 # 별도 백업 장치 마운트 및 권한 확인 후
 mountpoint -q /mnt/eduops-backup || exit 1
-test -d /mnt/eduops-backup/pgbackrest || exit 1
+test -d /mnt/eduops-backup/pgbackrest-noble || exit 1  # 신규 Noble 설치
 sudo docker compose -f compose.yaml -f compose.backup.yaml up -d db
 sudo docker compose -f compose.yaml -f compose.backup.yaml exec -u postgres db pgbackrest --stanza=eduops stanza-create
 sudo docker compose -f compose.yaml -f compose.backup.yaml exec -u postgres db pgbackrest --stanza=eduops check
@@ -536,7 +550,7 @@ docker compose --env-file .env -f compose.yaml -f compose.backup.yaml exec -T -u
 
 ### Noble DB 단독 배포 후보
 
-[독립 Compose 구성](../ops/docker/compose.noble.yaml)은 PostgreSQL 17만 실행한다. 운영 기본값은 Bookworm으로 유지한다. 기존 구성과 병합하거나 운영 데이터 디렉터리, 비밀번호, 백업 저장소를 연결하지 않는다. 후보는 전용 내부 네트워크와 새 볼륨을 사용하며 호스트 포트를 열지 않는다. 앱 연결과 WAL 보관은 이 구성의 검증 범위에서 제외한다.
+[독립 Compose 구성](../ops/docker/compose.noble.yaml)은 PostgreSQL 17만 실행한다. 신규 설치의 기본 DB도 Noble이다. 기존 구성과 병합하거나 운영 데이터 디렉터리, 비밀번호, 백업 저장소를 연결하지 않는다. 후보는 전용 내부 네트워크와 새 볼륨을 사용하며 호스트 포트를 열지 않는다. 앱 연결과 WAL 보관은 이 구성의 검증 범위에서 제외한다.
 
 검사한 로컬 이미지가 있는 환경에서 `eduops_v31` 기준으로 다음 명령을 실행한다. 예시 태그는 실제 검사한 이미지에 맞춘다.
 
@@ -571,7 +585,7 @@ docker compose --env-file .env.example -p eduops-noble -f compose.noble.yaml ps
 
 2026-12-17에는 DB를 peer·SCRAM으로 초기화하고 두 방향에서 테이블 67개 외에 시퀀스 3개의 마지막 값과 호출 여부, 객체 소유자 및 권한 1,476건을 대조했다. 대상에서 과정 코드 시퀀스를 한 번 전진시켜 복귀 시 상태가 보존되는지도 확인했다. 검사 대상은 edu 스키마의 테이블·뷰·시퀀스에 대한 edu_owner, edu_migrate, edu_app의 유효 권한이다. 운영 계정의 별도 역할 멤버십, 함수·열 단위 권한과 실제 데이터는 별도로 대조한다.
 
-CI의 business-api 작업은 두 DB 이미지를 직접 빌드하고 `-SourceImage eduops-db:qa-v51 -TargetImage eduops-db:noble-transfer -StorageImage python:3.12-bookworm -RoundTrip`으로 같은 검사를 실행하도록 구성했다. 아래 로컬 명령은 기존 임시 저장용 restic 이미지를 사용한다. 운영용 Compose와 보안 판정 기준은 유지한다.
+CI의 business-api 작업은 두 DB 이미지를 직접 빌드하고 `-SourceImage eduops-db:qa-v51 -TargetImage eduops-db:noble-transfer -StorageImage python:3.12-bookworm -RoundTrip`으로 같은 검사를 실행하도록 구성했다. 아래 로컬 명령은 기존 임시 저장용 restic 이미지를 사용한다. 두 배포판에 같은 보안 판정 기준을 적용한다.
 
 저장소 루트에서 다음 명령으로 격리된 임시 DB 세 개를 사용한다. [후보 이미지 빌드 절차](security_impact_v51.md)를 먼저 확인한다.
 

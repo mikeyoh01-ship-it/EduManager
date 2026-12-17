@@ -103,7 +103,7 @@ jobs:
         run: |
           docker build -f ops/docker/Dockerfile.backend -t eduops-app:qa-v51 .
           docker build -f ops/docker/Dockerfile.web -t eduops-web:qa-v51 .
-          docker build -f ops/docker/Dockerfile.db -t eduops-db:qa-v51 .
+          docker build -f ops/docker/Dockerfile.db-bookworm -t eduops-db:qa-v51 .
           docker build -f ops/docker/Dockerfile.services -t eduops-bao:qa-v51 .
           docker pull python:3.12-bookworm
           docker pull clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
@@ -115,7 +115,7 @@ jobs:
       - name: Verify Bookworm to Noble migration and return to a fresh Bookworm database
         if: ${{ !cancelled() && steps.images.outcome == 'success' }}
         run: |
-          docker build -f ops/docker/Dockerfile.db-noble-review -t eduops-db:noble-transfer .
+          docker build -f ops/docker/Dockerfile.db-noble -t eduops-db:noble-transfer .
           pwsh -NoProfile -File ops/docker/verify-alpine-import.ps1 -RoundTrip \
             -SourceImage eduops-db:qa-v51 -TargetImage eduops-db:noble-transfer -StorageImage python:3.12-bookworm
       - name: Check payment review, remittance and ledger on Noble
@@ -187,7 +187,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [app, web, db, db-noble-review, bao, clamav]
+        service: [app, web, db-bookworm, db-noble, bao, clamav]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -198,11 +198,11 @@ jobs:
           SERVICE: ${{ matrix.service }}
         run: bash ops/github/check-image.sh "$SERVICE"
       - name: Verify Noble database authentication and crash recovery
-        if: matrix.service == 'db-noble-review'
-        run: pwsh -NoProfile -File ops/docker/verify-db-restart.ps1 -DbImage "eduops-db-noble-review:ci-$GITHUB_SHA"
+        if: matrix.service == 'db-noble'
+        run: pwsh -NoProfile -File ops/docker/verify-db-restart.ps1 -DbImage "eduops-db-noble:ci-$GITHUB_SHA"
       - name: Verify standalone Noble Compose isolation and data persistence
-        if: matrix.service == 'db-noble-review'
-        run: python3 -IB ops/docker/verify-noble-compose.py --image "eduops-db-noble-review:ci-$GITHUB_SHA"
+        if: matrix.service == 'db-noble'
+        run: python3 -IB ops/docker/verify-noble-compose.py --image "eduops-db-noble:ci-$GITHUB_SHA"
       - name: Keep sanitized image evidence
         if: ${{ !cancelled() && steps.scan.outputs.report != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

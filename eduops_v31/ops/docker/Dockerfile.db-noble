@@ -1,4 +1,4 @@
-# Isolated logical restore only. Never attach a production data directory.
+# PostgreSQL 17 on Noble. Import Bookworm data by logical restore only.
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 AS upstream
 FROM ubuntu:24.04@sha256:71ce974fca8456629225ce15108a7d8907a5a24da3afc1d45936d043dbf0d8eb
 COPY --from=upstream /usr/local/share/keyrings/postgres.gpg.asc /usr/local/share/keyrings/postgres.gpg.asc

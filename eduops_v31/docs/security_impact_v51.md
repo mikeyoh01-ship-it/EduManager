@@ -63,7 +63,7 @@ Trivy 0.77.0과 01:11 UTC 자료로 로컬 이미지를 재검사했다. Noble D
 
 ### Ubuntu 24.04 기반 PostgreSQL 17
 
-[비교용 Dockerfile](../ops/docker/Dockerfile.db-noble-review)은 Ubuntu 24.04에서 PGDG 서명 키를 지정하고 PostgreSQL 17과 pgBackRest를 설치한다. 공식 PostgreSQL 이미지의 초기화 스크립트를 사용한다. postgres의 UID와 GID는 모두 999다. 운영 호스트의 OS와 Compose 기본 이미지는 변경하지 않았다.
+[비교용 Dockerfile](../ops/docker/Dockerfile.db-noble)은 Ubuntu 24.04에서 PGDG 서명 키를 지정하고 PostgreSQL 17과 pgBackRest를 설치한다. 공식 PostgreSQL 이미지의 초기화 스크립트를 사용한다. postgres의 UID와 GID는 모두 999다. 운영 호스트는 변경하지 않았다. 신규 Compose 설치는 Noble을 기본으로 한다.
 
 | 12월 16일 로컬 OS 검사 | 패키지 행 | 심각 | 높음 | 중간 | 낮음 | 미분류 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -82,7 +82,7 @@ pgBackRest 2.60.1 통합 시험 첫 실행은 다른 검사와 동시에 진행�
 
 ```powershell
 $tag = 'eduops-db:noble-review-1216'
-docker build -t $tag -f eduops_v31/ops/docker/Dockerfile.db-noble-review eduops_v31/ops/docker
+docker build -t $tag -f eduops_v31/ops/docker/Dockerfile.db-noble eduops_v31/ops/docker
 $raw = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
 python eduops_v31/ops/docker/scan-images.py --refresh-db $raw $tag
 $status = $LASTEXITCODE

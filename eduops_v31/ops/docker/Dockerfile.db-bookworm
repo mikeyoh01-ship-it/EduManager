@@ -1,3 +1,4 @@
+# Logical rollback target. Never mount the Noble cluster here.
 ARG POSTGRES_BASE=postgres:17-bookworm
 FROM ${POSTGRES_BASE}
 RUN apt-get -o APT::Update::Error-Mode=any update \

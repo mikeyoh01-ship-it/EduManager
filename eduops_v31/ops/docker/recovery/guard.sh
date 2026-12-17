@@ -4,7 +4,7 @@ set -euo pipefail
 work=$(mktemp -d)
 cd "$work"
 cp /backup.sh .
-mkdir secrets /mounted/pgbackrest
+mkdir secrets /mounted/pgbackrest-noble
 touch secrets/pgbackrest.conf
 export PATH="$work:$PATH"
 cat >docker <<'SCRIPT'
@@ -13,7 +13,7 @@ set -euo pipefail
 [[ "$*" == *"exec -T -u postgres db "* ]]
 [[ "$BACKUP_DIR" == /mounted ]]
 if [[ "$*" == *" stat "* ]]; then
-    stat -Lc '%d:%i' "${REPOSITORY:-/mounted/pgbackrest}"
+    stat -Lc '%d:%i' "${REPOSITORY:-/mounted/pgbackrest-noble}"
 else
     echo "$*" >>commands
 fi
@@ -28,6 +28,8 @@ reject
 printf 'BACKUP_DIR=/tmp\n' >.env
 reject
 printf 'BACKUP_DIR=/mounted\n' >.env
+reject
+printf 'DB_VARIANT=noble\n' >>.env
 REPOSITORY=/tmp reject
 BACKUP_DIR=/tmp bash backup.sh diff
 test "$(wc -l <commands)" = 3

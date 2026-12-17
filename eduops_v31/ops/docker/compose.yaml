@@ -6,9 +6,11 @@ x-log: &log
     max-file: '5'
 services:
   db:
+    image: eduops-db-${DB_VARIANT:?choose noble or bookworm}:${EDUOPS_TAG:?required}
+    pull_policy: never
     build:
       context: ../..
-      dockerfile: ops/docker/Dockerfile.db
+      dockerfile: ops/docker/Dockerfile.db-${DB_VARIANT:?required}
       args:
         POSTGRES_BASE: ${POSTGRES_BASE:?required}
     environment:
@@ -23,7 +25,7 @@ services:
       - pgdata:/var/lib/postgresql/data
     networks: [data]
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U postgres -d eduops']
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, eduops]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -153,7 +155,8 @@ networks:
   web_host: {}
   grafana_host: {}
 volumes:
-  pgdata: {}
+  pgdata:
+    name: ${COMPOSE_PROJECT_NAME}_pgdata_${DB_VARIANT:?required}
   baodata: {}
   clamdata: {}
   appfiles: {}

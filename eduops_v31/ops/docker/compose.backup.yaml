@@ -4,7 +4,7 @@ services:
     command: [postgres, -c, wal_level=replica, -c, archive_mode=on, -c, 'archive_command=pgbackrest --stanza=eduops archive-push %p', -c, archive_timeout=300s]
     volumes:
       - type: bind
-        source: ${BACKUP_DIR:?required}/pgbackrest
+        source: ${BACKUP_DIR:?required}/pgbackrest-${DB_VARIANT:?required}
         target: /backup/pgbackrest
         bind:
           create_host_path: false

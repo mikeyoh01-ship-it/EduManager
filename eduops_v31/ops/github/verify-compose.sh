@@ -4,9 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../docker"
 export BACKUP_DIR=/mnt/eduops-backup MIGRATION_REVIEW_DIR=/srv/eduops-test-fixtures
 base=(docker compose --env-file .env.example -f compose.yaml)
+unset DB_VARIANT
 "${base[@]}" config --quiet
 base+=(-f compose.backup.yaml)
 "${base[@]}" config --format json | python3 -IB check-compose-preflight.py runtime "$BACKUP_DIR"
+DB_VARIANT=bookworm "${base[@]}" config --format json | DB_VARIANT=bookworm python3 -IB check-compose-preflight.py runtime "$BACKUP_DIR"
 "${base[@]}" -f compose.migrate.yaml config --format json | python3 -IB check-compose-preflight.py migrate "$BACKUP_DIR"
 "${base[@]}" -f compose.alerts.yaml config --format json | python3 -IB check-compose-preflight.py alerts "$BACKUP_DIR"
 "${base[@]}" -f compose.migration-review.yaml config --quiet

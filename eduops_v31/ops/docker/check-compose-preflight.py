@@ -1,5 +1,6 @@
 """Validate resolved Compose settings from stdin. Never echo configuration values."""
 import json
+import os
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -47,6 +48,15 @@ def check(config, mode, backup):
     app = services["app"]
     env = app["environment"]
     errors = network_errors(config)
+    variant = os.environ.get("DB_VARIANT", "noble")
+    db = services["db"]
+    data = [v for v in db["volumes"] if v["target"] == "/var/lib/postgresql/data"]
+    if (variant not in ("noble", "bookworm")
+            or db.get("build", {}).get("dockerfile") != f"ops/docker/Dockerfile.db-{variant}"
+            or not db.get("image", "").startswith(f"eduops-db-{variant}:")
+            or len(data) != 1 or data[0]["type"] != "volume" or data[0]["source"] != "pgdata"
+            or config["volumes"]["pgdata"] != {"name": f"{config['name']}_pgdata_{variant}"}):
+        errors.append("Check DB variant, image and isolated data volume")
     db_env = services["db"].get("environment", {})
     if (db_env.get("POSTGRES_INITDB_ARGS") != "--auth-local=peer --auth-host=scram-sha-256"
             or db_env.get("POSTGRES_HOST_AUTH_METHOD") != "scram-sha-256"
@@ -79,7 +89,7 @@ def check(config, mode, backup):
             or not bind(bao, "/openbao/tls", "secrets/bao-tls", True)
             or not bind(bao, "/openbao/config/openbao.hcl", "openbao.hcl", True)):
         errors.append("Check OpenBao TLS settings and read-only mounts")
-    if not bind(services["db"], "/backup/pgbackrest", Path(backup) / "pgbackrest", False):
+    if not bind(services["db"], "/backup/pgbackrest", Path(backup) / f"pgbackrest-{variant}", False):
         errors.append("Resolved backup mount differs from checked location")
     if not bind(services["db"], "/etc/pgbackrest/pgbackrest.conf", "secrets/pgbackrest.conf", True):
         errors.append("Check pgBackRest configuration mount")

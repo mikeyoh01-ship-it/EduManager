@@ -88,7 +88,7 @@ OpenSSL 패키지 3개를 3.5.9에서 3.5.10으로 갱신해 높음 6행, 중간
 
 ```powershell
 $base = 'postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9'
-docker build --build-arg "POSTGRES_BASE=$base" -f eduops_v31/ops/docker/Dockerfile.db -t eduops-db:trixie-review-1216 eduops_v31/ops/docker
+docker build --build-arg "POSTGRES_BASE=$base" -f eduops_v31/ops/docker/Dockerfile.db-bookworm -t eduops-db:trixie-review-1216 eduops_v31/ops/docker
 docker build -f eduops_v31/ops/docker/Dockerfile.db-trixie-review -t eduops-db:trixie-ssl-1216 eduops_v31/ops/docker
 foreach ($tag in 'eduops-db:trixie-review-1216','eduops-db:trixie-ssl-1216') {
     & ./eduops_v31/ops/docker/verify-recovery.ps1 -DbImage $tag -ResticImage eduops-restic:review-v51-1215

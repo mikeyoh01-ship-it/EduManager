@@ -14,8 +14,9 @@ fault = os.getenv("FAULT")
 migrate = "compose.migrate.yaml" in sys.argv
 def mount(source, target, ro=True):
     return dict(type="bind", source=os.path.abspath(source), target=target, read_only=ro)
-db = dict(volumes=[
-    mount("/other" if fault == "backup" else "/mounted/pgbackrest", "/backup/pgbackrest", False),
+db = dict(image="eduops-db-noble:test", build=dict(dockerfile="ops/docker/Dockerfile.db-noble"), volumes=[
+    dict(type="volume", source="pgdata", target="/var/lib/postgresql/data"),
+    mount("/other" if fault == "backup" else "/mounted/pgbackrest-noble", "/backup/pgbackrest", False),
     mount("secrets/pgbackrest.conf", "/etc/pgbackrest/pgbackrest.conf", fault != "config"),
 ])
 env = dict(SPRING_DATASOURCE_USERNAME="edu_migrate", SPRING_FLYWAY_INIT_SQLS="SET ROLE edu_owner") if migrate else {}
@@ -60,7 +61,10 @@ if fault == "bao-http":
     bao["environment"]["BAO_ADDR"] = "http://bao:8200"
 if fault == "bao-write":
     bao["volumes"][0]["read_only"] = False
-config = dict(services=services, networks=networks)
+config = dict(services=services, networks=networks, name="eduops",
+              volumes={"pgdata": {"name": "eduops_pgdata" if fault == "legacy" else "eduops_pgdata_noble"}})
+if fault == "variant":
+    db["image"] = "eduops-db-bookworm:test"
 if "compose.alerts.yaml" in sys.argv:
     config["secrets"] = {"alert_webhook": dict(file=os.path.abspath("secrets/alert_webhook"))}
     services["alertmanager"] = dict(
@@ -80,11 +84,11 @@ reject() {
     if grep -q 'hidden-fixture' result; then exit 1; fi
 }
 reject 'Missing or unreadable ops/docker/.env'
-mkdir -p secrets/{app,migrate,bao-tls} /mounted/pgbackrest
+mkdir -p secrets/{app,migrate,bao-tls} /mounted/pgbackrest-noble
 for file in openbao.hcl application-container.yml prometheus.yml eduops.rules.yml; do
     printf 'fixture\n' >"$file"
 done
-printf 'BACKUP_DIR=/mounted\n' >.env
+printf 'DB_VARIANT=noble\nBACKUP_DIR=/mounted\n' >.env
 for f in db_admin grafana_admin monitor_password {app,migrate}/spring.datasource.password \
     app/eduops.bao.{encryption,decryption}-{role,secret}-id; do
     printf 'hidden-fixture-%s' "$f" >"secrets/$f"
@@ -114,6 +118,9 @@ reject 'Credential separation'
 printf 'hidden-fixture-db_admin' >secrets/db_admin
 MOCK_COMPOSE_RESULT=1 reject 'Check Docker Compose'
 FAULT=json reject 'Invalid resolved Compose'
+FAULT=legacy reject 'Check DB variant'
+FAULT=variant reject 'Check DB variant'
+DB_VARIANT=bookworm reject 'Check DB_VARIANT'
 FAULT=backup reject 'Resolved backup mount'
 FAULT=config reject 'Check pgBackRest configuration mount'
 FAULT=credentials reject 'migrate: Check database credential'
@@ -147,13 +154,13 @@ bash preflight.sh --alerts >result 2>&1 || { cat result; exit 1; }
 if grep -q 'hidden-fixture' result; then exit 1; fi
 printf 'export DB_PASSWORD = hidden-fixture\n' >>.env
 reject 'Keep credentials out'
-printf 'BACKUP_DIR=/mounted\n' >.env
+printf 'DB_VARIANT=noble\nBACKUP_DIR=/mounted\n' >.env
 printf 'DB_PASSWORD=hidden-fixture\nBAO_IMAGE=REPLACE_APPROVED_TAG\n' >>.env
 reject 'Keep credentials out'
 grep -q 'Resolve deployment placeholders' result
-printf 'BACKUP_DIR=/tmp\n' >.env
+printf 'DB_VARIANT=noble\nBACKUP_DIR=/tmp\n' >.env
 reject 'Independent backup mount'
-printf 'BACKUP_DIR=/mounted\n' >.env
+printf 'DB_VARIANT=noble\nBACKUP_DIR=/mounted\n' >.env
 openssl genrsa -out secrets/bao-tls/server.key 2048 2>/dev/null
 reject 'certificate and server key'
 echo 'Deployment prerequisite negative checks passed.'

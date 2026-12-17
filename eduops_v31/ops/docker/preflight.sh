@@ -33,8 +33,15 @@ else
         block 'Keep credentials out of .env'
     fi
     backup_dir=$(sed -n 's/^BACKUP_DIR=//p' .env | tail -n 1)
+    variant=$(sed -n 's/^DB_VARIANT=//p' .env)
+    if [[ "$variant" != noble && "$variant" != bookworm ]] ||
+        [[ ${DB_VARIANT-$variant} != "$variant" ]]; then
+        block 'Check DB_VARIANT in .env and shell'
+        exit 1
+    fi
+    export DB_VARIANT="$variant"
     if [[ "$backup_dir" != /* || "$(realpath -e -- "$backup_dir" 2>/dev/null)" == / ]] ||
-        ! mountpoint -q "$backup_dir" || [[ ! -d "$backup_dir/pgbackrest" || -L "$backup_dir/pgbackrest" ]]; then
+        ! mountpoint -q "$backup_dir" || [[ ! -d "$backup_dir/pgbackrest-$variant" || -L "$backup_dir/pgbackrest-$variant" ]]; then
         block 'Independent backup mount or pgbackrest directory unavailable'
     fi
     compose=(docker compose --env-file .env -f compose.yaml -f compose.backup.yaml)
