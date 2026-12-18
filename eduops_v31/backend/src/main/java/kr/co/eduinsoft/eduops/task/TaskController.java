@@ -47,9 +47,11 @@ public class TaskController {
             @RequestParam(defaultValue = "false") boolean mine,
             @RequestParam(defaultValue = "dueDate,asc") String sort,
             @RequestParam(required = false) UUID runId,
+            @RequestParam(defaultValue = "false") boolean settlementDelayedOnly,
             @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
-        csv.export(actor, GridReport.TASK, runId == null ? null : "COURSE_RUN",
-                columns, response, (page, size) -> list(actor, keyword, status, overdue, mine, page, size, sort, runId));
+        boolean courseExport = runId != null || settlementDelayedOnly || columns.contains("settlementDelayed");
+        csv.export(actor, GridReport.TASK, courseExport ? "COURSE_RUN" : null,
+                columns, response, (page, size) -> list(actor, keyword, status, overdue, mine, page, size, sort, runId, settlementDelayedOnly));
     }
 
     @GetMapping
@@ -62,8 +64,9 @@ public class TaskController {
                                         @RequestParam(defaultValue = "1") int page,
                                         @RequestParam(defaultValue = "20") int size,
                                         @RequestParam(defaultValue = "dueDate,asc") String sort,
-                                        @RequestParam(required = false) UUID runId) {
-        return service.list(actor, keyword, status, overdue, mine, page, size, sort, runId);
+                                        @RequestParam(required = false) UUID runId,
+                                        @RequestParam(defaultValue = "false") boolean settlementDelayedOnly) {
+        return service.list(actor, keyword, status, overdue, mine, page, size, sort, runId, settlementDelayedOnly);
     }
 
     @PatchMapping("/{id}")

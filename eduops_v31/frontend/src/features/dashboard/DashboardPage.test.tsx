@@ -18,6 +18,51 @@ vi.mock('./EducationFinanceChart', () => ({ default: chart }));
 
 beforeEach(() => vi.resetAllMocks());
 
+it('점검 항목의 연도와 분기를 교육현황에 전달한다', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({ hasPermission: () => true });
+  vi.mocked(apiRequest).mockImplementation(async url => url.startsWith('/api/dashboard/education-finance?')
+    ? { unsettledCount: 4, unpaidCount: 3, paymentMismatchCount: 2, bookMismatchCount: 0 }
+    : []);
+  const { year, season } = currentEducationPeriod();
+  render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+  for (const [label, issue] of [['종료 후 미정산', 'UNSETTLED'], ['종료 후 미지급', 'UNPAID'],
+    ['지급 원장 불일치', 'PAYMENT_MISMATCH'], ['교재비 차이', 'BOOK_MISMATCH']]) {
+    expect(await screen.findByRole('link', { name: label + ' 교육 보기' })).toHaveAttribute('href',
+      `/course-runs?year=${year}&season=${season}&issue=${issue}`);
+  }
+});
+
+it('keeps equal seasonal amounts and unclassified sales separate from the annual total', async () => {
+  const figures = { revenue: '300000', contractedInstructorFee: '120000',
+    missingRevenueCount: 0, missingContractedInstructorFeeCount: 0 };
+  render(<EducationFinanceComparison year={2026} mode="season" loading={false} error="" onRetry={() => undefined}
+    periods={[
+      { ...figures, seasonCode: null, revenue: '650000', contractedInstructorFee: '240000',
+        missingContractedInstructorFeeCount: 1 },
+      { ...figures, seasonCode: 'UNCLASSIFIED', revenue: '50000', contractedInstructorFee: null,
+        missingContractedInstructorFeeCount: 1 },
+      { ...figures, seasonCode: 'WINTER' },
+      { ...figures, seasonCode: 'SUMMER' },
+    ]} />);
+  const table = within(screen.getByRole('table'));
+  expect(table.getAllByText('300,000원')).toHaveLength(2);
+  expect(table.getAllByText('120,000원')).toHaveLength(2);
+  expect(table.getByRole('row', { name: /미분류/ })).toHaveTextContent('50,000원—미입력 1건');
+  const annual = within(table.getByRole('row', { name: /연간 합계/ }));
+  expect(annual.getByText('650,000원')).toBeVisible();
+  expect(annual.getByText('240,000원')).toBeVisible();
+  expect(annual.getByText('미입력 1건')).toBeVisible();
+  await vi.waitFor(() => expect(chart.mock.lastCall).toEqual(expect.arrayContaining([
+    expect.objectContaining({ rows: [
+      expect.objectContaining({ label: '동계', revenue: '300000' }),
+      expect.objectContaining({ label: '상반기', revenue: null }),
+      expect.objectContaining({ label: '하계', revenue: '300000' }),
+      expect.objectContaining({ label: '하반기', revenue: null }),
+      expect.objectContaining({ label: '미분류', revenue: '50000' }),
+    ] }),
+  ])), { timeout: 5000 });
+});
+
 it('keeps the exact finance amounts available when the chart cannot render', async () => {
   chart.mockImplementation(() => { throw new Error('Chart unavailable'); });
 
@@ -74,7 +119,8 @@ it('links the dashboard count to the same education period with the delay filter
   });
   const { year, season } = currentEducationPeriod();
   vi.mocked(apiRequest).mockResolvedValueOnce({
-    settlementDelayedCount: 3, revenue: '999999999999999999', contractedInstructorFee: '0',
+    settlementDelayedCount: 3, unsettledCount: 5, unpaidCount: 1, paymentMismatchCount: 1, bookMismatchCount: 2,
+    revenue: '999999999999999999', contractedInstructorFee: '0',
     missingRevenueCount: 2, missingContractedInstructorFeeCount: 1,
   }).mockResolvedValueOnce([
     { seasonCode: 'WINTER', revenue: '12500', contractedInstructorFee: '0',
@@ -93,6 +139,8 @@ it('links the dashboard count to the same education period with the delay filter
   );
   expect(apiRequest).toHaveBeenCalledWith(`/api/dashboard/education-finance?year=${year}&season=${season}`,
     expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(screen.queryByText('종료 후 미지급')).toBeNull();
+  expect(screen.queryByText('교재비 차이')).toBeNull();
   expect(screen.getByText('999,999,999,999,999,999')).toBeInTheDocument();
   expect(screen.getByText('미입력 2건')).toBeInTheDocument();
   expect(await screen.findByText('연간 합계')).toBeInTheDocument();

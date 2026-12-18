@@ -14,6 +14,7 @@
             <arg column="overdue" javaType="_boolean"/>
             <arg column="version" javaType="_long"/>
             <arg column="renewal_lead_days" javaType="java.lang.Integer"/>
+            <arg column="settlement_delayed" javaType="java.lang.Boolean"/>
         </constructor>
     </resultMap>
 
@@ -50,6 +51,9 @@
         <if test="filter.status != null">AND t.status = #{filter.status}</if>
         <if test="filter.mine">AND t.owner_id = #{scope.userId}</if>
         <if test="filter.overdueOnly">AND <include refid="overdue"/></if>
+        <if test="filter.settlementDelayedOnly">
+            AND <include refid="kr.co.eduinsoft.eduops.education.mapper.CourseRunMapper.SettlementDelayed"/>
+        </if>
     </sql>
 
     <select id="count" resultType="long">
@@ -62,7 +66,15 @@
         SELECT t.id, CASE WHEN t.run_id IS NOT NULL THEN 'EDUCATION' ELSE 'PLATFORM' END AS source,
                org.name AS organization, COALESCE(cr.course_name, pc.service_name) AS subject,
                t.task_type, t.due_date, owner.display_name AS owner, t.status, <include refid="overdue"/> AS overdue,
-               COALESCE(t.version, 0) AS version, t.renewal_lead_days
+               COALESCE(t.version, 0) AS version, t.renewal_lead_days,
+               <choose>
+                   <when test="filter.readFinance">
+                       CASE WHEN cr.id IS NOT NULL THEN
+                           <include refid="kr.co.eduinsoft.eduops.education.mapper.CourseRunMapper.SettlementDelayed"/>
+                       END
+                   </when>
+                   <otherwise>NULL::boolean</otherwise>
+               </choose> AS settlement_delayed
         FROM edu.task t
         <include refid="sources"/>
         LEFT JOIN edu.employee_user owner ON owner.id = t.owner_id

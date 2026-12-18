@@ -33,7 +33,7 @@ public class CourseRunService {
             "PREPARING", Set.of("RUNNING", "CANCELLED"),
             "RUNNING", Set.of("ENDED", "CANCELLED"),
             "ENDED", Set.of("CLOSED"),
-            "CANCELLED", Set.of("CLOSED"),
+            "CANCELLED", Set.of(),
             "CLOSED", Set.of());
     private final CourseRunMapper mapper;
     private final AuditService audit;
@@ -95,10 +95,11 @@ public class CourseRunService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<CourseRunSummary> search(EduUserPrincipal actor, Integer year, String season,
-            String keyword, int page, int size, boolean settlementDelayedOnly, UUID organizationId, String sort) {
+            String keyword, int page, int size, boolean settlementDelayedOnly, String issue, UUID organizationId, String sort) {
         boolean global = hasGlobalAccess(actor);
         boolean finance = actor.hasPermission("COURSE_RUN", "READ_FINANCE");
-        if (settlementDelayedOnly && !finance) {
+        String source = issueSource(issue);
+        if (((settlementDelayedOnly || !issue.isEmpty()) && !finance) || (source != null && !canReadLedger(actor, source))) {
             throw new AccessDeniedException("Missing permission COURSE_RUN:READ_FINANCE");
         }
         if (organizationId != null && !actor.hasPermission("ORGANIZATION_HISTORY", "READ")) {
@@ -106,7 +107,7 @@ public class CourseRunService {
         }
         String term = keyword == null ? "" : keyword.strip();
         int limit = switch (size) { case 0 -> maxRows; case 20, 30, 50, 100 -> size; default -> 20; };
-        long count = mapper.count(actor.getId(), global, year, season, term, settlementDelayedOnly, organizationId);
+        long count = mapper.count(actor.getId(), global, year, season, term, settlementDelayedOnly, issue, organizationId);
         if (size == 0 && count > maxRows) throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "FULL_QUERY_LIMIT_EXCEEDED", "전체 조회 한도를 초과했습니다. 검색어 또는 페이지를 사용하세요.");
         int effectivePage = size == 0 ? 1 : Math.max(1, page);
@@ -115,12 +116,15 @@ public class CourseRunService {
                     "startDate,asc", "startDate,desc" -> sort;
             default -> "businessYear,desc";
         };
-        List<CourseRunSummary> rows = mapper.findPage(actor.getId(), global, finance, year, season, term,
-                settlementDelayedOnly, organizationId, order, limit, (long) (effectivePage - 1) * limit);
+        List<CourseRunSummary> rows = mapper.findPage(actor.getId(), global, actor.hasPermission("INSTRUCTOR", "READ"),
+                finance && actor.hasPermission("BOOK_ORDER", "READ") && actor.hasPermission("BOOK_ORDER", "READ_FINANCE"),
+                finance && actor.hasPermission("INSTRUCTOR_PAYMENT", "READ") && actor.hasPermission("INSTRUCTOR_PAYMENT", "READ_FINANCE"),
+                finance, year, season, term,
+                settlementDelayedOnly, issue, organizationId, order, limit, (long) (effectivePage - 1) * limit);
         Map<String, Object> totals = new LinkedHashMap<>();
         Map<String, Long> missingCounts = Map.of();
         if (finance) {
-            var summary = mapper.summarizeFinance(actor.getId(), global, year, season, term, settlementDelayedOnly, organizationId);
+            var summary = mapper.summarizeFinance(actor.getId(), global, false, false, year, season, term, settlementDelayedOnly, issue, organizationId);
             totals.put("revenue", summary.revenue());
             totals.put("contractedInstructorFee", summary.contractedInstructorFee());
             missingCounts = Map.of("revenue", summary.missingRevenueCount(),
@@ -133,13 +137,15 @@ public class CourseRunService {
     @Transactional(readOnly = true)
     public long countSettlementDelays(EduUserPrincipal actor, Integer year, String season) {
         requireDashboardFinance(actor);
-        return mapper.count(actor.getId(), hasGlobalAccess(actor), year, season, "", true, null);
+        return mapper.count(actor.getId(), hasGlobalAccess(actor), year, season, "", true, "", null);
     }
 
     @Transactional(readOnly = true)
     public EducationFinanceSummary dashboardFinance(EduUserPrincipal actor, Integer year, String season) {
         requireDashboardFinance(actor);
-        return mapper.summarizeFinance(actor.getId(), hasGlobalAccess(actor), year, season, "", false, null);
+        return mapper.summarizeFinance(actor.getId(), hasGlobalAccess(actor),
+                canReadLedger(actor, "BOOK_ORDER"), canReadLedger(actor, "INSTRUCTOR_PAYMENT"),
+                year, season, "", false, "", null);
     }
 
     @Transactional(readOnly = true)
@@ -174,6 +180,9 @@ public class CourseRunService {
         boolean finance = actor.hasPermission("COURSE_RUN", "READ_FINANCE");
         CourseRunSummary current = mapper.findById(id, actor.getId(), global, finance);
         if (current == null) throw notFound();
+        if ("CLOSED".equals(current.status())) {
+            throw new BusinessException(HttpStatus.CONFLICT, "COURSE_RUN_NOT_EDITABLE", "마감된 교육은 수정할 수 없습니다.");
+        }
         if (!mapper.hasOrganizationAccess(input.organizationId(), actor.getId(), global)) throw notFound();
         if (!mapper.hasSeason(input.businessYear(), input.seasonCode())) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "EDUCATION_SEASON_NOT_CONFIGURED", "해당 연도의 교육 분기가 설정되지 않았습니다.");
@@ -191,7 +200,32 @@ public class CourseRunService {
     }
 
     @Transactional
-    public CourseRunSummary changeStatus(EduUserPrincipal actor, UUID id, long version, String nextStatus) {
+    public CourseRunSummary settle(EduUserPrincipal actor, UUID id, long version, String settlement) {
+        requireFinance(actor, "SETTLE");
+        boolean global = hasGlobalAccess(actor);
+        mapper.lockSessions(id);
+        var current = mapper.findById(id, actor.getId(), global, true);
+        if (current == null) throw notFound();
+        if (mapper.updateSettlement(id, actor.getId(), global, version, settlement) == 0) {
+            throw new BusinessException(HttpStatus.CONFLICT, "COURSE_RUN_UPDATE_CONFLICT", "마감·취소 또는 변경된 교육입니다. 목록을 새로고침하세요.");
+        }
+        audit.record(actor.getId(), actor.getLoginId(), "COURSE_RUN_SETTLEMENT_UPDATE", "COURSE_RUN", id.toString(), "SUCCESS",
+                Map.of("previousSettlement", current.settlementStatus(), "settlement", settlement, "version", version + 1));
+        return mapper.findById(id, actor.getId(), global, true);
+    }
+
+    private static void requireFinance(EduUserPrincipal actor, String action) {
+        if (!actor.hasPermission("COURSE_RUN", "READ") || !actor.hasPermission("COURSE_RUN", "READ_FINANCE")
+                || !actor.hasPermission("COURSE_RUN", action)) {
+            throw new AccessDeniedException("Missing course finance permission");
+        }
+    }
+
+    @Transactional
+    public CourseRunSummary changeStatus(EduUserPrincipal actor, UUID id, long version, String nextStatus,
+            boolean operations, boolean billing, boolean receipt, boolean payment) {
+        boolean closing = "CLOSED".equals(nextStatus);
+        if (closing) requireFinance(actor, "APPROVE");
         boolean global = hasGlobalAccess(actor);
         boolean finance = actor.hasPermission("COURSE_RUN", "READ_FINANCE");
         mapper.lockSessions(id);
@@ -200,11 +234,33 @@ public class CourseRunService {
         if (!STATUS_TRANSITIONS.getOrDefault(current.status(), Set.of()).contains(nextStatus)) {
             throw new BusinessException(HttpStatus.CONFLICT, "INVALID_COURSE_RUN_TRANSITION", "현재 상태에서 선택한 상태로 변경할 수 없습니다.");
         }
+        if (closing && (!"COMPLETE".equals(current.settlementStatus()) || !operations || !billing || !receipt || !payment)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "COURSE_CLOSE_INCOMPLETE", "정산 완료 후 운영·청구·입금·지급을 모두 확인하세요.");
+        }
+        if (closing) {
+            mapper.lockPayments(id);
+            String blocker = mapper.closeBlocker(id);
+            if (blocker != null) {
+                String message = "지급 원장 확인이 필요합니다. 지급 담당자에게 확인하세요.";
+                if (actor.hasPermission("INSTRUCTOR_PAYMENT", "READ") && actor.hasPermission("INSTRUCTOR_PAYMENT", "READ_FINANCE")) {
+                    message = switch (blocker) {
+                        case "UNPAID" -> "미지급 또는 부분 지급 건이 있습니다. 지급 완료 후 마감하세요.";
+                        case "REVIEW" -> "지급 검토가 필요합니다. 지급 예정액과 실제 이체액을 대조하세요.";
+                        case "MISSING" -> "유효한 지급 원장이 없습니다. 강사료와 지급 정정 이력을 확인하세요.";
+                        default -> "교육과 지급 원장의 기관이 일치하지 않습니다.";
+                    };
+                }
+                throw new BusinessException(HttpStatus.CONFLICT, "COURSE_CLOSE_LEDGER_CONFLICT", message);
+            }
+        }
         if (mapper.updateStatus(id, actor.getId(), global, version, nextStatus, actor.getId()) == 0) {
             throw new BusinessException(HttpStatus.CONFLICT, "COURSE_RUN_UPDATE_CONFLICT", "교육 개설이 변경되었습니다. 목록을 새로고침하세요.");
         }
         CourseRunSummary updated = mapper.findById(id, actor.getId(), global, finance);
-        audit.record(actor.getId(), actor.getLoginId(), "COURSE_RUN_STATUS_UPDATE", "COURSE_RUN", id.toString(), "SUCCESS",
+        audit.record(actor.getId(), actor.getLoginId(), closing ? "COURSE_RUN_CLOSE_APPROVED" : "COURSE_RUN_STATUS_UPDATE",
+                "COURSE_RUN", id.toString(), "SUCCESS", closing ?
+                Map.of("previousStatus", current.status(), "status", nextStatus, "version", version + 1,
+                        "operationsChecked", operations, "billingChecked", billing, "receiptChecked", receipt, "paymentChecked", payment) :
                 Map.of("previousStatus", current.status(), "status", nextStatus, "previousVersion", version, "version", version + 1));
         return updated;
     }
@@ -230,6 +286,23 @@ public class CourseRunService {
                 && (input.lectureHours() == null || prior.lectureHours() != null
                     && input.lectureHours().compareTo(prior.lectureHours()) == 0);
     }
+    private static String issueSource(String issue) {
+        return switch (issue) {
+            case "UNPAID", "PAYMENT_MISMATCH" -> "INSTRUCTOR_PAYMENT";
+            case "BOOK_MISMATCH" -> "BOOK_ORDER";
+            default -> null;
+        };
+    }
+
+    private static boolean canReadLedger(EduUserPrincipal actor, String source) {
+        return actor.hasPermission(source, "READ") && actor.hasPermission(source, "READ_FINANCE");
+    }
+
+    public static boolean canExportIssue(EduUserPrincipal actor, String issue) {
+        String source = issueSource(issue);
+        return source == null || actor.hasPermission(source, "DOWNLOAD");
+    }
+
     private static boolean hasGlobalAccess(EduUserPrincipal actor) {
         return actor.hasRole("SUPER_ADMIN") || actor.hasRole("ADMIN");
     }

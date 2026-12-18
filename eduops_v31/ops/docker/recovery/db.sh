@@ -101,6 +101,14 @@ pg-restore|pg-restore-again)
     verify_auth
     test "$(psql -XAt -d eduops_test -c "SELECT string_agg(amount::text, ',' ORDER BY amount) FROM edu.payment")" = "$expected"
     test "$(psql -XAt -d eduops_test -c 'SELECT count(*) FROM edu.attachment')" = 1
+    # Exercise a real write after promotion without advancing a business sequence.
+    psql -Xq -v ON_ERROR_STOP=1 -d eduops_test <<'SQL'
+BEGIN;
+CREATE TABLE public.drill_write_probe (id integer PRIMARY KEY);
+INSERT INTO public.drill_write_probe VALUES (1);
+ROLLBACK;
+SQL
+    test "$(psql -XAt -d eduops_test -c "SELECT to_regclass('public.drill_write_probe') IS NULL")" = t
     echo "Verified $target. Later payment excluded."
     ;;
 *) exit 2 ;;

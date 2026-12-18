@@ -4,7 +4,8 @@ param(
     [string]$DbImage = 'eduops-db:restore-check',
     [string]$BaoImage = 'eduops-bao:review-v51-p1',
     [string]$ResticImage = 'restic/restic:0.18.0',
-    [string]$MavenCache = 'eduops-m2'
+    [string]$MavenCache = 'eduops-m2',
+    [ValidateNotNullOrEmpty()][string]$RestoreBaoImage = $BaoImage
 )
 $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path (Join-Path $PSScriptRoot '../../backend')).Path
@@ -24,8 +25,8 @@ function Invoke-RecoveryDocker {
 function Start-RecoveryDatabase {
     Invoke-RecoveryDocker run @common -v "${PSScriptRoot}/pgbackrest.conf.example:/template.conf:ro" --entrypoint sleep $DbImage 1800
 }
-function Start-RecoveryTransit {
-    Invoke-RecoveryDocker run @common -v "${PSScriptRoot}/openbao.hcl:/template.hcl:ro" --entrypoint sh $BaoImage /check/bao.sh serve
+function Start-RecoveryTransit([string]$Image) {
+    Invoke-RecoveryDocker run @common -v "${PSScriptRoot}/openbao.hcl:/template.hcl:ro" --entrypoint sh $Image /check/bao.sh serve
 }
 Push-Location $PSScriptRoot
 try {
@@ -48,7 +49,8 @@ try {
     $common = @('--rm','--pull=never','-d','--network',"container:$store",'--volumes-from',$store,'--user','0','-v',"${checks}:/check:ro")
     $db = Start-RecoveryDatabase
     Invoke-RecoveryDocker exec $db bash /check/db.sh prepare
-    $bao = Start-RecoveryTransit
+    $bao = Start-RecoveryTransit $BaoImage
+    Invoke-RecoveryDocker exec $bao bao version
     Invoke-RecoveryDocker exec $bao sh /check/bao.sh prepare
     $app = Invoke-RecoveryDocker run @common -v "${backend}:/source:ro" -v "${MavenCache}:/cache:ro" -w /work --entrypoint sleep maven:3.9-eclipse-temurin-21 1800
     Invoke-RecoveryDocker exec $app bash /check/app.sh upload
@@ -71,7 +73,8 @@ try {
     $db = Start-RecoveryDatabase
     Invoke-RecoveryDocker exec $db bash /check/db.sh restore
     Complete-RecoveryPhase 'dbRestoreAndVerify'
-    $bao = Start-RecoveryTransit
+    $bao = Start-RecoveryTransit $RestoreBaoImage
+    Invoke-RecoveryDocker exec $bao bao version
     Invoke-RecoveryDocker exec $bao sh /check/bao.sh restore
     Complete-RecoveryPhase 'raftRestoreAndUnseal'
     Invoke-RecoveryDocker exec $app bash /check/app.sh download

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { currentEducationPeriod, educationSeasons } from './educationPeriod';
 import { formatEducationWon } from './educationAmounts';
+import { educationIssues } from './educationIssues';
 import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
@@ -15,13 +16,42 @@ import { ContractDeadlineModal } from './ContractDeadlineModal';
 import { CourseEvidenceModal } from './CourseEvidenceModal';
 import { TaskChecklistPage } from '../task/TaskChecklistPage';
 
+const settlements: Record<string, string> = {
+  UNKNOWN: '미확인', UNBILLED: '미청구', BILLED: '청구', PARTIAL: '부분 입금', COMPLETE: '정산 완료',
+};
+const closeChecks = { operationsChecked: '운영', billingChecked: '청구', receiptChecked: '입금', paymentChecked: '지급' };
+const documentStatuses: Record<string, string> = {
+  UNKNOWN: '미확인', PLANNED: '예정', IN_PROGRESS: '진행', COMPLETE: '완료', COMPLETED: '완료',
+  NOT_APPLICABLE: '해당 없음', ISSUED: '발행', SIGNED: '서명 완료', SUBMITTED: '제출',
+  UNBILLED: '미청구', BILLED: '청구', PARTIAL: '부분 지급', PAID: '지급 완료', REVERSED: '취소·정정',
+  DRAFT: '초안', REVIEWED: '검토', APPROVED: '승인', CANCELLED: '취소', REVIEW_REQUIRED: '검토 필요',
+};
+function documentStatus(code: string | null) {
+  return code?.trim() ? (Object.hasOwn(documentStatuses, code) ? documentStatuses[code] : code) : '미확인';
+}
 interface CourseRun {
+  confirmedBookCost: string | null; paymentLedgerStatus: string | null;
+  instructorNames: string | null; ownerName: string | null;
+  invoiceStatus: string | null; instructorPaymentStatus: string | null;
+  reportStatus: string | null; contractStatus: string | null; performanceCertificateStatus: string | null;
+  settlementStatus: string | null;
   id: string; organizationId: string; organizationName: string; courseId: string; revisionId: string;
   courseName: string; businessYear: number; seasonCode: string; startDate: string | null; endDate: string | null;
   scheduleStatus: string; timeSlot: string | null; lectureHours: number | null; headcount: number | null;
   deliveryMode: string | null; textbookNote: string | null; status: string; version: number;
   revenue: number | null; contractedInstructorFee: number | null; plannedBookCost: number | null;
   settlementDelayed: boolean | null;
+}
+function paymentIssue(row: CourseRun) {
+  if (row.paymentLedgerStatus === 'REVIEW_REQUIRED') return '지급 검토가 필요합니다. 지급 예정액과 실제 이체액을 대조하세요.';
+  if (row.paymentLedgerStatus && row.paymentLedgerStatus !== 'PAID') {
+    return '미지급 또는 부분 지급 건이 있습니다. 지급 완료 후 마감하세요.';
+  }
+  if (!row.paymentLedgerStatus && ((row.contractedInstructorFee ?? 0) > 0 ||
+      (row.instructorPaymentStatus && !['UNKNOWN', 'NOT_APPLICABLE'].includes(row.instructorPaymentStatus)))) {
+    return '유효한 지급 원장이 없습니다. 강사료와 지급 정정 이력을 확인하세요.';
+  }
+  return '';
 }
 interface Options {
   organizations: { id: string; name: string }[];
@@ -67,6 +97,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const canFinance = hasPermission('COURSE_RUN', 'READ_FINANCE');
   const canUpdateRun = !organizationId && hasPermission('COURSE_RUN', 'UPDATE');
   const canReadSchedule = !organizationId && hasPermission('COURSE_RUN', 'READ');
+  const canSettle = canReadSchedule && canFinance && hasPermission('COURSE_RUN', 'SETTLE');
+  const canApprove = canReadSchedule && canFinance && canUpdateRun && hasPermission('COURSE_RUN', 'APPROVE');
   const canReadDeadlines = !organizationId && hasPermission('TASK', 'READ');
   const [deadlineRun, setDeadlineRun] = useState<CourseRun>();
   const canReadEvidence = !organizationId && hasPermission('ATTACHMENT', 'READ');
@@ -103,7 +135,23 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
   const [editing, setEditing] = useState<CourseRun>();
   const [copySource, setCopySource] = useState<CourseRun>();
   const [statusEditor, setStatusEditor] = useState<CourseRun>();
+  const [settling, setSettling] = useState(false);
+  const [checked, setChecked] = useState<string[]>([]);
   const [nextStatus, setNextStatus] = useState('');
+  const closing = !settling && nextStatus === 'CLOSED';
+  const readPayments = canFinance && hasPermission('INSTRUCTOR_PAYMENT', 'READ') && hasPermission('INSTRUCTOR_PAYMENT', 'READ_FINANCE');
+  const readBooks = canFinance && hasPermission('BOOK_ORDER', 'READ') && hasPermission('BOOK_ORDER', 'READ_FINANCE');
+  const issueOptions = educationIssues.filter(({ source }) => canFinance &&
+    (source === 'COURSE_RUN' || (source === 'BOOK_ORDER' ? readBooks : readPayments)));
+  const [issue, setIssue] = useState<string>(() => initialParams.get('issue') ?? '');
+  const selectedIssue = issueOptions.find(option => option.value === issue);
+  const closeIssue = closing && statusEditor && readPayments ? paymentIssue(statusEditor) : '';
+  const bookDifference = closing && readBooks && statusEditor?.confirmedBookCost != null &&
+    Number.isSafeInteger(statusEditor.plannedBookCost) && String(statusEditor.plannedBookCost) !== statusEditor.confirmedBookCost;
+  function editStatus(row: CourseRun, settlement: boolean) {
+    setError(''); setSaveError(''); setStatusEditor(row); setSettling(settlement); setChecked([]);
+    setNextStatus(settlement ? row.settlementStatus ?? 'UNKNOWN' : row.status === 'ENDED' ? 'CLOSED' : '');
+  }
   const [saving, setSaving] = useState(false);
   const [createKey, setCreateKey] = useState('');
   const [form] = Form.useForm<Values>();
@@ -136,6 +184,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     if (search) params.set('keyword', search);
     if (organizationId) params.set('organizationId', organizationId);
     if (canFinance && settlementDelayedOnly) params.set('settlementDelayedOnly', 'true');
+    if (selectedIssue) params.set('issue', selectedIssue.value);
     setLoading(true); setListError('');
     apiRequest<ApiPageResponse<CourseRun>>(`${endpoint}?${params}`, { signal: controller.signal })
       .then((data) => {
@@ -152,7 +201,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [page, pageSize, sort, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId]);
+  }, [page, pageSize, sort, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId, selectedIssue]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -251,8 +300,10 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     if (!statusEditor || !nextStatus || saving) return;
     setSaving(true); setSaveError('');
     try {
-      await apiRequest<CourseRun>(`${endpoint}/${statusEditor.id}/status`, {
-        method: 'PATCH', body: JSON.stringify({ version: statusEditor.version, status: nextStatus }),
+      const change = settling ? { settlementStatus: nextStatus } : { status: nextStatus,
+        ...(closing ? Object.fromEntries(checked.map(key => [key, true])) : {}) };
+      await apiRequest<CourseRun>(`${endpoint}/${statusEditor.id}/${settling ? 'settlement' : 'status'}`, {
+        method: 'PATCH', body: JSON.stringify({ version: statusEditor.version, ...change }),
       });
       setStatusEditor(undefined); setNextStatus(''); setRefresh((value) => value + 1);
     } catch (cause) {
@@ -408,16 +459,36 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     { key: 'courseName', title: '과정명', align: 'left', sortable: true, footerValue: () => `전체 ${result?.totalCount ?? 0}건` },
     { key: 'startDate', title: '교육기간', align: 'center', width: 210, sortable: true,
       renderCell: (row) => row.startDate && row.endDate ? `${row.startDate} ~ ${row.endDate}` : '미정' },
+    { key: 'timeSlot', title: '시간대', align: 'center', width: 130, defaultVisible: false },
+    { key: 'lectureHours', title: '강의시간', align: 'right', width: 105, defaultVisible: false },
+    { key: 'headcount', title: '인원', align: 'right', width: 90, defaultVisible: false },
+    ...(hasPermission('INSTRUCTOR', 'READ') ? [{
+      key: 'instructorNames', title: '강사', align: 'left' as const, width: 180, defaultVisible: false,
+    }] : []),
+    { key: 'deliveryMode', title: '교육방식', align: 'center', width: 110, defaultVisible: false },
+    { key: 'textbookNote', title: '교재', align: 'left', width: 180, defaultVisible: false },
     { key: 'status', title: '진행상태', align: 'center', width: 110, renderCell: (row) => <Tag>{statusLabels[row.status] ?? row.status}</Tag> },
+    { key: 'ownerName', title: '운영담당', align: 'left', width: 120, defaultVisible: false },
+    { key: 'reportStatus', title: '결과보고', align: 'center', width: 110, defaultVisible: false,
+      renderCell: row => documentStatus(row.reportStatus) },
+    { key: 'contractStatus', title: '계약서', align: 'center', width: 110, defaultVisible: false,
+      renderCell: row => documentStatus(row.contractStatus) },
+    { key: 'performanceCertificateStatus', title: '실적증명', align: 'center', width: 110, defaultVisible: false,
+      renderCell: row => documentStatus(row.performanceCertificateStatus) },
   ];
   if (canCreate || canUpdateRun || canReadSchedule || canReadDeadlines || canReadEvidence) columns.push({
-    key: 'actions', title: '관리', align: 'center', width: (canCreate ? 500 : 440) + (canReadEvidence ? 60 : 0),
+    key: 'actions', title: '관리', align: 'center', width: (canCreate ? 500 : 440) + (canReadEvidence ? 60 : 0) + (canSettle ? 85 : 0),
     renderCell: (row) => <>
       {canCreate && <Button size="small" disabled={loading} onClick={() => openCreate(row)}>복제</Button>}
       {canUpdateRun && <>
-      <Button size="small" disabled={loading} onClick={() => openEdit(row)}>수정</Button>
-      <Button size="small" disabled={loading} onClick={() => { setError(''); setSaveError(''); setStatusEditor(row); setNextStatus(''); }}>상태변경</Button>
+      <Button size="small" disabled={loading || row.status === 'CLOSED'} onClick={() => openEdit(row)}>수정</Button>
+      {!['ENDED', 'CANCELLED', 'CLOSED'].includes(row.status) &&
+        <Button size="small" disabled={loading} onClick={() => editStatus(row, false)}>상태변경</Button>}
+      {canApprove && row.status === 'ENDED' && <Button size="small" disabled={loading || row.settlementStatus !== 'COMPLETE'}
+        title="정산 완료 후 마감할 수 있습니다" onClick={() => editStatus(row, false)}>마감 승인</Button>}
       </>}
+      {canSettle && !['CANCELLED', 'CLOSED'].includes(row.status) &&
+        <Button size="small" disabled={loading} onClick={() => editStatus(row, true)}>정산 변경</Button>}
       {canReadSchedule && <>
       <Button size="small" onClick={() => void openSessions(row)}>회차</Button>
       <Button size="small" onClick={() => void openAssignments(row)}>강사</Button>
@@ -426,7 +497,23 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       {canReadDeadlines && <Button size="small" onClick={() => setChecklistRun(row)}>체크리스트</Button>}
       {canReadEvidence && <Button size="small" onClick={() => setEvidenceRun(row)}>증빙</Button>}
     </> });
+  if (readBooks) {
+    columns.push({ key: 'confirmedBookCost', title: '확정 교재비', align: 'right', width: 150, defaultVisible: false,
+      allowOutput: hasPermission('BOOK_ORDER', 'DOWNLOAD'),
+      renderCell: row => formatEducationWon(row.confirmedBookCost) });
+  }
+  if (readPayments) {
+    columns.push({ key: 'paymentLedgerStatus', title: '지급 원장 상태', align: 'center', width: 140, defaultVisible: false,
+      allowOutput: hasPermission('INSTRUCTOR_PAYMENT', 'DOWNLOAD'),
+      renderCell: row => row.paymentLedgerStatus === 'SUBMITTED' ? '요청' : documentStatus(row.paymentLedgerStatus) });
+  }
   if (canFinance) columns.push(
+    { key: 'invoiceStatus', title: '계산서', align: 'center', width: 110, defaultVisible: false,
+      renderCell: row => documentStatus(row.invoiceStatus) },
+    { key: 'instructorPaymentStatus', title: '강사료 지급', align: 'center', width: 120, defaultVisible: false,
+      renderCell: row => documentStatus(row.instructorPaymentStatus) },
+    { key: 'settlementStatus', title: '정산 상태', align: 'center', width: 110, defaultVisible: false,
+      renderCell: row => settlements[row.settlementStatus ?? 'UNKNOWN'] ?? '미확인' },
     { key: 'settlementDelayed', title: '정산 지연', align: 'center', width: 110,
       renderCell: (row) => row.settlementDelayed ? <Tag color="red">✓ 지연</Tag> : '—' },
     { key: 'revenue', title: '매출', align: 'right', width: 140, renderCell: (row) => row.revenue?.toLocaleString('ko-KR') ?? '—',
@@ -459,9 +546,11 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     {!options && filterOptionsError && <Alert type="warning" showIcon message={filterOptionsError}
       action={<Button size="small" onClick={() => setFilterOptionsRefresh((value) => value + 1)}>연도·분기 다시 시도</Button>} />}
     <CommonDataGrid menuKey="course-runs" historyType={organizationId ? 'organization-history' : undefined}
-      canDownload={hasPermission('COURSE_RUN', 'DOWNLOAD') && (!organizationId || hasPermission('ORGANIZATION_HISTORY', 'DOWNLOAD'))}
+      canDownload={hasPermission('COURSE_RUN', 'DOWNLOAD') && (!organizationId || hasPermission('ORGANIZATION_HISTORY', 'DOWNLOAD'))
+        && (!selectedIssue || hasPermission(selectedIssue.source, 'DOWNLOAD'))}
       onExportCsv={onExportCsv}
-      printFilters={[search && `검색어 ${search}`, year != null && `${year}년`, season !== 'all' && (listSeasons.get(season) ?? season), canFinance && settlementDelayedOnly && '정산 지연']}
+      printFilters={[search && `검색어 ${search}`, year != null && `${year}년`, season !== 'all' && (listSeasons.get(season) ?? season),
+        canFinance && settlementDelayedOnly && '정산 지연', selectedIssue?.label]}
       columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       totals={result?.totals} missingCounts={result?.missingCounts}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!listError}
@@ -473,6 +562,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
         <Select aria-label="교육분기" value={season} onChange={(value) => { setSeason(value); setPage(1); }} options={[
           { value: 'all', label: '전체 분기' }, ...Array.from(listSeasons, ([value, label]) => ({ value, label })),
         ]} />
+        {canFinance && <Select aria-label="정산·원장 점검" style={{ minWidth: 165 }}
+          value={selectedIssue?.value ?? ''} onChange={value => { setIssue(value); setPage(1); }}
+          options={[{ value: '', label: '전체 점검 항목' }, ...issueOptions]} />}
         {canFinance && <Checkbox checked={settlementDelayedOnly} onChange={(event) => {
           setSettlementDelayedOnly(event.target.checked);
           setPage(1);
@@ -507,18 +599,30 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
         <Form.Item label="인원" name="headcount"><InputNumber min={0} max={2147483647} precision={0} style={{ width: '100%' }} /></Form.Item>
       </Form>
     </Modal>
-    <Modal title={`교육 상태 변경 · ${statusEditor?.courseName ?? ''}`} open={statusEditor !== undefined}
-      okText="변경" cancelText="취소" confirmLoading={saving} okButtonProps={{ disabled: !nextStatus }}
+    <Modal title={`${settling ? '정산 변경' : closing ? '마감 승인' : '교육 상태 변경'} · ${statusEditor?.courseName ?? ''}`} open={statusEditor !== undefined}
+      okText={closing ? '승인' : '변경'} cancelText="취소" confirmLoading={saving}
+      okButtonProps={{ disabled: !nextStatus || (settling && nextStatus === statusEditor?.settlementStatus)
+        || !!closeIssue || (closing && checked.length !== Object.keys(closeChecks).length) }}
       onOk={() => void updateStatus()} onCancel={() => { if (!saving) setStatusEditor(undefined); }}>
       {saveError && <Alert type="error" showIcon message={saveError} />}
-      <Select aria-label="변경할 교육 상태" style={{ width: '100%' }} value={nextStatus || undefined} onChange={setNextStatus} placeholder="변경할 상태를 선택하세요" options={[
+      {settling ? <Select aria-label="정산 상태" style={{ width: '100%' }} value={nextStatus} onChange={setNextStatus}
+        options={Object.entries(settlements).map(([value, label]) => ({ value, label }))} />
+        : closing ? <>
+          {closeIssue && <Alert type="error" showIcon message={closeIssue} />}
+          {bookDifference && <Alert type="warning" showIcon message={`예정 교재비 ${statusEditor?.plannedBookCost?.toLocaleString('ko-KR')}원과 확정 교재비 ${formatEducationWon(statusEditor?.confirmedBookCost)}원이 다릅니다. 주문과 반품 내역을 확인하세요.`} />}
+          {readPayments && statusEditor?.paymentLedgerStatus === 'PAID' &&
+            ['DRAFT', 'PARTIAL', 'SUBMITTED', 'APPROVED', 'REVIEWED', 'REVIEW_REQUIRED'].includes(statusEditor.instructorPaymentStatus ?? '') &&
+            <Alert type="warning" showIcon message="지급 원장은 지급 완료이지만 교육에 기록된 강사료 지급 상태가 다릅니다." />}
+          <p>운영 기록과 청구·입금·지급 내역을 대조한 뒤 각 항목을 확인하세요. 승인 후 정산 변경이 제한됩니다.</p>
+          <Checkbox.Group value={checked} onChange={setChecked}
+            options={Object.entries(closeChecks).map(([value, label]) => ({ value, label: label + ' 확인' }))} />
+        </> : <Select aria-label="변경할 교육 상태" style={{ width: '100%' }} value={nextStatus || undefined} onChange={setNextStatus} placeholder="변경할 상태를 선택하세요" options={[
         ...(statusEditor?.status === 'PROPOSED' ? [{ value: 'NEGOTIATING', label: '협의' }, { value: 'CANCELLED', label: '취소' }] : []),
         ...(statusEditor?.status === 'NEGOTIATING' ? [{ value: 'CONFIRMED', label: '확정' }, { value: 'CANCELLED', label: '취소' }] : []),
         ...(statusEditor?.status === 'CONFIRMED' ? [{ value: 'PREPARING', label: '준비' }, { value: 'CANCELLED', label: '취소' }] : []),
         ...(statusEditor?.status === 'PREPARING' ? [{ value: 'RUNNING', label: '진행' }, { value: 'CANCELLED', label: '취소' }] : []),
         ...(statusEditor?.status === 'RUNNING' ? [{ value: 'ENDED', label: '종료' }, { value: 'CANCELLED', label: '취소' }] : []),
-        ...(statusEditor?.status === 'ENDED' || statusEditor?.status === 'CANCELLED' ? [{ value: 'CLOSED', label: '마감' }] : []),
-      ]} />
+      ]} />}
     </Modal>
     <Modal title={`회차 관리 · ${sessionRun?.courseName ?? ''}`} open={sessionRun !== undefined} width={760} forceRender
       footer={null} onCancel={() => { if (!sessionSaving && !sessionLoading) setSessionRun(undefined); }}>

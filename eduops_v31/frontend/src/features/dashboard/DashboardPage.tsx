@@ -5,6 +5,7 @@ import { ApiClientError, apiRequest } from '../../api/client';
 import { useAuth } from '../../app/AuthContext';
 import { currentEducationPeriod, educationSeasons } from '../education/educationPeriod';
 import { formatEducationWon } from '../education/educationAmounts';
+import { educationIssues } from '../education/educationIssues';
 import { EducationFinanceComparison, type EducationFinancePeriod, type EducationFinanceYear } from './EducationFinanceComparison';
 
 interface EducationFinance {
@@ -13,6 +14,10 @@ interface EducationFinance {
   missingRevenueCount: number;
   missingContractedInstructorFeeCount: number;
   settlementDelayedCount: number;
+  unsettledCount: number;
+  unpaidCount: number | null;
+  paymentMismatchCount: number | null;
+  bookMismatchCount: number | null;
 }
 
 interface PlatformRevenue {
@@ -126,6 +131,17 @@ export function DashboardPage() {
       {yearValid && count !== undefined
         ? <Link to={`/course-runs?${listParams}`} aria-label="정산 지연 교육 보기" style={{ display: 'block' }}>{card}</Link>
         : card}
+      {yearValid && finance && educationIssues.map(({ value, label, count: field, source }) => {
+        const total = finance[field];
+        if (total == null || !hasPermission(source, 'READ') || !hasPermission(source, 'READ_FINANCE')) return null;
+        const target = new URLSearchParams({ year: String(period.year ?? 'all'), season: period.season, issue: value });
+        return <Link key={value} to={`/course-runs?${target}`} aria-label={`${label} 교육 보기`}>
+          <Card size="small" hoverable>
+            <Statistic title={label} value={total} suffix="건" />
+            <span>교육 목록 보기</span>
+          </Card>
+        </Link>;
+      })}
       </>}
       {canReadPlatform && <Card size="small" loading={platformMetric.loading}>
         <Statistic title="플랫폼 계약 매출" value={platform?.revenue ?? '—'}

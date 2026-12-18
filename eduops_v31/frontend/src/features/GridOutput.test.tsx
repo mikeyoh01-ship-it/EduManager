@@ -22,6 +22,24 @@ vi.mock('../api/client', async importOriginal => ({
   }),
 }));
 
+it('교육 원장 열의 출력 권한을 따로 확인하고 숨긴 뒤에는 일반 출력을 허용한다', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (key, action) => key === 'COURSE_RUN' ? ['READ', 'READ_FINANCE', 'DOWNLOAD'].includes(action)
+      : key === 'BOOK_ORDER' && ['READ', 'READ_FINANCE'].includes(action),
+  });
+  const { container, getByText } = render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  await waitFor(() => expect(container.querySelector('table.edu-table')).toHaveAttribute('aria-busy', 'false'));
+  fireEvent.click(container.querySelector('.edu-coltools summary')!);
+  expect(container.querySelector('.edu-coltools')).not.toHaveTextContent('지급 원장 상태');
+  const cost = getByText('확정 교재비');
+  const download = getByText('CSV 다운로드').closest('button');
+  fireEvent.click(cost);
+  expect(download).toBeDisabled();
+  expect(container.querySelector('table.edu-table')?.closest('.edu-no-print')).not.toBeNull();
+  fireEvent.click(cost);
+  expect(download).toBeEnabled();
+});
+
 it.each([
   { Page: CourseRunPage, resource: 'COURSE_RUN' },
   { Page: BookOrderPage, resource: 'BOOK_ORDER' },
@@ -47,6 +65,14 @@ it.each([
   rerender(view());
   expect(hiddenForPrint()).toBeNull();
   expect(container).not.toHaveTextContent(/123,456|미확인 3건/);
+  if (resource === 'COURSE_RUN') {
+    expect(grid()).not.toHaveTextContent('강의시간');
+    expect(container.querySelector('.edu-coltools')).not.toHaveTextContent(/계산서|강사료 지급/);
+    expect([...container.querySelectorAll('.edu-coltools label')].map(label => label.textContent)).not.toContain('강사');
+    fireEvent.click(container.querySelector('.edu-coltools summary')!);
+    fireEvent.click(Array.from(container.querySelectorAll('.edu-coltools button')).find(b => b.textContent === '전체 열')!);
+    for (const label of ['시간대', '강의시간', '인원', '교육방식', '교재']) expect(grid()).toHaveTextContent(label);
+  }
   const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   try {
     fireEvent.change(container.querySelector('input[placeholder="검색어 입력"]')!, { target: { value: '미제출' } });
@@ -64,6 +90,13 @@ it.each([
     expect(url.searchParams.get('keyword')).not.toBe('미제출');
     expect(url.searchParams.has('page')).toBe(false);
     expect(url.searchParams.getAll('columns')).toContain('organizationName');
+    if (resource === 'COURSE_RUN') {
+      expect(url.searchParams.getAll('columns')).toEqual(expect.arrayContaining([
+        'timeSlot', 'lectureHours', 'headcount', 'deliveryMode', 'textbookNote',
+        'ownerName', 'reportStatus', 'contractStatus', 'performanceCertificateStatus',
+      ]));
+    }
+    expect(url.searchParams.getAll('columns').some(key => ['invoiceStatus', 'instructorPaymentStatus', 'instructorNames'].includes(key))).toBe(false);
     expect(url.searchParams.getAll('columns')).not.toEqual(expect.arrayContaining(['actions']));
     expect(url.searchParams.getAll('columns').some(key => ['revenue', 'unitPrice', 'baseFee'].includes(key))).toBe(false);
   } finally {

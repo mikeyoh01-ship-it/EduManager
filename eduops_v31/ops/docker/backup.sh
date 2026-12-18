@@ -14,7 +14,25 @@ export DB_VARIANT
 repo="$backup_dir/pgbackrest-$DB_VARIANT"
 [[ -d "$repo" && ! -L "$repo" ]] || { echo 'Prepare pgbackrest on the mounted backup device.' >&2; exit 2; }
 export BACKUP_DIR="$backup_dir"
-test -f secrets/pgbackrest.conf || { echo 'Missing protected pgbackrest.conf.' >&2; exit 2; }
+config=secrets/pgbackrest.conf
+test -f "$config" || { echo 'Missing protected pgbackrest.conf.' >&2; exit 2; }
+host_config=$(stat -Lc '%d:%i' -- "$config")
+# Require one unambiguous pair in the deployment template's global section.
+if ! awk '
+  /^[[:space:]]*\[/ { global_section = ($0 ~ /^[[:space:]]*\[global\][[:space:]]*$/) }
+  /^[[:space:]]*repo1-cipher-type[[:space:]]*=/ {
+    types++
+    if (!global_section || $0 !~ /^repo1-cipher-type=aes-256-cbc[[:space:]]*$/) bad=1
+  }
+  /^[[:space:]]*repo1-cipher-pass[[:space:]]*=/ {
+    passwords++
+    if (!global_section || $0 !~ /^repo1-cipher-pass=[^[:space:]]/ || /REPLACE_/) bad=1
+  }
+  END { exit (bad || types != 1 || passwords != 1) }
+' "$config"; then
+  echo 'Check protected repository encryption settings.' >&2
+  exit 2
+fi
 
 backup_type="${1:-diff}"
 case "$backup_type" in
@@ -24,6 +42,11 @@ esac
 
 compose=(docker compose --env-file .env -f compose.yaml -f compose.backup.yaml)
 db=("${compose[@]}" exec -T -u postgres db)
+container_config=$("${db[@]}" stat -Lc '%d:%i' /etc/pgbackrest/pgbackrest.conf)
+if [[ "$host_config" != "$container_config" || "$host_config" != "$(stat -Lc '%d:%i' -- "$config")" ]]; then
+  echo 'The running database is not using the checked pgBackRest configuration.' >&2
+  exit 2
+fi
 host_repo=$(stat -Lc '%d:%i' -- "$repo")
 container_repo=$("${db[@]}" stat -Lc '%d:%i' /backup/pgbackrest)
 [[ "$host_repo" == "$container_repo" ]] || {

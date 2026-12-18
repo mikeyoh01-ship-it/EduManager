@@ -30,6 +30,32 @@ async function openTaxReview(overrides: Record<string, string | null>) {
   return { save, onSaved };
 }
 
+// Mirror the integration fixtures. These are reviewed inputs, not tax calculation rules.
+it.each([
+  ['PERSON_33', '1000000', '30000', '3000', null, '0', '1000000', '967000'],
+  ['PERSON_88', '1000000', '80000', '8000', null, '0', '1000000', '912000'],
+  ['VAT_EXTRA', '0', '0', '0', '1000000', '100000', '1100000', '1100000'],
+  ['VAT_INCLUDED', '0', '0', '0', '909091', '90909', '1000000', '1000000'],
+  ['EXEMPT', '0', '0', '0', null, '0', '1000000', '1000000'],
+  ['VAT_EXTRA', '0', '0', '0', '1000000', '100000', '1115000', '1115000'],
+  ['PERSON_33', '1000333', '30009', '3000', null, '0', '1000333', '967324'],
+  ['PERSON_33', '1000334', '30010', '3001', null, '0', '1000334', '967323'],
+  ['PERSON_33', '1000000', '30000', '3000', null, '0', '1000334', '967334'],
+])('preserves reviewed won amounts for %s (case %#)', async (
+  taxMode, withholdingBase, incomeTax, localTax, supplyAmount, vatAmount, grossAmount, netExpected,
+) => {
+  const amounts = { taxMode, withholdingBase, incomeTax, localTax, supplyAmount, vatAmount, grossAmount, netExpected };
+  const { save, onSaved } = await openTaxReview(amounts);
+  fireEvent.click(save);
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  const [url, options] = vi.mocked(apiRequest).mock.calls[1];
+  expect(url).toBe('/api/instructor-payments/fixture-payment/review-result');
+  expect(options?.method).toBe('PATCH');
+  expect(JSON.parse(String(options?.body))).toMatchObject({
+    ...amounts, version: 7, taxRuleVersion: 'fixture-rule', evidenceRef: 'fixture-evidence',
+  });
+});
+
 it('rejects a one-won difference in an 18-digit payment and accepts the corrected tax', async () => {
   const { save, onSaved } = await openTaxReview({
     grossAmount: '999999999999999999', netExpected: '999999999999996698',

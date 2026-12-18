@@ -1,0 +1,3 @@
+# Trivy raw reports include image configuration. Publish only 1218-current exports.
+*
+!.gitignore

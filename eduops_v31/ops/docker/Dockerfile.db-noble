@@ -12,6 +12,7 @@ RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive; \
     apt-get -o APT::Update::Error-Mode=any update; \
     apt-get -y --no-install-recommends upgrade; \
+    for pkg in login passwd; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '1:4.13+dfsg1-4ubuntu3.4'; done; \
     apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17 pgbackrest gosu locales openssl ca-certificates tzdata; \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libxml2)" ge 2.9.14+dfsg-1.3ubuntu3.8; \
     localedef -i en_US -f UTF-8 en_US.UTF-8; \

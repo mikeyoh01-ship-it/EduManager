@@ -50,11 +50,15 @@ public class CourseRunController {
             @RequestParam(required = false) @Pattern(regexp = "WINTER|FIRST_HALF|SUMMER|SECOND_HALF|UNCLASSIFIED") String season,
             @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
             @RequestParam(defaultValue = "false") boolean settlementDelayedOnly,
+            @RequestParam(defaultValue = "") @Pattern(regexp = "|UNSETTLED|UNPAID|PAYMENT_MISMATCH|BOOK_MISMATCH") String issue,
             @RequestParam(required = false) UUID organizationId,
             @RequestParam(defaultValue = "businessYear,desc") String sort,
             @RequestParam List<String> columns, HttpServletResponse response) throws IOException {
+        if (!CourseRunService.canExportIssue(actor, issue)) {
+            throw new org.springframework.security.access.AccessDeniedException("Missing ledger download permission");
+        }
         csv.export(actor, GridReport.COURSE_RUN, organizationId == null ? null : "ORGANIZATION_HISTORY",
-                columns, response, (page, size) -> list(actor, year, season, keyword, page, size, settlementDelayedOnly, organizationId, sort));
+                columns, response, (page, size) -> list(actor, year, season, keyword, page, size, settlementDelayedOnly, issue, organizationId, sort));
     }
 
     @GetMapping
@@ -66,9 +70,10 @@ public class CourseRunController {
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "false") boolean settlementDelayedOnly,
+            @RequestParam(defaultValue = "") @Pattern(regexp = "|UNSETTLED|UNPAID|PAYMENT_MISMATCH|BOOK_MISMATCH") String issue,
             @RequestParam(required = false) UUID organizationId,
             @RequestParam(defaultValue = "businessYear,desc") String sort) {
-        return service.search(actor, year, season, keyword, page, size, settlementDelayedOnly, organizationId, sort);
+        return service.search(actor, year, season, keyword, page, size, settlementDelayedOnly, issue, organizationId, sort);
     }
 
     @GetMapping("/options")
@@ -95,8 +100,19 @@ public class CourseRunController {
     @RequirePermission(resource = "COURSE_RUN", action = "UPDATE")
     public CourseRunSummary updateStatus(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
             @Valid @RequestBody StatusRequest request) {
-        return service.changeStatus(actor, id, request.version(), request.status());
+        return service.changeStatus(actor, id, request.version(), request.status(), request.operationsChecked(),
+                request.billingChecked(), request.receiptChecked(), request.paymentChecked());
     }
+
+    @PatchMapping("/{id}/settlement")
+    @RequirePermission(resource = "COURSE_RUN", action = "SETTLE")
+    public CourseRunSummary settle(@AuthenticationPrincipal EduUserPrincipal actor, @PathVariable UUID id,
+            @Valid @RequestBody SettlementRequest request) {
+        return service.settle(actor, id, request.version(), request.settlementStatus());
+    }
+
+    public record SettlementRequest(@NotNull @PositiveOrZero Long version,
+            @NotBlank @Pattern(regexp = "UNKNOWN|UNBILLED|BILLED|PARTIAL|COMPLETE") String settlementStatus) { }
 
     private static UUID parseKey(String value) {
         try {
@@ -131,5 +147,6 @@ public class CourseRunController {
         }
     }
     public record StatusRequest(@NotNull @PositiveOrZero Long version,
-            @NotBlank @Pattern(regexp = "NEGOTIATING|CONFIRMED|PREPARING|RUNNING|ENDED|CANCELLED|CLOSED") String status) { }
+            @NotBlank @Pattern(regexp = "NEGOTIATING|CONFIRMED|PREPARING|RUNNING|ENDED|CANCELLED|CLOSED") String status,
+            boolean operationsChecked, boolean billingChecked, boolean receiptChecked, boolean paymentChecked) { }
 }

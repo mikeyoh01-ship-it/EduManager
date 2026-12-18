@@ -35,6 +35,8 @@ public class AdminRoleService {
             new PermissionCatalogItem("COURSE_RUN", "DELETE", "교육현황 삭제"),
             new PermissionCatalogItem("COURSE_RUN", "DOWNLOAD", "교육현황 출력/CSV"),
             new PermissionCatalogItem("COURSE_RUN", "READ_FINANCE", "교육현황 금액 조회"),
+            new PermissionCatalogItem("COURSE_RUN", "SETTLE", "교육 정산 변경"),
+            new PermissionCatalogItem("COURSE_RUN", "APPROVE", "교육 마감 승인"),
             new PermissionCatalogItem("BOOK_ORDER", "READ", "교재현황 조회"),
             new PermissionCatalogItem("BOOK_ORDER", "MANAGE_CATALOG", "도서·공급처 기준정보 관리"),
             new PermissionCatalogItem("BOOK_ORDER", "CREATE", "교재현황 등록"),

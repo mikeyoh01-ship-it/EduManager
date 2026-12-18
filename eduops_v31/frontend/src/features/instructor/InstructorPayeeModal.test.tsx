@@ -17,6 +17,7 @@ it('retries the submitted payee search in the open dialog', async () => {
     });
   render(<InstructorPayeeModal id="instructor-1" name="테스트 강사" canUpdate onClose={vi.fn()} onChanged={vi.fn()} />);
   const search = screen.getByRole('searchbox', { name: '지급대상 검색' });
+  await waitFor(() => expect(search).toBeVisible(), { timeout: 5000 });
   fireEvent.change(search, { target: { value: '테스트' } });
   fireEvent.click(screen.getByRole('button', { name: '검색' }));
 

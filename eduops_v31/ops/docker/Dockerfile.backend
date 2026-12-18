@@ -18,6 +18,11 @@ RUN --mount=type=bind,source=ops/migration,target=/mnt/migration \
     case "$MIGRATION_REVIEW" in true|false) ;; *) exit 2 ;; esac \
     && apt-get -o APT::Update::Error-Mode=any update && apt-get -y --no-install-recommends upgrade \
     && apt-get install -y --no-install-recommends curl \
+    && ( . /etc/os-release; case "$VERSION_CODENAME" in \
+         resolute) minimum='1:4.17.4-2ubuntu3.2'; login_pkg=login.defs ;; \
+         noble) minimum='1:4.13+dfsg1-4ubuntu3.4'; login_pkg=login ;; \
+         *) echo "Unreviewed shadow release: $VERSION_CODENAME" >&2; exit 1 ;; esac; \
+         for pkg in "$login_pkg" passwd; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge "$minimum" || exit 1; done ) \
     && if [ "$MIGRATION_REVIEW" = true ]; then \
          apt-get install -y --no-install-recommends python3 \
          && python3 -c 'import sys; assert sys.version_info >= (3,11)' \

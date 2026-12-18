@@ -5,6 +5,7 @@ import kr.co.eduinsoft.eduops.common.config.EduOpsProperties;
 import kr.co.eduinsoft.eduops.migration.MigrationReviewController;
 import kr.co.eduinsoft.eduops.migration.MigrationReviewRunner;
 import kr.co.eduinsoft.eduops.platform.PlatformRenewalService;
+import kr.co.eduinsoft.eduops.security.rbac.RequirePermission;
 import kr.co.eduinsoft.eduops.task.EducationTaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
@@ -21,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -49,6 +52,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -58,6 +62,62 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AuthAndRbacIntegrationTest {
+    @Test
+    void registeredApiAccessAndAuditPrivacy(@Autowired RequestMappingHandlerMapping requestMappingHandlerMapping)
+            throws Exception {
+        jdbcTemplate.update("DELETE FROM edu.user_role WHERE user_id = ?", viewerId);
+        var session = loginAs("viewer.tester", "TestPass!2026#");
+        var auth = java.util.Set.of("GET /api/auth/csrf", "POST /api/auth/login",
+                "GET /api/auth/me", "POST /api/auth/logout", "POST /api/auth/change-password");
+        var checked = new java.util.HashSet<String>();
+        String marker = UUID.randomUUID().toString();
+        int writes = 0;
+        for (var entry : requestMappingHandlerMapping.getHandlerMethods().entrySet()) {
+            var mapping = entry.getKey();
+            for (String path : mapping.getPatternValues()) {
+                if (!path.startsWith("/api/")) continue;
+                var methods = mapping.getMethodsCondition().getMethods();
+                assertThat(methods).as(path).isNotEmpty();
+                var media = mapping.getConsumesCondition().getConsumableMediaTypes().stream()
+                        .findFirst().orElse(MediaType.APPLICATION_JSON);
+                for (var verb : methods) {
+                    String route = verb + " " + path;
+                    assertThat(checked.add(route)).as(route).isTrue();
+                    var method = HttpMethod.valueOf(verb.name());
+                    String url = path.replaceAll("\\{[^}]+}", marker);
+                    if (!method.equals(HttpMethod.GET)) {
+                        mockMvc.perform(request(method, url).session(session).contentType(media))
+                                .andExpect(status().isForbidden());
+                        writes++;
+                    }
+                    if (route.equals("GET /api/auth/csrf") || route.equals("POST /api/auth/login")) continue;
+                    mockMvc.perform(request(method, url).contentType(media).with(csrf()))
+                            .andExpect(status().isUnauthorized());
+                    if (auth.contains(route)) continue;
+                    var handler = entry.getValue();
+                    var permission = handler.getMethodAnnotation(RequirePermission.class);
+                    if (permission == null) permission = handler.getBeanType().getAnnotation(RequirePermission.class);
+                    assertThat(permission).as(route).isNotNull();
+                    assertThat(permission.resource()).as(route).isNotBlank();
+                    assertThat(permission.action()).as(route).isNotBlank();
+                    mockMvc.perform(request(method, url).session(session).contentType(media).with(csrf()))
+                            .andExpect(status().isForbidden())
+                            .andExpect(header().string("Cache-Control", containsString("no-store")))
+                            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                }
+            }
+        }
+        assertThat(checked).containsAll(auth).contains("GET /api/instructors/{id}/contact");
+        var paths = jdbcTemplate.queryForList("""
+                SELECT (safe_details->>'method') || ' ' || (safe_details->>'path')
+                FROM edu.audit_event WHERE action='ACCESS_DENIED' AND actor_id=?
+                """, String.class, viewerId);
+        checked.removeAll(auth);
+        assertThat(paths).containsExactlyInAnyOrderElementsOf(checked);
+        System.out.printf("API checks: %d permission routes, %d auth routes, %d CSRF checks%n",
+                checked.size(), auth.size(), writes);
+    }
+
     @MockitoBean
     private MigrationReviewRunner reviewRunner;
 
@@ -434,6 +494,7 @@ class AuthAndRbacIntegrationTest {
         byte[] template = mockMvc.perform(get(path + "/template").session(session))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         var file = courseWorkbook(template, prefix);
+        rejectDuplicateExcelRow(path, session, file);
         String job = previewCourseBatch(path, session, file);
         String secondJob = previewCourseBatch(path, session, file);
         String expiredJob = previewCourseBatch(path, session, file);
@@ -538,6 +599,74 @@ class AuthAndRbacIntegrationTest {
         return objectMapper.readTree(response.getContentAsByteArray()).get("validationId").asText();
     }
 
+    private void rejectDuplicateExcelRow(String path, MockHttpSession session, MockMultipartFile file) throws Exception {
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(file.getInputStream())) {
+            var sheet = workbook.getSheet("업로드");
+            int duplicate = sheet.getLastRowNum() + 1;
+            sheet.createRow(duplicate).copyRowFrom(sheet.getRow(1), new org.apache.poi.ss.usermodel.CellCopyPolicy());
+            var bytes = new ByteArrayOutputStream();
+            workbook.write(bytes);
+            var repeated = new MockMultipartFile("file", "duplicate.xlsx", "application/octet-stream", bytes.toByteArray());
+            mockMvc.perform(multipart(path + "/validate").file(repeated).session(session).with(csrf()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.errorCount").value(1))
+                    .andExpect(jsonPath("$.issues[0].row").value(duplicate + 1))
+                    .andExpect(jsonPath("$.issues[0].message").value("이 파일의 2행과 내용이 중복됩니다."))
+                    .andExpect(jsonPath("$.validationId").doesNotExist());
+        }
+    }
+
+    private void verifyRollbackAndRetry(String path, MockHttpSession session, MockMultipartFile file,
+                                        String job, int rows) throws Exception {
+        String template = path.substring(path.lastIndexOf('/') + 1);
+        rejectDuplicateExcelRow(path, session, file);
+        String otherJob = previewCourseBatch(path, session, file);
+        String registered = "SELECT count(*) FROM edu.excel_import_history WHERE template=? AND outcome='REGISTERED'";
+        String failed = "SELECT count(*) FROM edu.excel_import_history WHERE template=? AND outcome='COMMIT_FAILED'";
+        int priorFailures = jdbcTemplate.queryForObject(failed, Integer.class, template);
+        String counts = """
+                SELECT (SELECT count(*) FROM edu.instructor) AS instructors,
+                       (SELECT count(*) FROM edu.platform_contract) AS contracts,
+                       (SELECT count(*) FROM edu.course_run) AS runs,
+                       (SELECT count(*) FROM edu.book_order) AS orders,
+                       (SELECT count(*) FROM edu.book_order_item) AS items,
+                       (SELECT count(*) FROM edu.instructor_payment) AS payments
+                """;
+        var before = jdbcTemplate.queryForMap(counts);
+        // Fail after all business writes and the batch completion update.
+        jdbcTemplate.execute("""
+                CREATE FUNCTION edu.test_fail_excel_receipt() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    RAISE check_violation USING MESSAGE = 'fixture receipt failure';
+                END;
+                $$;
+                CREATE TRIGGER test_fail_excel_receipt BEFORE INSERT ON edu.excel_import_history
+                FOR EACH ROW WHEN (NEW.outcome = 'REGISTERED') EXECUTE FUNCTION edu.test_fail_excel_receipt()
+                """);
+        try {
+            mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(
+                            template.equals("INSTRUCTORS") ? "EXCEL_INSTRUCTOR_COMMIT_FAILED" : "EXCEL_BATCH_COMMIT_FAILED"));
+            assertThat(jdbcTemplate.queryForMap(counts)).isEqualTo(before);
+            assertThat(jdbcTemplate.queryForObject("SELECT registered_count IS NULL FROM edu.excel_import_batch WHERE id=?",
+                    Boolean.class, UUID.fromString(job))).isTrue();
+            assertThat(jdbcTemplate.queryForObject(registered, Integer.class, template)).isZero();
+            assertThat(jdbcTemplate.queryForObject(failed, Integer.class, template)).isEqualTo(priorFailures + 1);
+        } finally {
+            jdbcTemplate.execute("DROP FUNCTION edu.test_fail_excel_receipt() CASCADE");
+        }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.registeredCount").value(rows));
+        }
+        mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", otherJob).session(session).with(csrf()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXCEL_FILE_ALREADY_REGISTERED"));
+        assertThat(jdbcTemplate.queryForObject(registered, Integer.class, template)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM edu.audit_event WHERE target_type='EXCEL_IMPORT' AND target_id=?
+                AND outcome='SUCCESS' AND action=?
+                """, Integer.class, job, "EXCEL_" + template + "_COMMIT")).isEqualTo(1);
+    }
+
     private static MockMultipartFile courseWorkbook(byte[] template, String prefix) throws Exception {
         try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new ByteArrayInputStream(template));
              var output = new ByteArrayOutputStream()) {
@@ -571,10 +700,7 @@ class AuthAndRbacIntegrationTest {
             workbook.write(bytes);
             var file = new MockMultipartFile("file", "fixture.xlsx", "application/octet-stream", bytes.toByteArray());
             String job = previewCourseBatch(path, session, file);
-            for (int attempt = 0; attempt < 2; attempt++) {
-                mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.registeredCount").value(1));
-            }
+            verifyRollbackAndRetry(path, session, file, job, 1);
             assertThat(jdbcTemplate.queryForList("""
                     SELECT s.skill FROM edu.instructor_skill s JOIN edu.instructor i ON i.id = s.instructor_id
                     WHERE i.name = ?
@@ -615,10 +741,7 @@ class AuthAndRbacIntegrationTest {
             workbook.write(bytes);
             var file = new MockMultipartFile("file", "fixture.xlsx", "application/octet-stream", bytes.toByteArray());
             String job = previewCourseBatch(path, session, file);
-            for (int attempt = 0; attempt < 2; attempt++) {
-                mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.registeredCount").value(1));
-            }
+            verifyRollbackAndRetry(path, session, file, job, 1);
             assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM edu.platform_contract WHERE organization_id = ?",
                     Integer.class, org)).isEqualTo(1);
             assertThat(jdbcTemplate.queryForObject("SELECT revenue FROM edu.platform_contract WHERE organization_id = ?",
@@ -681,10 +804,7 @@ class AuthAndRbacIntegrationTest {
                     .andExpect(jsonPath("$.issues[0].field").value("과정코드"));
             jdbcTemplate.update("UPDATE edu.course_master SET active = true WHERE id = ?", course);
             String job = previewCourseBatch(path, session, file);
-            for (int attempt = 0; attempt < 2; attempt++) {
-                mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.registeredCount").value(1));
-            }
+            verifyRollbackAndRetry(path, session, file, job, 1);
             assertThat(jdbcTemplate.queryForObject("SELECT revision_id FROM edu.course_run WHERE organization_id = ?",
                     UUID.class, org)).isEqualTo(revision);
             assertThat(jdbcTemplate.queryForObject("SELECT revenue FROM edu.course_run WHERE organization_id = ?",
@@ -740,10 +860,7 @@ class AuthAndRbacIntegrationTest {
             workbook.write(bytes);
             var file = new MockMultipartFile("file", "fixture.xlsx", "application/octet-stream", bytes.toByteArray());
             String job = previewCourseBatch(path, session, file);
-            for (int attempt = 0; attempt < 2; attempt++) {
-                mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.registeredCount").value(1));
-            }
+            verifyRollbackAndRetry(path, session, file, job, 1);
             assertThat(jdbcTemplate.queryForObject("SELECT status FROM edu.book_order WHERE organization_id = ?",
                     String.class, org)).isEqualTo("DRAFT");
             assertThat(jdbcTemplate.queryForObject("SELECT run_id FROM edu.book_order WHERE organization_id = ?",
@@ -994,10 +1111,7 @@ class AuthAndRbacIntegrationTest {
         } finally {
             jdbcTemplate.execute("DROP TRIGGER test_fail_excel_payment ON edu.instructor_payment; DROP FUNCTION edu.test_fail_excel_payment()");
         }
-        for (int attempt = 0; attempt < 2; attempt++) {
-            mockMvc.perform(multipart(path + "/commit").file(file).param("validationId", job).session(session).with(csrf()))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.registeredCount").value(2));
-        }
+        verifyRollbackAndRetry(path, session, file, job, 2);
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT count(*) FROM edu.instructor_payment
                 WHERE run_id = ? AND payee_id = ? AND status = 'DRAFT' AND tax_mode = 'REVIEW' AND paid_at IS NULL
@@ -1205,14 +1319,14 @@ class AuthAndRbacIntegrationTest {
                     """, Boolean.class, approverId, id)).isTrue();
             mockMvc.perform(patch(path).session(finance).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(edit.replace("\"version\":0", "\"version\":6"))).andExpect(status().isConflict());
-            verifyTransferConfirmation(id, finance, approver);
             var admin = loginAs("admin.tester", "TestPass!2026#");
-            assertInstructorLedger(id, org, approver, admin, 2);
+            verifyTransferConfirmation(id, finance, approver, org, admin);
+            assertInstructorLedger(id, org, approver, admin, 2, 117000);
             // The self-approval fixture also grants READ_FINANCE through APPROVER.
             jdbcTemplate.update("DELETE FROM edu.user_role WHERE user_id = ? AND role_code = 'APPROVER'", requesterId);
-            verifyTransferReversal(id, finance, approver, loginAs("workflow.requester", "TestPass!2026#"));
+            verifyTransferReversal(id, finance, approver, loginAs("workflow.requester", "TestPass!2026#"), org, admin);
             verifyTaxRemittance(id, finance, approver);
-            assertInstructorLedger(id, org, approver, admin, 1);
+            assertInstructorLedger(id, org, approver, admin, 1, 117000);
         } finally {
             jdbcTemplate.update("DELETE FROM edu.instructor_remittance_event WHERE instructor_payment_id = ?", id);
             jdbcTemplate.update("DELETE FROM edu.tax_remittance WHERE instructor_payment_id = ?", id);
@@ -1243,20 +1357,26 @@ class AuthAndRbacIntegrationTest {
     }
 
     private void assertInstructorLedger(UUID id, UUID org, MockHttpSession approver, MockHttpSession admin,
-                                        int activeTransfers) throws Exception {
+                                        int activeTransfers, int paid) throws Exception {
         assertThat(jdbcTemplate.queryForObject("""
-                SELECT count(*) = ? AND sum(a.amount) = 117000 AND sum(p.amount) = 117000
+                SELECT count(*) = ? AND coalesce(sum(a.amount), 0) = ? AND coalesce(sum(p.amount), 0) = ?
                 FROM edu.payable d JOIN edu.payment_allocation a ON a.payable_id = d.id
                 JOIN edu.payment p ON p.id = a.payment_id
                 WHERE d.instructor_payment_id = ? AND p.status = 'CONFIRMED'
                   AND NOT EXISTS (SELECT 1 FROM edu.payment r
                                   WHERE r.reversed_payment_id = p.id AND r.status = 'CONFIRMED')
-                """, Boolean.class, activeTransfers, id)).isTrue();
-        mockMvc.perform(get("/api/instructor-payments").session(approver).param("keyword", "가상 지급 승인 기관"))
+                """, Boolean.class, activeTransfers, paid, paid, id)).isTrue();
+        var summary = mockMvc.perform(get("/api/instructor-payments").session(approver).param("keyword", "가상 지급 승인 기관"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.totals.baseFee").value("120000"))
+                .andExpect(jsonPath("$.totals.withholdingTax").value("3000"))
                 .andExpect(jsonPath("$.totals.netExpected").value("117000"))
-                .andExpect(jsonPath("$.totals.actualPaid").value("117000"));
+                .andExpect(jsonPath("$.missingCounts.actualPaid").value(activeTransfers == 0 ? 1 : 0));
+        if (activeTransfers == 0) {
+            summary.andExpect(jsonPath("$.totals.actualPaid").doesNotExist());
+        } else {
+            summary.andExpect(jsonPath("$.totals.actualPaid").value(Integer.toString(paid)));
+        }
         mockMvc.perform(get("/api/course-runs").session(admin).param("organizationId", org.toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.totals.revenue").value("300000"))
@@ -1264,7 +1384,16 @@ class AuthAndRbacIntegrationTest {
         mockMvc.perform(get("/api/dashboard/education-finance").session(admin)
                         .param("year", "2026").param("season", "WINTER"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").value("300000"))
-                .andExpect(jsonPath("$.contractedInstructorFee").value("120000"));
+                .andExpect(jsonPath("$.contractedInstructorFee").value("120000"))
+                .andExpect(jsonPath("$.settlementDelayedCount").value(0));
+        mockMvc.perform(get("/api/dashboard/education-finance/seasons").session(admin).param("year", "2026"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.seasonCode == 'WINTER')].revenue").value(contains("300000")))
+                .andExpect(jsonPath("$[?(@.seasonCode == 'WINTER')].contractedInstructorFee").value(contains("120000")));
+        mockMvc.perform(get("/api/dashboard/education-finance/years").session(admin).param("year", "2026"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.businessYear == 2026)].revenue").value(contains("300000")))
+                .andExpect(jsonPath("$[?(@.businessYear == 2026)].contractedInstructorFee").value(contains("120000")));
     }
 
     private void verifyTaxExamples(UUID org, UUID payee, UUID requester, MockHttpSession finance) throws Exception {
@@ -1420,7 +1549,8 @@ class AuthAndRbacIntegrationTest {
         }
     }
 
-    private void verifyTransferConfirmation(UUID id, MockHttpSession finance, MockHttpSession approver) throws Exception {
+    private void verifyTransferConfirmation(UUID id, MockHttpSession finance, MockHttpSession approver,
+                                            UUID org, MockHttpSession admin) throws Exception {
         String path = "/api/instructor-payments/" + id + "/confirm-transfer";
         String date = jdbcTemplate.queryForObject("SELECT (now() AT TIME ZONE 'Asia/Seoul')::date::text", String.class);
         String ref = "TEST-" + id;
@@ -1451,6 +1581,7 @@ class AuthAndRbacIntegrationTest {
                 SELECT status = 'PARTIAL' AND version = 7 AND actual_paid = 50000 AND paid_at IS NULL
                 FROM edu.instructor_payment WHERE id = ?
                 """, Boolean.class, id)).isTrue();
+        assertInstructorLedger(id, org, approver, admin, 1, 50000);
         String balance = body.replace("\"version\":6", "\"version\":7").replace("117000", "67000");
         assertThat(postBookPayment(path, finance, UUID.randomUUID(), balance.replace("67000", "67001")
                 .replace("\"evidenceChecked\"", "\"partial\":true,\"evidenceChecked\""))
@@ -1491,7 +1622,7 @@ class AuthAndRbacIntegrationTest {
     }
 
     private void verifyTransferReversal(UUID id, MockHttpSession finance, MockHttpSession approver,
-            MockHttpSession requester) throws Exception {
+            MockHttpSession requester, UUID org, MockHttpSession admin) throws Exception {
         String path = "/api/instructor-payments/" + id;
         String reverse = path + "/reverse-transfer";
         String date = jdbcTemplate.queryForObject("SELECT (now() AT TIME ZONE 'Asia/Seoul')::date::text", String.class);
@@ -1522,16 +1653,19 @@ class AuthAndRbacIntegrationTest {
                 .getResponse().getStatus()).isEqualTo(409);
         mockMvc.perform(get(path + "/transfers").session(finance)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[2].replacementRef").value("FIX-" + id));
+        assertInstructorLedger(id, org, approver, admin, 2, 117000);
         String removeLast = cancel.replace(first.toString(), last.toString()).replace("\"version\":8", "\"version\":10");
         racePayments(reverse, finance, secondFinance, removeLast, removeLast, UUID.randomUUID(), UUID.randomUUID(), 200);
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT actual_paid = 50000 AND status = 'PARTIAL' AND paid_at IS NULL AND version = 11
                 FROM edu.instructor_payment WHERE id = ?
                 """, Boolean.class, id)).isTrue();
+        assertInstructorLedger(id, org, approver, admin, 1, 50000);
         UUID fixed = jdbcTemplate.queryForObject("SELECT id FROM edu.payment WHERE transfer_ref = ?", UUID.class, "FIX-" + id);
         assertThat(postBookPayment(reverse, finance, UUID.randomUUID(),
                 removeLast.replace(last.toString(), fixed.toString()).replace("\"version\":10", "\"version\":11"))
                 .getResponse().getContentAsString()).contains("\"status\":\"APPROVED\"");
+        assertInstructorLedger(id, org, approver, admin, 0, 0);
         String settle = """
                 {"version":12,"amount":"117000","paidDate":"%s","transferRef":"FINAL-%s","evidenceChecked":true}
                 """.formatted(date, id);
@@ -2452,6 +2586,24 @@ class AuthAndRbacIntegrationTest {
             var viewer = loginAs("viewer.tester", "TestPass!2026#");
             String endpoint = "/api/course-runs";
             String keyword = "가상 정산 지연 기관";
+            jdbcTemplate.update("""
+                    INSERT INTO edu.task (run_id, task_type, due_date, status, dedup_key)
+                    SELECT id, 'RESULT_REPORT', CURRENT_DATE + 7, 'PLANNED', 'delay-test-' || id::text
+                    FROM edu.course_run WHERE organization_id = ?
+                    """, org);
+            mockMvc.perform(get("/api/tasks").session(admin).param("keyword", keyword).param("settlementDelayedOnly", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                    .andExpect(jsonPath("$.rows[0].settlementDelayed").value(true))
+                    .andExpect(jsonPath("$.rows[0].overdue").value(false));
+            mockMvc.perform(get("/api/tasks").session(viewer).param("runId", delayed.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                    .andExpect(jsonPath("$.rows[0].settlementDelayed").doesNotExist());
+            mockMvc.perform(get("/api/tasks").session(viewer).param("settlementDelayedOnly", "true"))
+                    .andExpect(status().isForbidden());
+            String taskCsv = mockMvc.perform(get("/api/tasks/export").session(admin).param("keyword", keyword)
+                            .param("settlementDelayedOnly", "true").param("columns", "subject,settlementDelayed"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(taskCsv).contains("가상 지연", "정산 지연").doesNotContain("가상 완료", "가상 취소");
             mockMvc.perform(get(endpoint).session(admin).param("keyword", keyword).param("settlementDelayedOnly", "true"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
                     .andExpect(jsonPath("$.rows[0].id").value(delayed.toString()))
@@ -2469,7 +2621,13 @@ class AuthAndRbacIntegrationTest {
                     .andExpect(jsonPath("$.contractedInstructorFee").value("0"))
                     .andExpect(jsonPath("$.missingRevenueCount").value(3))
                     .andExpect(jsonPath("$.missingContractedInstructorFeeCount").value(3))
-                    .andExpect(jsonPath("$.settlementDelayedCount").value(1));
+                    .andExpect(jsonPath("$.settlementDelayedCount").value(1))
+                    .andExpect(jsonPath("$.unsettledCount").value(3))
+                    .andExpect(jsonPath("$.unpaidCount").doesNotExist());
+            mockMvc.perform(get(endpoint).session(admin).param("keyword", keyword).param("issue", "UNSETTLED"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(3));
+            mockMvc.perform(get(endpoint).session(admin).param("issue", "UNPAID")).andExpect(status().isForbidden());
+            mockMvc.perform(get(endpoint).session(viewer).param("issue", "UNSETTLED")).andExpect(status().isForbidden());
             mockMvc.perform(get(financeDashboard).session(admin).param("year", "2026").param("season", "SUMMER"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").doesNotExist())
                     .andExpect(jsonPath("$.missingRevenueCount").value(0));
@@ -2518,12 +2676,68 @@ class AuthAndRbacIntegrationTest {
             jdbcTemplate.update("DELETE FROM edu.employee_scope WHERE user_id = ? AND organization_id = ?", viewerId, org);
             mockMvc.perform(get(endpoint).session(viewer).param("organizationId", org.toString()))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(0));
-            jdbcTemplate.update("UPDATE edu.course_run SET settlement_status = 'COMPLETE' WHERE id = ?", delayed);
+            String settle = endpoint + "/" + delayed + "/settlement";
+            String close = endpoint + "/" + delayed + "/status";
+            String complete = "{\"version\":0,\"settlementStatus\":\"COMPLETE\"}";
+            String checks = """
+                    {"version":%d,"status":"CLOSED","operationsChecked":true,"billingChecked":true,
+                     "receiptChecked":true,"paymentChecked":true}
+                    """;
+            mockMvc.perform(patch(settle).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(complete)).andExpect(status().isForbidden());
+            mockMvc.perform(patch(close).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(checks.formatted(0))).andExpect(status().isForbidden());
+            jdbcTemplate.update("INSERT INTO edu.role_permission VALUES ('SUPER_ADMIN','COURSE_RUN','SETTLE'),('SUPER_ADMIN','COURSE_RUN','APPROVE')");
+            var approver = loginAs("super.tester", "TestPass!2026#");
+            mockMvc.perform(patch(close).session(approver).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(checks.formatted(0))).andExpect(status().isConflict());
+            mockMvc.perform(patch(settle).session(approver).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(complete)).andExpect(status().isOk()).andExpect(jsonPath("$.settlementDelayed").value(false))
+                    .andExpect(jsonPath("$.settlementStatus").value("COMPLETE"));
+            mockMvc.perform(patch(settle).session(approver).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(complete)).andExpect(status().isConflict());
+            mockMvc.perform(patch(close).session(approver).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(checks.formatted(1).replace("\"paymentChecked\":true", "\"paymentChecked\":false")))
+                    .andExpect(status().isConflict());
+            mockMvc.perform(patch(close).session(approver).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(checks.formatted(1))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT safe_details::text FROM edu.audit_event WHERE target_id = ?
+                    AND action = 'COURSE_RUN_CLOSE_APPROVED' AND actor_id IS NOT NULL
+                    """, String.class, delayed.toString()))
+                    .contains("paymentChecked", "billingChecked", "receiptChecked", "operationsChecked");
+            mockMvc.perform(put(endpoint + "/" + delayed).session(approver).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content("""
+                            {"version":2,"organizationId":"%s","businessYear":2026,
+                             "seasonCode":"WINTER","scheduleStatus":"UNCONFIRMED"}
+                            """.formatted(org))).andExpect(status().isConflict());
+            mockMvc.perform(patch(settle).session(approver).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"version\":2,\"settlementStatus\":\"PARTIAL\"}")).andExpect(status().isConflict());
+            mockMvc.perform(get("/api/tasks").session(admin).param("keyword", keyword).param("settlementDelayedOnly", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(0));
             mockMvc.perform(get(endpoint).session(admin).param("keyword", keyword).param("settlementDelayedOnly", "true"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(0));
             mockMvc.perform(get(dashboard).session(admin).param("year", "2026").param("season", "WINTER"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
+            // Equal amounts on different runs both count. A cancelled run with the same amounts does not.
+            assertThat(jdbcTemplate.update("""
+                    UPDATE edu.course_run SET revenue = 300, contracted_instructor_fee = 200
+                    WHERE organization_id = ? AND settlement_status = 'COMPLETE'
+                    """, org)).isEqualTo(2);
+            mockMvc.perform(get(financeDashboard).session(admin).param("year", "2026").param("season", "WINTER"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.settlementDelayedCount").value(0))
+                    .andExpect(jsonPath("$.revenue").value("600"))
+                    .andExpect(jsonPath("$.contractedInstructorFee").value("400"))
+                    .andExpect(jsonPath("$.missingRevenueCount").value(2))
+                    .andExpect(jsonPath("$.missingContractedInstructorFeeCount").value(2));
+            mockMvc.perform(get(endpoint).session(admin).param("organizationId", org.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(5))
+                    .andExpect(jsonPath("$.totalCount").value(5))
+                    .andExpect(jsonPath("$.totals.revenue").value("600"))
+                    .andExpect(jsonPath("$.totals.contractedInstructorFee").value("400"));
         } finally {
+            jdbcTemplate.update("DELETE FROM edu.role_permission WHERE role_code='SUPER_ADMIN' AND resource='COURSE_RUN' AND action IN ('SETTLE','APPROVE')");
+            jdbcTemplate.update("DELETE FROM edu.task WHERE run_id IN (SELECT id FROM edu.course_run WHERE organization_id = ?)", org);
             jdbcTemplate.update("DELETE FROM edu.course_run WHERE organization_id = ?", org);
             jdbcTemplate.update("DELETE FROM edu.employee_scope WHERE organization_id = ?", org);
             jdbcTemplate.update("DELETE FROM edu.organization WHERE id = ?", org);
@@ -2542,8 +2756,9 @@ class AuthAndRbacIntegrationTest {
                 VALUES (2110, 'WINTER', DATE '2110-01-01', DATE '2110-02-28', 1) ON CONFLICT DO NOTHING
                 """);
         jdbcTemplate.update("""
-                INSERT INTO edu.course_run (id, organization_id, course_name, business_year, season_code, start_date, end_date)
-                SELECT gen_random_uuid(), ?, ? || ' ' || lpad(n::text, 2, '0'), 2110, 'WINTER',
+                INSERT INTO edu.course_run (id, organization_id, course_name, business_year, season_code, revenue,
+                    contracted_instructor_fee, start_date, end_date)
+                SELECT gen_random_uuid(), ?, ? || ' ' || lpad(n::text, 2, '0'), 2110, 'WINTER', n * 100, n * 10,
                     CASE WHEN n < 21 THEN DATE '2110-01-01' + n END,
                     CASE WHEN n < 21 THEN DATE '2110-01-01' + n END
                 FROM generate_series(1, 21) AS n
@@ -2556,6 +2771,8 @@ class AuthAndRbacIntegrationTest {
                 .andExpect(jsonPath("$.rows[19].courseName").value(prefix + " 02"));
         mockMvc.perform(get(path).session(session).param("keyword", prefix).param("sort", "courseName,desc").param("page", "2"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.totals.revenue").value("23100"))
+                .andExpect(jsonPath("$.totals.contractedInstructorFee").value("2310"))
                 .andExpect(jsonPath("$.rows[0].courseName").value(prefix + " 01"));
         mockMvc.perform(get(path).session(session).param("keyword", prefix).param("sort", "startDate,desc").param("size", "0"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].courseName").value(prefix + " 20"))
@@ -2565,11 +2782,132 @@ class AuthAndRbacIntegrationTest {
     }
 
     @Test
+    void educationLedgerTracksReturnsAndPaymentCorrections() throws Exception {
+        var admin = loginAs("super.tester", "TestPass!2026#");
+        var viewer = loginAs("viewer.tester", "TestPass!2026#");
+        UUID org = UUID.randomUUID(), run = UUID.randomUUID(), order = UUID.randomUUID();
+        UUID item = UUID.randomUUID(), payee = UUID.randomUUID(), payment = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO edu.education_year (business_year) VALUES (2026) ON CONFLICT DO NOTHING");
+        jdbcTemplate.update("""
+                INSERT INTO edu.education_season (business_year, season_code, start_date, end_date, sort_order)
+                VALUES (2026, 'WINTER', DATE '2026-01-01', DATE '2026-02-28', 1) ON CONFLICT DO NOTHING
+                """);
+        jdbcTemplate.update("INSERT INTO edu.organization (id, name) VALUES (?, '가상 원장 대조')", org);
+        try {
+            jdbcTemplate.update("INSERT INTO edu.employee_scope (user_id, organization_id) VALUES (?, ?)", viewerId, org);
+            jdbcTemplate.update("""
+                    INSERT INTO edu.course_run (id, organization_id, course_name, business_year, season_code,
+                        planned_book_cost, instructor_payment_status) VALUES (?, ?, '원장 대조', 2026, 'WINTER', 500, 'UNKNOWN')
+                    """, run, org);
+            jdbcTemplate.update("INSERT INTO edu.role_permission VALUES ('SUPER_ADMIN','COURSE_RUN','APPROVE')");
+            var closer = loginAs("super.tester", "TestPass!2026#");
+            jdbcTemplate.update("""
+                    UPDATE edu.course_run SET status='ENDED', settlement_status='COMPLETE', contracted_instructor_fee=150
+                    WHERE id=?
+                    """, run);
+            String closePath = "/api/course-runs/" + run + "/status";
+            String closeBody = """
+                    {"version":0,"status":"CLOSED","operationsChecked":true,"billingChecked":true,
+                     "receiptChecked":true,"paymentChecked":true}
+                    """;
+            mockMvc.perform(patch(closePath).session(closer).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(closeBody))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COURSE_CLOSE_LEDGER_CONFLICT"))
+                    .andExpect(jsonPath("$.message").value("유효한 지급 원장이 없습니다. 강사료와 지급 정정 이력을 확인하세요."));
+            String list = "/api/course-runs?keyword=원장";
+            mockMvc.perform(get(list).session(admin).param("organizationId", org.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].confirmedBookCost").doesNotExist())
+                    .andExpect(jsonPath("$.rows[0].paymentLedgerStatus").doesNotExist());
+            jdbcTemplate.update("""
+                    INSERT INTO edu.book_order (id, run_id, organization_id, business_year, status, shipping_fee)
+                    VALUES (?, ?, ?, 2026, 'CONFIRMED', 30)
+                    """, order, run, org);
+            jdbcTemplate.update("""
+                    INSERT INTO edu.book_order_item (id, order_id, title_snapshot, quantity, unit_price)
+                    VALUES (?, ?, 'A', 2, 100), (gen_random_uuid(), ?, 'B', 1, 50)
+                    """, item, order, order);
+            jdbcTemplate.update("""
+                    INSERT INTO edu.return_item (item_id, quantity, refund_amount, return_fee, status)
+                    VALUES (?, 1, 100, 10, 'CONFIRMED'), (?, 1, 100, 10, 'PENDING')
+                    """, item, item);
+            jdbcTemplate.update("INSERT INTO edu.payee (id, type, legal_name) VALUES (?, 'PERSON', '가상 원장 강사')", payee);
+            jdbcTemplate.update("""
+                    INSERT INTO edu.instructor_payment (id, run_id, organization_id, payee_id, business_year, season_code,
+                        purpose, tax_mode, status, net_expected, actual_paid, paid_at, approved_by)
+                    VALUES (?, ?, ?, ?, 2026, 'WINTER', '강의', 'EXEMPT', 'PAID', 100, 100, now(), ?),
+                           (gen_random_uuid(), ?, ?, ?, 2026, 'WINTER', '보조', 'EXEMPT', 'APPROVED', 50, NULL, NULL, ?)
+                    """, payment, run, org, payee, viewerId, run, org, payee, viewerId);
+            mockMvc.perform(get(list).session(admin).param("organizationId", org.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].plannedBookCost").value(500))
+                    .andExpect(jsonPath("$.rows[0].confirmedBookCost").value("190"))
+                    .andExpect(jsonPath("$.rows[0].paymentLedgerStatus").value("PARTIAL"))
+                    .andExpect(jsonPath("$.rows[0].instructorPaymentStatus").value("UNKNOWN"));
+            mockMvc.perform(get(list).session(viewer).param("organizationId", org.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].confirmedBookCost").doesNotExist())
+                    .andExpect(jsonPath("$.rows[0].paymentLedgerStatus").doesNotExist());
+            var csv = mockMvc.perform(get("/api/course-runs/export").session(admin).param("organizationId", org.toString())
+                            .param("columns", "confirmedBookCost", "paymentLedgerStatus"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(csv).contains("\"190\",\"부분 지급\"");
+            String metrics = "/api/dashboard/education-finance";
+            mockMvc.perform(get(metrics).session(closer).param("year", "2026").param("season", "WINTER"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.unpaidCount").value(1))
+                    .andExpect(jsonPath("$.bookMismatchCount").value(1))
+                    .andExpect(jsonPath("$.paymentMismatchCount").value(0));
+            for (String issue : List.of("UNPAID", "BOOK_MISMATCH")) {
+                mockMvc.perform(get(list).session(closer).param("issue", issue).param("year", "2026").param("season", "WINTER"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                        .andExpect(jsonPath("$.rows[0].id").value(run.toString()));
+                mockMvc.perform(get(list).session(closer).param("issue", issue).param("season", "SUMMER"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(0));
+            }
+            mockMvc.perform(patch(closePath).session(closer).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(closeBody))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COURSE_CLOSE_LEDGER_CONFLICT"));
+            jdbcTemplate.update("""
+                    INSERT INTO edu.instructor_payment (run_id, organization_id, payee_id, business_year, season_code,
+                        purpose, tax_mode, status, reverse_of) VALUES (?, ?, ?, 2026, 'WINTER', '정정', 'EXEMPT', 'REVERSED', ?)
+                    """, run, org, payee, payment);
+            mockMvc.perform(get(list).session(admin).param("organizationId", org.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].paymentLedgerStatus").value("APPROVED"));
+            jdbcTemplate.update("""
+                    UPDATE edu.instructor_payment SET status='PAID', actual_paid=49, paid_at=now()
+                    WHERE run_id=? AND status='APPROVED'
+                    """, run);
+            mockMvc.perform(get(metrics).session(closer).param("year", "2026").param("season", "WINTER"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.paymentMismatchCount").value(1));
+            mockMvc.perform(get(list).session(closer).param("issue", "PAYMENT_MISMATCH"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1));
+            mockMvc.perform(get(list).session(closer).param("issue", "UNPAID"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(0));
+            mockMvc.perform(patch(closePath).session(closer).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(closeBody))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COURSE_CLOSE_LEDGER_CONFLICT"));
+            jdbcTemplate.update("UPDATE edu.instructor_payment SET actual_paid=net_expected WHERE run_id=? AND status='PAID'", run);
+            mockMvc.perform(patch(closePath).session(closer).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(closeBody))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
+        } finally {
+            jdbcTemplate.update("DELETE FROM edu.role_permission WHERE role_code='SUPER_ADMIN' AND resource='COURSE_RUN' AND action='APPROVE'");
+            jdbcTemplate.update("DELETE FROM edu.instructor_payment WHERE run_id = ?", run);
+            jdbcTemplate.update("DELETE FROM edu.payee WHERE id = ?", payee);
+            jdbcTemplate.update("DELETE FROM edu.return_item WHERE item_id = ?", item);
+            jdbcTemplate.update("DELETE FROM edu.book_order_item WHERE order_id = ?", order);
+            jdbcTemplate.update("DELETE FROM edu.book_order WHERE id = ?", order);
+            jdbcTemplate.update("DELETE FROM edu.course_run WHERE id = ?", run);
+            jdbcTemplate.update("DELETE FROM edu.employee_scope WHERE organization_id = ?", org);
+            jdbcTemplate.update("DELETE FROM edu.organization WHERE id = ?", org);
+        }
+    }
+
+    @Test
     void csvExportsRespectColumnOrderScopeAndWholeSearchTotals() throws Exception {
         var admin = loginAs("super.tester", "TestPass!2026#");
         var viewer = loginAs("viewer.tester", "TestPass!2026#");
         UUID staffId = createSeedUser("csv.staff", "가상 출력 담당", "TestPass!2026#", false, "STAFF");
         var staff = loginAs("csv.staff", "TestPass!2026#");
+        UUID firstTeacher = UUID.randomUUID();
+        UUID secondTeacher = UUID.randomUUID();
+        UUID financeId = createSeedUser("csv.finance", "가상 재무", "TestPass!2026#", false, "FINANCE");
+        var finance = loginAs("csv.finance", "TestPass!2026#");
         UUID org = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO edu.education_year (business_year) VALUES (2026) ON CONFLICT DO NOTHING");
         jdbcTemplate.update("""
@@ -2593,6 +2931,43 @@ class AuthAndRbacIntegrationTest {
                             .param("keyword", "csv-")).andExpect(status().isOk()).andReturn();
             assertThat(scoped.getResponse().getContentAsString()).contains("검색 결과 0건").doesNotContain("csv-001");
             jdbcTemplate.update("INSERT INTO edu.employee_scope (user_id, organization_id) VALUES (?, ?)", staffId, org);
+            jdbcTemplate.update("""
+                    UPDATE edu.course_run SET time_slot = '오전', lecture_hours = 2.5, headcount = 0,
+                        delivery_mode = '대면', textbook_note = '가상 교재'
+                    WHERE organization_id = ? AND course_name = 'csv-001'
+                    """, org);
+            jdbcTemplate.update("INSERT INTO edu.employee_scope (user_id, organization_id) VALUES (?, ?)", financeId, org);
+            jdbcTemplate.update("INSERT INTO edu.instructor (id, name) VALUES (?, '강사 A'), (?, '강사 B')", firstTeacher, secondTeacher);
+            jdbcTemplate.update("""
+                    UPDATE edu.course_run SET owner_id = ?, invoice_status = 'ISSUED', instructor_payment_status = 'PAID',
+                        report_status = 'SUBMITTED', contract_status = 'SIGNED', performance_certificate_status = 'COMPLETE'
+                    WHERE organization_id = ? AND course_name = 'csv-001'
+                    """, staffId, org);
+            for (UUID teacher : List.of(firstTeacher, secondTeacher)) {
+                jdbcTemplate.update("""
+                        INSERT INTO edu.assignment (run_id, instructor_id, fee_unit)
+                        SELECT id, ?, 'UNKNOWN' FROM edu.course_run WHERE organization_id = ? AND course_name = 'csv-001'
+                        """, teacher, org);
+            }
+            mockMvc.perform(get("/api/course-runs").session(staff).param("keyword", "csv-001"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].instructorNames").value("강사 A, 강사 B"))
+                    .andExpect(jsonPath("$.rows[0].invoiceStatus").doesNotExist())
+                    .andExpect(jsonPath("$.rows[0].instructorPaymentStatus").doesNotExist());
+            mockMvc.perform(get("/api/course-runs").session(finance).param("keyword", "csv-001"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].instructorNames").doesNotExist())
+                    .andExpect(jsonPath("$.rows[0].invoiceStatus").value("ISSUED"));
+            mockMvc.perform(get(path).session(staff).param("columns", "invoiceStatus")).andExpect(status().isForbidden());
+            mockMvc.perform(get(path).session(finance).param("columns", "instructorNames")).andExpect(status().isForbidden());
+            var courseCsv = mockMvc.perform(get(path).session(admin).param("keyword", "csv-001")
+                            .param("columns", "instructorNames", "ownerName", "invoiceStatus", "instructorPaymentStatus",
+                                    "reportStatus", "contractStatus", "performanceCertificateStatus"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(courseCsv).contains("강사 A, 강사 B", "가상 출력 담당", "발행", "지급 완료", "제출", "서명 완료", "완료");
+            var details = mockMvc.perform(get(path).session(staff).param("keyword", "csv-001")
+                            .param("columns", "timeSlot", "lectureHours", "headcount", "deliveryMode", "textbookNote"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(details).contains("시간대", "강의시간", "인원", "교육방식", "교재", "오전", "2.5", "\"0\"", "대면", "가상 교재");
             var limited = mockMvc.perform(get(path).session(staff).param("columns", "courseName")
                             .param("keyword", "csv-001")).andExpect(status().isOk()).andReturn();
             assertThat(limited.getResponse().getContentAsString()).contains("csv-001", "검색 결과 1건")
@@ -2623,6 +2998,8 @@ class AuthAndRbacIntegrationTest {
                         AND safe_details->>'rowCount' = '101'
                     """, Integer.class)).isOne();
         } finally {
+            jdbcTemplate.update("DELETE FROM edu.assignment WHERE instructor_id IN (?, ?)", firstTeacher, secondTeacher);
+            jdbcTemplate.update("DELETE FROM edu.instructor WHERE id IN (?, ?)", firstTeacher, secondTeacher);
             jdbcTemplate.update("DELETE FROM edu.course_run WHERE organization_id = ?", org);
             jdbcTemplate.update("DELETE FROM edu.employee_scope WHERE organization_id = ?", org);
             jdbcTemplate.update("DELETE FROM edu.organization WHERE id = ?", org);

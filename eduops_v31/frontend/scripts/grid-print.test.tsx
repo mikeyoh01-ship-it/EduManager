@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { BookOrderPage } from '../src/features/books/BookOrderPage';
@@ -24,6 +24,10 @@ const rows = Array.from({ length: 20 }, (_, i) => {
     courseName: '업무 데이터 분석과 실습', startDate: '2026-01-03', endDate: '2026-02-28',
     revenue: 12345678, revenueExact: '12345678', contractedInstructorFee: 1000000, plannedBookCost: 500000,
     settlementDelayed: i === 1, settlementStatus: 'BILLED', status: 'CONFIRMED', active: true,
+    confirmedBookCost: '456789', paymentLedgerStatus: 'PARTIAL',
+    instructorNames: '가상강사 A, 가상강사 B', ownerName: '가상 운영자', invoiceStatus: 'ISSUED',
+    instructorPaymentStatus: 'PAID', reportStatus: 'SUBMITTED', contractStatus: 'SIGNED',
+    performanceCertificateStatus: 'COMPLETE',
     serviceName: '교육 플랫폼', renewalLeadDays: 30, bookTitle: '교재 실습편', quantity: 24,
     unitPrice: 12345, amount: 296280, orderDate: '2026-01-02', supplierName: '가상 공급처',
     shippedDate: '2026-01-04', note: i === 0 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ01234567890123456789' : '대조 완료',
@@ -68,6 +72,15 @@ it.each([
     </div></main></div></MemoryRouter>);
   await waitFor(() => expect(container.querySelectorAll('.edu-table tbody tr')).toHaveLength(20), { timeout: 10000 });
   const table = container.querySelector('.edu-table')!;
+  if (name === 'education') {
+    fireEvent.click(container.querySelector('.edu-coltools summary')!);
+    fireEvent.click([...container.querySelectorAll('.edu-coltools button')].find(b => b.textContent === '전체 열')!);
+    expect(table).toHaveAttribute('data-print-layout', 'wide compact');
+    const row = table.querySelector('tbody tr')!;
+    for (const value of ['가상강사 A, 가상강사 B', '가상 운영자', '발행', '지급 완료', '제출', '서명 완료', '완료', '456,789', '부분 지급']) {
+      expect(row).toHaveTextContent(value);
+    }
+  }
   expect(table.closest('.edu-no-print')).toBeNull();
   if (name === 'audit') expect(table).toHaveAttribute('data-print-layout', 'wide');
   if (name === 'payments') expect(table).toHaveAttribute('data-print-layout', 'wide compact');

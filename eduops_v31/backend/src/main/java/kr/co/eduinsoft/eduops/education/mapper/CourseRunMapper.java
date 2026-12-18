@@ -29,19 +29,25 @@ public interface CourseRunMapper {
     long count(@Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
             @Param("businessYear") Integer businessYear, @Param("seasonCode") String seasonCode,
             @Param("keyword") String keyword, @Param("settlementDelayedOnly") boolean settlementDelayedOnly,
+            @Param("issue") String issue,
             @Param("organizationId") UUID organizationId);
     EducationFinanceSummary summarizeFinance(@Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
+            @Param("countBooks") boolean countBooks, @Param("countPayments") boolean countPayments,
             @Param("businessYear") Integer businessYear, @Param("seasonCode") String seasonCode,
             @Param("keyword") String keyword, @Param("settlementDelayedOnly") boolean settlementDelayedOnly,
+            @Param("issue") String issue,
             @Param("organizationId") UUID organizationId);
     List<EducationFinanceSummary.Period> compareFinanceSeasons(@Param("userId") UUID userId,
             @Param("globalAccess") boolean globalAccess, @Param("businessYear") int businessYear);
     List<EducationFinanceSummary.Year> compareFinanceYears(@Param("userId") UUID userId,
             @Param("globalAccess") boolean globalAccess, @Param("firstYear") int firstYear, @Param("lastYear") int lastYear);
     List<CourseRunSummary> findPage(@Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
+            @Param("readInstructor") boolean readInstructor,
+            @Param("readBooks") boolean readBooks, @Param("readPayments") boolean readPayments,
             @Param("readFinance") boolean readFinance, @Param("businessYear") Integer businessYear,
             @Param("seasonCode") String seasonCode, @Param("keyword") String keyword,
-            @Param("settlementDelayedOnly") boolean settlementDelayedOnly, @Param("organizationId") UUID organizationId,
+            @Param("settlementDelayedOnly") boolean settlementDelayedOnly, @Param("issue") String issue,
+            @Param("organizationId") UUID organizationId,
             @Param("sort") String sort, @Param("limit") int limit, @Param("offset") long offset);
     boolean hasOrganizationAccess(@Param("organizationId") UUID organizationId, @Param("userId") UUID userId,
             @Param("globalAccess") boolean globalAccess);
@@ -59,7 +65,11 @@ public interface CourseRunMapper {
             @Param("actorId") UUID actorId);
     int updateStatus(@Param("id") UUID id, @Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
             @Param("version") long version, @Param("status") String status, @Param("actorId") UUID actorId);
+    int updateSettlement(@Param("id") UUID id, @Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
+            @Param("version") long version, @Param("settlement") String settlement);
     int lockSessions(@Param("runId") UUID runId);
+    int lockPayments(@Param("runId") UUID runId);
+    String closeBlocker(@Param("runId") UUID runId);
     List<CourseSession> findSessions(@Param("runId") UUID runId);
     boolean hasSessionOverlap(@Param("runId") UUID runId, @Param("sessionId") UUID sessionId,
             @Param("startAt") OffsetDateTime startAt, @Param("endAt") OffsetDateTime endAt);

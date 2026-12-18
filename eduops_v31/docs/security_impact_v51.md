@@ -1,6 +1,21 @@
 # V51 앱·DB 및 OpenBao 보안 영향 검토
 
-2026-12-17 · **운영 전환 보류**
+2026-12-18 · **운영 전환 보류**
+
+## 12월 18일 수정 버전 대조
+
+[Ubuntu 수정 공지](https://ubuntu.com/security/CVE-2026-150246)에 따라 앱의 login.defs·passwd는 1:4.17.4-2ubuntu3.2, Noble DB의 login·passwd는 1:4.13+dfsg1-4ubuntu3.4 이상인지 빌드 중 검사한다. 격리 컨테이너에서 각 버전이 해당 하한과 일치했다. [로컬 검사](release_approval_v51.md)에서 두 이미지의 심각·높음 탐지는 없었다.
+
+[OpenBao 2.7.4](https://github.com/openbao/openbao/releases/tag/v2.7.4)로 검수 이미지의 다이제스트를 갱신했다. 실행 버전을 확인했으며 [잔여 높음 1건](../../output/security-v51/1218-current/bao/findings.csv)은 go-jose/v3 v3.0.5의 CVE-2026-116587이다. Trivy가 Alpine 3.25의 지원 종료 정보를 확인하지 못했다.
+
+[Bookworm](../../output/security-v51/1218-current/db-bookworm/findings.csv)은 캐시 없이 다시 빌드했다. 심각 2건은 zlib1g의 CVE-2023-45853과 libxml2의 CVE-2026-6653이다. 높음은 직전 CI보다 2행 늘었다. 두 차단 이미지의 심각·높음 항목에 검사기가 표시한 수정 버전은 없다. 실제 영향과 공급자 판정은 별도 검토한다.
+
+### 12월 18일 Bookworm 추가 재빌드
+
+기존 갱신 목록에서 빠졌던 libxml2를 Dockerfile.db-bookworm의 `--only-upgrade` 대상에 추가했다. [재검사 자료](../../output/security-v51/1218-current/db-bookworm-xml/)에서 152개 패키지 중 심각 2행·높음 84행·미분류 49행으로 차단 상태가 유지됐다.
+
+- [CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653)는 재빌드 후에도 Debian이 취약으로 분류한 libxml2 2.9.14+dfsg-1.3~deb12u6이다. PostgreSQL 17 실행 파일이 libxml2.so.2에 직접 연결되므로 라이브러리를 제거하지 않았다.
+- [CVE-2023-45853](https://security-tracker.debian.org/tracker/CVE-2023-45853)는 Debian이 Bookworm zlib에서 contrib/minizip을 빌드하지 않는다고 명시했다. 재검사 패키지 목록에 MiniZip은 없다. 번들 여부와 예외 승인 검토 전까지 탐지를 유지한다.
 
 ## 12월 17일 OpenBao JSON 처리 및 접근 경로 점검
 

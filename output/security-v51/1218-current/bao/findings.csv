@@ -1,0 +1,4 @@
+﻿image,severity,advisory,package,installed,fixed,type,target
+eduops-services:security-1218,HIGH,CVE-2026-116587,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao
+eduops-services:security-1218,MEDIUM,CVE-2026-116585,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao
+eduops-services:security-1218,MEDIUM,CVE-2026-116586,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao

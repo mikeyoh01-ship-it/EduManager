@@ -18,6 +18,16 @@
             <arg column="revenue" javaType="java.math.BigDecimal"/><arg column="contracted_instructor_fee" javaType="java.math.BigDecimal"/>
             <arg column="planned_book_cost" javaType="java.math.BigDecimal"/>
             <arg column="settlement_delayed" javaType="java.lang.Boolean"/>
+            <arg column="settlement_status" javaType="java.lang.String"/>
+            <arg column="instructor_names" javaType="java.lang.String"/>
+            <arg column="owner_name" javaType="java.lang.String"/>
+            <arg column="invoice_status" javaType="java.lang.String"/>
+            <arg column="instructor_payment_status" javaType="java.lang.String"/>
+            <arg column="report_status" javaType="java.lang.String"/>
+            <arg column="contract_status" javaType="java.lang.String"/>
+            <arg column="performance_certificate_status" javaType="java.lang.String"/>
+            <arg column="confirmed_book_cost" javaType="java.lang.String"/>
+            <arg column="payment_ledger_status" javaType="java.lang.String"/>
         </constructor>
     </resultMap>
     <sql id="Scope">
@@ -30,7 +40,46 @@
             AND cr.settlement_status &lt;&gt; 'COMPLETE'
             AND (cr.end_date + interval '3 months')::date &lt;= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date)
     </sql>
+    <sql id="confirmedBookCost">
+                (WITH matching_items AS (
+                    SELECT orders.id AS order_id, orders.shipping_fee, orders.status, item.id AS item_id,
+                           item.amount, cr.season_code
+                    FROM edu.book_order orders
+                    LEFT JOIN edu.book_order_item item ON item.order_id = orders.id AND item.removed_at IS NULL
+                    WHERE orders.run_id = cr.id AND orders.organization_id = cr.organization_id
+                ), costs AS (
+                    <include refid="kr.co.eduinsoft.eduops.books.mapper.BookOrderMapper.confirmedCostRows"/>
+                )
+                SELECT CASE WHEN min(item_count) &gt; 0 THEN sum(net_cost)::text END FROM costs)
+    </sql>
+    <sql id="paymentExpected">
+                cr.contracted_instructor_fee &gt; 0
+                OR COALESCE(cr.instructor_payment_status, 'UNKNOWN') NOT IN ('UNKNOWN', 'NOT_APPLICABLE', '')
+                OR EXISTS (SELECT 1 FROM edu.instructor_payment p WHERE p.run_id = cr.id)
+                OR (cr.contracted_instructor_fee IS NULL AND cr.instructor_payment_status IS DISTINCT FROM 'NOT_APPLICABLE'
+                    AND EXISTS (SELECT 1 FROM edu.assignment a WHERE a.run_id = cr.id AND a.deleted_at IS NULL
+                        AND upper(trim(a.status)) NOT IN ('CANCELLED', 'CANCELED', '취소')))
+    </sql>
+    <sql id="unsettled">
+        (cr.status = 'ENDED' AND cr.settlement_status &lt;&gt; 'COMPLETE')
+    </sql>
+    <sql id="unpaid">
+        (cr.status = 'ENDED' AND (pay.state NOT IN ('PAID', 'REVIEW_REQUIRED')
+            OR (pay.state IS NULL AND (<include refid="paymentExpected"/>))))
+    </sql>
+    <sql id="paymentMismatch">
+        (cr.status &lt;&gt; 'CANCELLED' AND (pay.state = 'REVIEW_REQUIRED'
+            OR (pay.state = 'PAID' AND cr.instructor_payment_status IN ('DRAFT','PARTIAL','SUBMITTED','APPROVED','REVIEWED','REVIEW_REQUIRED'))
+            OR (pay.state IS DISTINCT FROM 'PAID' AND cr.instructor_payment_status IN ('PAID','COMPLETE','COMPLETED'))))
+    </sql>
+    <sql id="bookMismatch">
+        (cr.status &lt;&gt; 'CANCELLED' AND cr.planned_book_cost IS NOT NULL
+            AND cr.planned_book_cost &lt;&gt; (<include refid="confirmedBookCost"/>)::numeric)
+    </sql>
     <sql id="Filters">
+        <if test="issue == 'UNPAID' or issue == 'PAYMENT_MISMATCH' or (_parameter.containsKey('countPayments') and countPayments)">
+            CROSS JOIN LATERAL (SELECT <include refid="paymentLedgerStatus"/> AS state OFFSET 0) pay
+        </if>
         <where>
             cr.deleted_at IS NULL
             <include refid="Scope"/>
@@ -38,6 +87,10 @@
             <if test="businessYear != null">AND cr.business_year = #{businessYear}</if>
             <if test="seasonCode != null and seasonCode != ''">AND cr.season_code = #{seasonCode}</if>
             <if test="settlementDelayedOnly">AND <include refid="SettlementDelayed"/></if>
+            <if test="issue == 'UNSETTLED'">AND <include refid="unsettled"/></if>
+            <if test="issue == 'UNPAID'">AND <include refid="unpaid"/></if>
+            <if test="issue == 'PAYMENT_MISMATCH'">AND <include refid="paymentMismatch"/></if>
+            <if test="issue == 'BOOK_MISMATCH'">AND <include refid="bookMismatch"/></if>
             <if test="keyword != null and keyword != ''">
                 AND (cr.course_name ILIKE CONCAT('%', #{keyword}, '%') OR org.name ILIKE CONCAT('%', #{keyword}, '%'))
             </if>
@@ -58,8 +111,69 @@
         </choose> AS planned_book_cost,
         <choose>
             <when test="readFinance"><include refid="SettlementDelayed"/></when><otherwise>NULL::boolean</otherwise>
-        </choose> AS settlement_delayed
+        </choose> AS settlement_delayed,
+        <choose>
+            <when test="readFinance">cr.settlement_status</when><otherwise>NULL::text</otherwise>
+        </choose> AS settlement_status,
+        <choose>
+            <when test="readInstructor">
+                (SELECT string_agg(i.name, ', ' ORDER BY i.name, i.id)
+                 FROM edu.assignment a JOIN edu.instructor i ON i.id = a.instructor_id
+                 WHERE a.run_id = cr.id AND a.deleted_at IS NULL)
+            </when>
+            <otherwise>NULL::text</otherwise>
+        </choose> AS instructor_names,
+        (SELECT u.display_name FROM edu.employee_user u WHERE u.id = cr.owner_id) AS owner_name,
+        <choose>
+            <when test="readFinance">cr.invoice_status, cr.instructor_payment_status,</when>
+            <otherwise>NULL::text AS invoice_status, NULL::text AS instructor_payment_status,</otherwise>
+        </choose>
+        cr.report_status, cr.contract_status, cr.performance_certificate_status,
+        <choose>
+            <when test="readFinance and _parameter.containsKey('readBooks') and readBooks">
+                <include refid="confirmedBookCost"/>
+            </when>
+            <otherwise>NULL::text</otherwise>
+        </choose> AS confirmed_book_cost,
+        <choose>
+            <when test="readFinance and _parameter.containsKey('readPayments') and readPayments">
+                <include refid="paymentLedgerStatus"/>
+            </when>
+            <otherwise>NULL::text</otherwise>
+        </choose> AS payment_ledger_status
     </sql>
+    <sql id="paymentLedgerStatus">
+                (SELECT CASE
+                    WHEN count(*) = 0 THEN NULL
+                    WHEN bool_or(ip.status = 'REVIEW_REQUIRED' OR (ip.status = 'PAID' AND
+                        (ip.actual_paid IS NULL OR ip.actual_paid IS DISTINCT FROM ip.net_expected))) THEN 'REVIEW_REQUIRED'
+                    WHEN bool_and(ip.status = 'PAID') THEN 'PAID'
+                    WHEN bool_or(ip.status IN ('PARTIAL', 'PAID')) THEN 'PARTIAL'
+                    WHEN min(ip.status) = max(ip.status) THEN min(ip.status)
+                    ELSE 'IN_PROGRESS' END
+                 FROM edu.instructor_payment ip
+                 WHERE ip.run_id = cr.id AND ip.organization_id = cr.organization_id AND ip.status &lt;&gt; 'CANCELLED'
+                 <include refid="kr.co.eduinsoft.eduops.payment.mapper.InstructorPaymentMapper.eligibleForTotals"/>)
+    </sql>
+    <select id="lockPayments" resultType="int">
+        SELECT count(*)::int FROM (
+            SELECT ip.id FROM edu.instructor_payment ip WHERE ip.run_id = #{runId}
+            ORDER BY ip.id FOR NO KEY UPDATE
+        ) locked
+    </select>
+    <select id="closeBlocker" resultType="string">
+        SELECT CASE
+            WHEN EXISTS (SELECT 1 FROM edu.instructor_payment p WHERE p.run_id = cr.id
+                AND p.organization_id &lt;&gt; cr.organization_id) THEN 'ORGANIZATION'
+            WHEN ledger.state = 'REVIEW_REQUIRED' THEN 'REVIEW'
+            WHEN ledger.state &lt;&gt; 'PAID' THEN 'UNPAID'
+            WHEN ledger.state IS NULL AND (
+                <include refid="paymentExpected"/>
+            ) THEN 'MISSING'
+        END
+        FROM edu.course_run cr CROSS JOIN LATERAL (SELECT <include refid="paymentLedgerStatus"/> AS state) ledger
+        WHERE cr.id = #{runId}
+    </select>
     <insert id="insert">
         INSERT INTO edu.course_run (id, organization_id, course_id, revision_id, course_name, business_year,
             season_code, start_date, end_date, schedule_status, time_slot, lecture_hours, headcount,
@@ -83,11 +197,13 @@
         ON CONFLICT (created_by, creation_key) DO NOTHING
     </insert>
     <select id="findCreation" resultMap="CourseRunSummaryMap">
+        <bind name="readInstructor" value="false"/>
         SELECT <include refid="RunColumns"/> FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
         WHERE cr.created_by = #{actorId} AND cr.creation_key = #{key} AND cr.deleted_at IS NULL
         <include refid="Scope"/>
     </select>
     <select id="findById" resultMap="CourseRunSummaryMap">
+        <bind name="readInstructor" value="false"/>
         SELECT <include refid="RunColumns"/> FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
         WHERE cr.id = #{id} AND cr.deleted_at IS NULL
         <include refid="Scope"/>
@@ -103,6 +219,10 @@
             <arg column="missing_revenue_count" javaType="_long"/>
             <arg column="missing_contracted_instructor_fee_count" javaType="_long"/>
             <arg column="settlement_delayed_count" javaType="_long"/>
+            <arg column="unsettled_count" javaType="_long"/>
+            <arg column="unpaid_count" javaType="java.lang.Long"/>
+            <arg column="payment_mismatch_count" javaType="java.lang.Long"/>
+            <arg column="book_mismatch_count" javaType="java.lang.Long"/>
         </constructor>
     </resultMap>
     <sql id="EducationFinanceAmounts">
@@ -114,7 +234,19 @@
     </sql>
     <select id="summarizeFinance" resultMap="EducationFinanceSummary">
         SELECT <include refid="EducationFinanceAmounts"/>,
-               count(*) FILTER (WHERE <include refid="SettlementDelayed"/>) AS settlement_delayed_count
+               count(*) FILTER (WHERE <include refid="SettlementDelayed"/>) AS settlement_delayed_count,
+               count(*) FILTER (WHERE <include refid="unsettled"/>) AS unsettled_count,
+               <choose>
+                   <when test="countPayments">
+                       count(*) FILTER (WHERE <include refid="unpaid"/>) AS unpaid_count,
+                       count(*) FILTER (WHERE <include refid="paymentMismatch"/>) AS payment_mismatch_count,
+                   </when>
+                   <otherwise>NULL::bigint AS unpaid_count, NULL::bigint AS payment_mismatch_count,</otherwise>
+               </choose>
+               <choose>
+                   <when test="countBooks">count(*) FILTER (WHERE <include refid="bookMismatch"/>)</when>
+                   <otherwise>NULL::bigint</otherwise>
+               </choose> AS book_mismatch_count
         FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
         <include refid="Filters"/>
     </select>
@@ -222,6 +354,13 @@
               AND (#{globalAccess} OR EXISTS (SELECT 1 FROM edu.employee_scope new_scope
                   WHERE new_scope.user_id = #{userId} AND new_scope.organization_id = new_org.id)))
           AND EXISTS (SELECT 1 FROM edu.education_season s WHERE s.business_year = #{businessYear} AND s.season_code = #{seasonCode})
+    </update>
+    <update id="updateSettlement">
+        UPDATE edu.course_run cr SET settlement_status = #{settlement}, version = version + 1,
+            updated_at = now(), updated_by = #{userId}
+        WHERE cr.id = #{id} AND cr.version = #{version} AND cr.deleted_at IS NULL
+          AND cr.status NOT IN ('CANCELLED', 'CLOSED')
+        <include refid="Scope"/>
     </update>
     <update id="updateStatus">
         UPDATE edu.course_run cr SET status = #{status}, version = version + 1,

@@ -7,7 +7,7 @@ import pdfplumber
 
 ROOT = Path(__file__).resolve().parents[1] / "target" / "print"
 HEADERS = {
-    "education": ("연도", "예정교재비"),
+    "education": ("연도", "강사", "계산서", "강사료지급", "운영담당", "결과보고", "계약서", "실적증명", "예정교재비"),
     "books": ("업무연도", "비고"),
     "instructors": ("강사명", "상태"),
     "platform": ("연도", "정산상태"),
@@ -33,6 +33,9 @@ def check(name, headers):
             assert "관리" not in text and "CSV다운로드" not in text, label
             assert any(s in text for s in ["합계(120건)", "전체120건", "총120개기관", "등록120명"]), label
             assert all(15 < c["x0"] and c["x1"] < page.width - 15 for c in page.chars), label
+            if name == "education":
+                for value in ("가상강사A,가상강사B", "가상운영자", "발행", "지급완료", "제출", "서명완료", "456,789", "부분지급"):
+                    assert text.count(value) == len(re.findall(r"R\d{2}", text)), (label, value)
             if name == "audit":
                 assert text.count("12345678-abcd-4321-9876-012345678900") == 20, label
             if name == "payments":

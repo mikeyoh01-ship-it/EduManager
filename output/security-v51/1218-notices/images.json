@@ -1,0 +1,9 @@
+{
+  "images": {
+    "app": "sha256:26114fdce22e8ec3d75180aadc2a28b5cd4c12afab7701ac78448b632aeb5e98",
+    "db": "sha256:e562c56ed450cf2366ad161bcdb2804a15532f3394941c3b0f8de40123fd62ed",
+    "rollback": "sha256:0c21ed327b23f5d49d4003631133d6b1fe8a1b3fe2c2fc111e0882cebb9931b4",
+    "bao": "sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d"
+  },
+  "jarSha256": "7a5d86ff343dbf73a847c95c87a32bdb2dc791c9a47befafb338a58294b08b6d"
+}

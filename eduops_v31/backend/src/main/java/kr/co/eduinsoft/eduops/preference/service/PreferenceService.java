@@ -90,6 +90,7 @@ public class PreferenceService {
         boolean canSeeFinance = resource.isEmpty() || principal.hasPermission(resource, "READ_FINANCE");
         return columns.stream()
                 .filter(c -> c != null && !c.isBlank() && c.length() <= 64)
+                .filter(c -> !"instructorNames".equals(c) || principal.hasPermission("INSTRUCTOR", "READ"))
                 .filter(c -> canSeeFinance || !restricted.contains(c))
                 .distinct()
                 .toList();

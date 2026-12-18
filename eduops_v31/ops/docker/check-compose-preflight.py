@@ -1,6 +1,7 @@
 """Validate resolved Compose settings from stdin. Never echo configuration values."""
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -119,7 +120,8 @@ def check(config, mode, backup):
 
 def credentials_separated(folder):
     groups = [
-        ["db_admin", "monitor_password", "app/spring.datasource.password", "migrate/spring.datasource.password"],
+        ["db_admin", "grafana_admin", "monitor_password",
+         "app/spring.datasource.password", "migrate/spring.datasource.password"],
         ["app/eduops.bao.encryption-role-id", "app/eduops.bao.decryption-role-id"],
         ["app/eduops.bao.encryption-secret-id", "app/eduops.bao.decryption-secret-id"],
     ]
@@ -129,8 +131,10 @@ def credentials_separated(folder):
             path = folder / name
             if not path.is_file():
                 return False
-            value = path.read_bytes().strip()
-            if not value or value in values:
+            raw = path.read_bytes()
+            value = raw.strip()
+            if (not re.fullmatch(rb"[^\r\n\x00]+(?:\r?\n)?", raw)
+                    or not value or value.startswith(b"REPLACE_") or value in values):
                 return False
             values.add(value)
     return True

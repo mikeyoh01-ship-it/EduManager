@@ -21,6 +21,47 @@ const routes = [
   ['감사 이력', 'audit', 'audit'],
 ];
 
+async function checkCourseGrid(page, snapshot) {
+  const main = page.getByRole('main');
+  const keyword = main.getByPlaceholder('검색어 입력');
+  const grid = main.locator('table.edu-table');
+  const load = async (action, expected) => {
+    const [response] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === '/api/course-runs'),
+      action(),
+    ]);
+    assert.equal(response.status(), 200);
+    const params = new URL(response.url()).searchParams;
+    for (const [key, value] of Object.entries({ page: '1', year: '2026', season: 'WINTER', ...expected })) {
+      assert.equal(params.get(key), value, key);
+    }
+    const data = await response.json();
+    await main.getByText(new RegExp('^검색 결과 ' + data.totalCount + '건')).filter({ visible: true }).first().waitFor();
+    assert.equal(await grid.getAttribute('aria-busy'), 'false');
+  };
+  await keyword.fill('no-match-1218');
+  await load(() => keyword.press('Enter'), { keyword: 'no-match-1218' });
+  await grid.getByText('검색 조건에 해당하는 데이터가 없습니다.').waitFor();
+  await keyword.fill('  QA baseline  ');
+  await load(() => main.getByRole('button', { name: '조회', exact: true }).click(), { keyword: 'QA baseline' });
+  const delayed = main.getByRole('checkbox', { name: '정산 지연만' });
+  await load(() => delayed.check(), { settlementDelayedOnly: 'true', keyword: 'QA baseline' });
+  await load(() => delayed.uncheck(), { settlementDelayedOnly: null, keyword: 'QA baseline' });
+  const sort = grid.getByRole('button', { name: '과정명', exact: true });
+  for (const dir of ['asc', 'desc']) {
+    await load(() => sort.click(), { sort: 'courseName,' + dir, keyword: 'QA baseline' });
+    assert.equal(await grid.locator('th[aria-sort]').getAttribute('aria-sort'), dir + 'ending');
+  }
+  await grid.locator('tbody').getByText('QA baseline', { exact: true }).first().waitFor();
+  await page.evaluate(() => { window.print = () => { window.printCalls = (window.printCalls ?? 0) + 1; }; });
+  await main.getByRole('button', { name: /인쇄/ }).click();
+  assert.equal(await page.evaluate(() => window.printCalls), 1);
+  await snapshot('grid-course-search');
+  await keyword.fill('');
+  await load(() => keyword.press('Enter'), { keyword: null });
+  console.log('Course search, delayed filter, sorting and print button passed');
+}
+
 module.exports = async (page, origin, stage, snapshot) => {
   const button = name => page.getByRole('button', { name, exact: true });
   const login = page.getByPlaceholder('직원 아이디');
@@ -66,6 +107,44 @@ module.exports = async (page, origin, stage, snapshot) => {
       }
     }
     if (role === 'SUPER_ADMIN') {
+      const main = page.getByRole('main');
+      const screens = [
+        ['기관별 이력', '/organization-history', '/api/organizations', main.getByRole('combobox', { name: '이력 조회 기관' })],
+        ['과정관리', '/admin/courses', '/api/admin/courses', button('과정 등록')],
+        ['직원 및 권한 관리', '/admin/users', '/api/admin/users', button('신규 직원 등록')],
+        ['역할 권한 매트릭스', '/admin/roles', '/api/admin/roles', main.getByRole('combobox', { name: '대상 역할 선택' })],
+        ['감사 이력', '/admin/audit', '/api/admin/audit', main.getByText('수행자', { exact: true }).filter({ visible: true }).first()],
+      ];
+      for (const [label, route, endpoint, marker] of screens) {
+        const [response] = await Promise.all([
+          page.waitForResponse(r => new URL(r.url()).pathname === endpoint && r.request().method() === 'GET'),
+          page.locator('nav').getByRole('button', { name: label, exact: true }).click(),
+        ]);
+        assert.equal(response.status(), 200, label);
+        await marker.waitFor();
+        assert.equal(new URL(page.url()).pathname, route);
+        assert.equal(await page.locator('nav button.active').innerText(), label);
+        if (route === '/organization-history') {
+          await marker.click();
+          const option = page.locator('.ant-select-item-option-content').filter({ hasText: /^QA organization$/ });
+          for (const [name, resource] of [['교육', 'course-runs'], ['교재', 'book-orders'],
+            ['플랫폼', 'platform-contracts'], ['강사료 지급', 'instructor-payments']]) {
+            const tab = main.getByRole('tab', { name, exact: true });
+            const [history] = await Promise.all([
+              page.waitForResponse(r => new URL(r.url()).pathname === '/api/' + resource),
+              (name === '교육' ? option : tab).click(),
+            ]);
+            assert.equal(history.status(), 200, name);
+            assert.equal(new URL(history.url()).searchParams.get('organizationId'), '10000000-0000-4000-8000-000000000001');
+            assert.equal(await tab.getAttribute('aria-selected'), 'true');
+            await main.locator('table.edu-table[aria-busy="false"]:visible').first().waitFor();
+            await main.getByText(/^검색 결과 [\d,]+건/).filter({ visible: true }).first().waitFor();
+            console.log('Organization history loaded ' + resource);
+          }
+        }
+        await snapshot('menu-' + route.split('/').pop());
+        console.log('Menu checked ' + route);
+      }
       await button('엑셀 업로드').click();
       const download = page.waitForEvent('download');
       await page.getByRole('link', { name: '양식 다운로드' }).click();
@@ -77,6 +156,7 @@ module.exports = async (page, origin, stage, snapshot) => {
     await page.goto(origin + '/course-runs?year=2026&season=WINTER');
     const row = page.getByRole('row').filter({ hasText: 'QA baseline' });
     await row.first().waitFor();
+    if (role === 'SUPER_ADMIN') await checkCourseGrid(page, snapshot);
     assert.equal(await button('교육 개설 등록').count(), Number(editable));
     assert.equal(await row.getByRole('button', { name: '수정', exact: true }).count(), Number(editable));
     const csv = page.getByRole('button', { name: /CSV 다운로드/ });

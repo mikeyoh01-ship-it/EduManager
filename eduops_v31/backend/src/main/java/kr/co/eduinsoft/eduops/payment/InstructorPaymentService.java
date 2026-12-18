@@ -123,6 +123,7 @@ public class InstructorPaymentService {
         var prior = mapper.findCreation(scope, key);
         if (prior != null) return replay(prior, fingerprint);
 
+        mapper.lockRun(draft.runId());
         UUID id = UUID.randomUUID();
         if (mapper.insert(scope, id, key, fingerprint, draft) == 0) {
             prior = mapper.findCreation(scope, key);

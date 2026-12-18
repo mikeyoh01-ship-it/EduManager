@@ -39,7 +39,22 @@ public record GridReport<T>(String resource, String filename, Map<String, Column
             entry("organizationName", new Column<>("기관", false, CourseRunSummary::organizationName)),
             entry("courseName", new Column<>("과정명", false, CourseRunSummary::courseName)),
             entry("startDate", new Column<>("교육기간", false, r -> r.startDate() == null || r.endDate() == null ? "미정" : period(r.startDate(), r.endDate()))),
+            entry("timeSlot", new Column<>("시간대", false, CourseRunSummary::timeSlot)),
+            entry("lectureHours", new Column<>("강의시간", false, CourseRunSummary::lectureHours)),
+            entry("headcount", new Column<>("인원", false, CourseRunSummary::headcount)),
+            entry("deliveryMode", new Column<>("교육방식", false, CourseRunSummary::deliveryMode)),
+            entry("textbookNote", new Column<>("교재", false, CourseRunSummary::textbookNote)),
+            entry("instructorNames", new Column<>("강사", false, CourseRunSummary::instructorNames)),
+            entry("ownerName", new Column<>("운영담당", false, CourseRunSummary::ownerName)),
+            entry("invoiceStatus", new Column<>("계산서", true, r -> courseStatus(r.invoiceStatus()))),
+            entry("confirmedBookCost", new Column<>("확정 교재비", true, CourseRunSummary::confirmedBookCost)),
+            entry("paymentLedgerStatus", new Column<>("지급 원장 상태", true, r -> courseStatus(r.paymentLedgerStatus()))),
+            entry("instructorPaymentStatus", new Column<>("강사료 지급", true, r -> courseStatus(r.instructorPaymentStatus()))),
+            entry("reportStatus", new Column<>("결과보고", false, r -> courseStatus(r.reportStatus()))),
+            entry("contractStatus", new Column<>("계약서", false, r -> courseStatus(r.contractStatus()))),
+            entry("performanceCertificateStatus", new Column<>("실적증명", false, r -> courseStatus(r.performanceCertificateStatus()))),
             entry("status", new Column<>("진행상태", false, r -> label(r.status()))),
+            entry("settlementStatus", new Column<>("정산 상태", true, r -> "PARTIAL".equals(r.settlementStatus()) ? "부분 입금" : label(r.settlementStatus()))),
             entry("settlementDelayed", new Column<>("정산 지연", true, r -> Boolean.TRUE.equals(r.settlementDelayed()) ? "정산 지연" : "")),
             entry("revenue", new Column<>("매출", true, CourseRunSummary::revenue)),
             entry("contractedInstructorFee", new Column<>("계약 강사료", true, CourseRunSummary::contractedInstructorFee)),
@@ -98,6 +113,7 @@ public record GridReport<T>(String resource, String filename, Map<String, Column
             entry("source", new Column<>("구분", false, r -> "EDUCATION".equals(r.source()) ? "교육" : "플랫폼")),
             entry("dueDate", new Column<>("기한", false, r -> (r.dueDate() == null ? "미정" : r.dueDate().toString()) + (r.overdue() ? " 지연" : ""))),
             entry("owner", new Column<>("담당자", false, TaskRow::owner)),
+            entry("settlementDelayed", new Column<>("정산 지연", true, r -> Boolean.TRUE.equals(r.settlementDelayed()) ? "정산 지연" : "")),
             entry("status", new Column<>("상태", false, r -> label(r.status())))));
 
     public static final GridReport<OrganizationSummary> ORGANIZATION_HISTORY = new GridReport<>("ORGANIZATION_HISTORY", "organizations", Map.ofEntries(
@@ -116,6 +132,17 @@ public record GridReport<T>(String resource, String filename, Map<String, Column
         if (start == null && end == null) return "미확인";
         if (start == null || end == null) return String.valueOf(start == null ? end : start);
         return start + " ~ " + end;
+    }
+
+    private static String courseStatus(String code) {
+        if (code == null || code.isBlank()) return "미확인";
+        return switch (code) {
+            case "COMPLETE", "COMPLETED" -> "완료";
+            case "ISSUED" -> "발행";
+            case "SIGNED" -> "서명 완료";
+            case "SUBMITTED" -> "제출";
+            default -> label(code);
+        };
     }
 
     private static String label(String code) {
@@ -151,6 +178,9 @@ public record GridReport<T>(String resource, String filename, Map<String, Column
             case "UNKNOWN" -> "미확인";
             case "PLANNED" -> "예정";
             case "IN_PROGRESS" -> "진행";
+            case "UNBILLED" -> "미청구";
+            case "BILLED" -> "청구";
+            case "COMPLETE" -> "정산 완료";
             case "COMPLETED" -> "완료";
             case "NOT_APPLICABLE" -> "해당 없음";
             case "INSTRUCTOR_CONTRACT" -> "강사 계약";

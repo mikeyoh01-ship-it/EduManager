@@ -377,6 +377,23 @@ it('retries registration options without closing the education dialog', async ()
   expect(optionRequests).toBe(3);
 });
 
+it('대시보드 원장 필터와 전체 연도 조건을 적용하고 원장 다운로드 권한을 확인한다', async () => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' ||
+      (resource === 'INSTRUCTOR_PAYMENT' && action !== 'DOWNLOAD'),
+  });
+  const request = vi.mocked(apiRequest).mockResolvedValue({ seasons: [], organizations: [], courses: [],
+    rows: [{ id: 'ledger', courseName: '미지급 교육', status: 'ENDED' }], totalCount: 1 });
+  render(<MemoryRouter initialEntries={['/course-runs?year=all&season=WINTER&issue=UNPAID']}><CourseRunPage /></MemoryRouter>);
+  await screen.findByText('미지급 교육');
+  expect(request).toHaveBeenCalledWith('/api/course-runs?page=1&size=20&season=WINTER&issue=UNPAID', expect.anything());
+  expect(screen.queryByText('CSV 다운로드')).toBeNull();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '정산·원장 점검' }));
+  fireEvent.click(await screen.findByTitle('전체 점검 항목'));
+  expect(await screen.findByText('CSV 다운로드')).toBeInTheDocument();
+  expect(request).toHaveBeenCalledWith('/api/course-runs?page=1&size=20&season=WINTER', expect.anything());
+});
+
 it('retries the filter options without reloading the current education list', async () => {
   const request = vi.mocked(apiRequest);
   let optionRequests = 0;
@@ -508,6 +525,79 @@ it('returns to the last available page when the sorted list shrinks', async () =
   expect(nextButton()).toBeDisabled();
   expect(apiRequest).toHaveBeenLastCalledWith('/api/course-runs?page=2&size=20&sort=courseName%2Casc&year=2025&season=WINTER',
     expect.objectContaining({ signal: expect.any(AbortSignal) }));
+});
+
+it.each(['PARTIAL', 'PAID'])('마감에서 교재비 차이를 알리고 지급 원장 %s 상태를 확인한다', async (ledger) => {
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => ['COURSE_RUN', 'BOOK_ORDER', 'INSTRUCTOR_PAYMENT'].includes(resource)
+      && ['READ', 'READ_FINANCE', 'UPDATE', 'APPROVE'].includes(action),
+  });
+  vi.mocked(apiRequest).mockImplementation(async url => {
+    if (url.startsWith('/api/course-runs?')) return {
+      rows: [{ id: 'check-run', courseName: '검증 교육', version: 1, status: 'ENDED', settlementStatus: 'COMPLETE',
+        plannedBookCost: 1000, confirmedBookCost: '900', instructorPaymentStatus: 'PARTIAL', paymentLedgerStatus: ledger }],
+      totalCount: 1,
+    };
+    return { seasons: [], courses: [], organizations: [] };
+  });
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const row = within((await screen.findByText('검증 교육')).closest('tr')!);
+  fireEvent.click(row.getByText('마감 승인'));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByText(/예정 교재비 1,000원과 확정 교재비 900원/)).toBeInTheDocument();
+  for (const label of ['운영 확인', '청구 확인', '입금 확인', '지급 확인']) fireEvent.click(dialog.getByText(label));
+  const approve = dialog.getByRole('button', { name: '승인' });
+  if (ledger === 'PARTIAL') {
+    expect(dialog.getByText(/미지급 또는 부분 지급/)).toBeInTheDocument();
+    expect(approve).toBeDisabled();
+  } else {
+    expect(dialog.getByText(/교육에 기록된 강사료 지급 상태가 다릅니다/)).toBeInTheDocument();
+    expect(approve).toBeEnabled();
+  }
+});
+
+it('정산 완료 후 네 항목을 확인해야 마감 승인을 보낸다', async () => {
+  const updates: unknown[] = [];
+  vi.mocked(useAuth, { partial: true }).mockReturnValue({
+    hasPermission: (resource, action) => resource === 'COURSE_RUN' &&
+      ['READ', 'READ_FINANCE', 'UPDATE', 'SETTLE', 'APPROVE'].includes(action),
+  });
+  vi.mocked(apiRequest).mockImplementation(async (url, options) => {
+    if (url === '/api/course-runs/options') return { seasons: [], courses: [], organizations: [] };
+    if (url.startsWith('/api/course-runs?')) return {
+      rows: [{ id: 'run-end', courseName: '마감 시험', version: updates.length,
+        status: updates.length === 2 ? 'CLOSED' : 'ENDED',
+        settlementStatus: updates.length ? 'COMPLETE' : 'BILLED' }], totalCount: 1,
+    };
+    if (options?.method === 'PATCH') {
+      updates.push([url, JSON.parse(String(options.body))]);
+      return undefined;
+    }
+    throw new Error('Unexpected request: ' + url);
+  });
+  render(<MemoryRouter><CourseRunPage /></MemoryRouter>);
+  const row = within((await screen.findByText('마감 시험')).closest('tr')!);
+  expect(row.getByText('마감 승인').closest('button')).toBeDisabled();
+  fireEvent.click(row.getByText('정산 변경'));
+  const modal = within(await screen.findByRole('dialog'));
+  fireEvent.mouseDown(modal.getByRole('combobox', { name: '정산 상태' }));
+  fireEvent.click(await screen.findByTitle('정산 완료'));
+  fireEvent.click(modal.getByRole('button', { name: '변경' }));
+  await waitFor(() => expect(row.getByText('마감 승인').closest('button')).toBeEnabled());
+  fireEvent.click(row.getByText('마감 승인'));
+  const approval = within(await screen.findByRole('dialog'));
+  for (const label of ['운영 확인', '청구 확인', '입금 확인', '지급 확인']) {
+    expect(approval.getByRole('button', { name: '승인' })).toBeDisabled();
+    fireEvent.click(approval.getByText(label));
+  }
+  fireEvent.click(approval.getByRole('button', { name: '승인' }));
+  await waitFor(() => expect(updates).toHaveLength(2));
+  expect(updates).toEqual([
+    ['/api/course-runs/run-end/settlement', { version: 0, settlementStatus: 'COMPLETE' }],
+    ['/api/course-runs/run-end/status', { version: 1, status: 'CLOSED', operationsChecked: true,
+      billingChecked: true, receiptChecked: true, paymentChecked: true }],
+  ]);
+  await waitFor(() => expect(row.queryByText('정산 변경')).toBeNull());
 });
 
 it('returns to the latest education list after a status transition conflict', async () => {
@@ -718,7 +808,7 @@ it('retries the checklist with the same course, assignee and overdue filters', a
   const checklistButton = (await screen.findByText('체크리스트', { selector: 'td button, td button span' })).closest('button')!;
   expect(checklistButton).toHaveAccessibleName('체크리스트');
   fireEvent.click(checklistButton);
-  const overdue = await screen.findByLabelText('지연만', { selector: 'input[type="checkbox"]' });
+  const overdue = await screen.findByLabelText('기한 초과만', { selector: 'input[type="checkbox"]' });
   fireEvent.click(screen.getByLabelText('내 담당만'));
   fireEvent.click(overdue);
   const error = await screen.findByText('업무 목록을 불러오지 못했습니다.');

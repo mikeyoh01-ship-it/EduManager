@@ -39,9 +39,14 @@ prepare|restore)
     cp /tmp/unseal /drill/transit/unseal
     bao secrets enable transit
     bao auth enable approle
-    bao write transit/keys/attachment-dek type=aes256-gcm96 >/dev/null
+    keys='attachment-dek payee-rrn payee-account payee-holder'
+    for key in $keys; do
+        bao write "transit/keys/$key" type=aes256-gcm96 >/dev/null
+    done
     for op in encrypt decrypt; do
-        printf 'path "transit/%s/attachment-dek" { capabilities = ["update"] }\n' "$op" | bao policy write "$op" -
+        for key in $keys; do
+            printf 'path "transit/%s/%s" { capabilities = ["update"] }\n' "$op" "$key"
+        done | bao policy write "$op" -
         bao write auth/approle/role/$op token_policies=$op token_ttl=5m token_max_ttl=10m >/dev/null
         prefix=/drill/credentials/eduops.bao.${op}ion
         bao read -field=role_id auth/approle/role/$op/role-id >"$prefix-role-id"

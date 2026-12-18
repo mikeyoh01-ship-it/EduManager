@@ -1,0 +1,70 @@
+{
+  "commit": "d4c90227aed1b223f313500d5aaccef7c39fdc3f",
+  "base": "https://raw.githubusercontent.com/openbao/openbao/d4c90227aed1b223f313500d5aaccef7c39fdc3f/",
+  "files": [
+    {
+      "path": "go.mod",
+      "sha256": "ad27863a61e2aa0faf55201d5f02660b18115a8b14eec3aa41f1d1edb1d17416",
+      "headers": []
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "d6b1a865f1c8c697d343bd4e0ce61025f91898486a1f00d727f32e8644af77d3",
+      "headers": []
+    },
+    {
+      "path": "api/client.go",
+      "sha256": "8e4e96118077734925ce22eedf3dfd5de77f3948803c237c829384a705d4f99b",
+      "headers": [
+        "// SPDX-License-Identifier: MPL-2.0"
+      ]
+    },
+    {
+      "path": "api/auth/kubernetes/kubernetes.go",
+      "sha256": "9ee52d9f9ea13ddc40993736cb4864170afad2f83fdf0cd211c18def5e13c0af",
+      "headers": [
+        "// SPDX-License-Identifier: MPL-2.0"
+      ]
+    },
+    {
+      "path": "internal/helper/stubbolt/stubbolt.go",
+      "sha256": "131d32c4b23d36ad69a96b0f93086344ae33c4f24b4a5473d3ed1e62f2e19e3e",
+      "headers": [
+        "// SPDX-License-Identifier: MPL-2.0"
+      ]
+    },
+    {
+      "path": "sdk/logical/request.go",
+      "sha256": "7f86168ddd01db279f9b4d62248b032f5bb653aab14567884237dc1c7e702c79",
+      "headers": [
+        "// SPDX-License-Identifier: MPL-2.0"
+      ]
+    }
+  ],
+  "bindings": [
+    "replace github.com/openbao/openbao/api/v2 => ./api",
+    "replace github.com/openbao/openbao/api/auth/approle/v2 => ./api/auth/approle",
+    "replace github.com/openbao/openbao/api/auth/kubernetes/v2 => ./api/auth/kubernetes",
+    "replace github.com/openbao/openbao/api/auth/userpass/v2 => ./api/auth/userpass",
+    "replace github.com/openbao/openbao/sdk/v2 => ./sdk",
+    "replace github.com/boltdb/bolt => ./internal/helper/stubbolt",
+    "github.com/yeqown/reedsolomon v1.0.0 // indirect"
+  ],
+  "external": {
+    "url": "https://proxy.golang.org/github.com/yeqown/reedsolomon/@v/v1.0.0.zip",
+    "sha256": "a834afc29e46619d86583af9115a16bb16b6e4617211a2d02d01a5d39b5bb2f7",
+    "files": [
+      "github.com/yeqown/reedsolomon@v1.0.0/README.md",
+      "github.com/yeqown/reedsolomon@v1.0.0/binary/binary.go",
+      "github.com/yeqown/reedsolomon@v1.0.0/binary/binary_test.go",
+      "github.com/yeqown/reedsolomon@v1.0.0/galois_field.go",
+      "github.com/yeqown/reedsolomon@v1.0.0/galois_field_test.go",
+      "github.com/yeqown/reedsolomon@v1.0.0/go.mod",
+      "github.com/yeqown/reedsolomon@v1.0.0/polynomial.go",
+      "github.com/yeqown/reedsolomon@v1.0.0/polynomial_test.go",
+      "github.com/yeqown/reedsolomon@v1.0.0/reedsolomon.go",
+      "github.com/yeqown/reedsolomon@v1.0.0/reedsolomon_test.go"
+    ],
+    "markers": []
+  }
+}

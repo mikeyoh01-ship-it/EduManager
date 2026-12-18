@@ -66,7 +66,7 @@ for file in db_admin grafana_admin monitor_password pgbackrest.conf \
     if ! present "secrets/$file"; then block "Missing or unreadable secrets/$file"; fi
 done
 if ! python3 -IB check-compose-preflight.py credentials; then
-    block 'Credential separation failed. Check DB passwords including monitoring and OpenBao role and secret IDs'
+    block 'Credential separation or format failed. Check DB and Grafana passwords and OpenBao role and secret IDs'
 fi
 if present secrets/pgbackrest.conf; then
     if ! grep -Eq '^repo1-cipher-type=aes-256-cbc[[:space:]]*$' secrets/pgbackrest.conf ||

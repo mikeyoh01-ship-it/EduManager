@@ -16,6 +16,7 @@ interface TaskRow {
   owner: string | null;
   status: string;
   overdue: boolean;
+  settlementDelayed: boolean | null;
   version: number;
   renewalLeadDays: number | null;
 }
@@ -43,6 +44,7 @@ const endpoint = '/api/tasks';
 export function TaskChecklistPage({ runId }: { runId?: string }) {
   const { hasPermission } = useAuth();
   const canUpdate = hasPermission('TASK', 'UPDATE');
+  const canReadFinance = hasPermission('COURSE_RUN', 'READ') && hasPermission('COURSE_RUN', 'READ_FINANCE');
   const [result, setResult] = useState<ApiPageResponse<TaskRow>>();
   const { rememberQuery, onExportCsv } = useGridCsv(endpoint);
   const [loading, setLoading] = useState(true);
@@ -51,6 +53,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>();
   const [overdue, setOverdue] = useState(false);
+  const [settlementDelayedOnly, setSettlementDelayedOnly] = useState(false);
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -73,6 +76,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
     const query = new URLSearchParams({ keyword: search, overdue: String(overdue), page: String(page),
       size: String(pageSize), sort });
     if (status) query.set('status', status);
+    if (canReadFinance && settlementDelayedOnly) query.set('settlementDelayedOnly', 'true');
     if (mine) query.set('mine', 'true');
     if (runId) query.set('runId', runId);
     setLoading(true);
@@ -91,7 +95,7 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [search, status, overdue, mine, page, pageSize, sort, refresh, runId]);
+  }, [search, status, overdue, mine, page, pageSize, sort, refresh, runId, canReadFinance, settlementDelayedOnly]);
 
   function openEditor(row: TaskRow) {
     setEditor(row);
@@ -136,6 +140,8 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
       renderCell: (row) => <Tag>{statusLabels[row.status] ?? row.status}</Tag> },
   ];
   const visibleColumns = runId ? columns.filter(({ key }) => !['organization', 'subject', 'source'].includes(key)) : columns;
+  if (canReadFinance) visibleColumns.push({ key: 'settlementDelayed', title: '정산 지연', align: 'center', width: 130,
+    renderCell: (row) => row.settlementDelayed ? <Tag color="red">✓ 정산 지연</Tag> : '—' });
   if (canUpdate) visibleColumns.push({ key: 'actions', title: '관리', align: 'center', width: 110,
     renderCell: (row) => <Button size="small" disabled={loading} onClick={() => openEditor(row)}>상태 변경</Button> });
 
@@ -143,9 +149,10 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
     {error && <Alert type="error" showIcon message={error}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
     <CommonDataGrid menuKey="tasks" historyType={runId ? 'course-run' : undefined} columns={visibleColumns}
-      canDownload={hasPermission('TASK', 'DOWNLOAD') && (!runId || hasPermission('COURSE_RUN', 'DOWNLOAD'))}
+      canDownload={hasPermission('TASK', 'DOWNLOAD') && (!(runId || canReadFinance) || hasPermission('COURSE_RUN', 'DOWNLOAD'))}
       onExportCsv={onExportCsv}
-      printFilters={[search && `검색어 ${search}`, status && statusLabels[status], mine && '내 담당만', overdue && '기한 초과']}
+      printFilters={[search && `검색어 ${search}`, status && statusLabels[status], mine && '내 담당만', overdue && '기한 초과',
+        canReadFinance && settlementDelayedOnly && '정산 지연']}
       rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!error}
       onKeywordChange={(value) => setKeyword(value.slice(0, 200))}
@@ -156,7 +163,10 @@ export function TaskChecklistPage({ runId }: { runId?: string }) {
         <Select aria-label="업무 상태" placeholder="전체 상태" allowClear style={{ width: 125 }}
           value={status} options={statusOptions} onChange={(value) => { setStatus(value); setPage(1); }} />
         <Checkbox checked={mine} onChange={(event) => { setMine(event.target.checked); setPage(1); }}>내 담당만</Checkbox>
-        <Checkbox checked={overdue} onChange={(event) => { setOverdue(event.target.checked); setPage(1); }}>지연만</Checkbox>
+        <Checkbox checked={overdue} onChange={(event) => { setOverdue(event.target.checked); setPage(1); }}>기한 초과만</Checkbox>
+        {canReadFinance && <Checkbox checked={settlementDelayedOnly} onChange={(event) => {
+          setSettlementDelayedOnly(event.target.checked); setPage(1);
+        }}>정산 지연만</Checkbox>}
       </Space>} />
     <Modal open={!!editor} title={editor ? `${editor.subject} · 상태 변경` : '상태 변경'}
       okText="저장" cancelText="닫기" onOk={() => void changeStatus()} confirmLoading={saving}

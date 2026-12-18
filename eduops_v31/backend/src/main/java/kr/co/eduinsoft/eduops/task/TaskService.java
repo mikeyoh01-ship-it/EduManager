@@ -38,14 +38,19 @@ public class TaskService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<TaskRow> list(EduUserPrincipal actor, String keyword, String status, boolean overdue, boolean mine,
-                                         int page, int size, String sort, UUID runId) {
+                                         int page, int size, String sort, UUID runId, boolean settlementDelayedOnly) {
         if (keyword.length() > 200) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "TASK_KEYWORD_TOO_LONG", "검색어는 200자까지 입력해 주세요.");
         }
         if (status != null) validateStatus(status);
         var now = OffsetDateTime.now(KoreanBusinessDate.SEOUL_ZONE);
         var scope = scope(actor);
-        var filter = new Filter(keyword.strip(), status, overdue, mine, now.toLocalDate(), runId);
+        boolean readFinance = scope.readEducation() && actor.hasPermission("COURSE_RUN", "READ_FINANCE");
+        if (settlementDelayedOnly && !readFinance) {
+            throw new AccessDeniedException("Missing permission COURSE_RUN:READ_FINANCE");
+        }
+        var filter = new Filter(keyword.strip(), status, overdue, mine, now.toLocalDate(), runId,
+                readFinance, settlementDelayedOnly);
         int limit = switch (size) {
             case 0 -> maxRows;
             case 20, 30, 50, 100 -> size;

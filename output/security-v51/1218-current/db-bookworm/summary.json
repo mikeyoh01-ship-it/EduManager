@@ -1,0 +1,31 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-17 19:10:02.228823826 +0000 UTC\n  NextUpdate: 2026-12-18 19:10:02.228823346 +0000 UTC\n  DownloadedAt: 2026-12-18 00:28:34.606115434 +0000 UTC",
+    "started": "2026-12-18T00:34:18.121286+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-db-bookworm:security-1218",
+        "id": "sha256:aa2e5867e807b440e7c61ebb7088f9f89b3c4ddd21ccbf32a48edf0bbf059d70",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "12.15"
+        },
+        "packages": 152,
+        "severity": {
+          "LOW": 185,
+          "MEDIUM": 223,
+          "HIGH": 84,
+          "UNKNOWN": 49,
+          "CRITICAL": 2
+        },
+        "withFix": {},
+        "report": "aa2e5867e807b440e7c61ebb7088f9f89b3c4ddd21ccbf32a48edf0bbf059d70.json",
+        "sha256": "ab741813409f686b64c0a13e350278afc81941fa34f310b5f5d05f9b4359db63"
+      }
+    ]
+  }
+]

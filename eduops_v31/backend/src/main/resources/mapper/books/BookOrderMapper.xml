@@ -188,6 +188,10 @@
                    COALESCE(run.season_code, 'UNCLASSIFIED') AS season_code
             <include refid="filteredOrders"/>
         ), order_cost AS (
+            <include refid="confirmedCostRows"/>
+        )
+    </sql>
+    <sql id="confirmedCostRows">
             SELECT MAX(matching.shipping_fee)
                 + SUM(COALESCE(matching.amount, 0) - COALESCE(returns.refunds, 0)
                     + COALESCE(returns.fees, 0)) AS net_cost,
@@ -200,7 +204,6 @@
             ) returns ON true
             WHERE matching.status = 'CONFIRMED'
             GROUP BY matching.order_id, matching.season_code
-        )
     </sql>
     <select id="sumNetBookCost" resultType="java.math.BigDecimal">
         <include refid="orderCosts"/>

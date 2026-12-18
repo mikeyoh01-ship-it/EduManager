@@ -115,6 +115,8 @@ if grep -q 'hidden-fixture' result; then exit 1; fi
 reject 'Missing or unreadable openbao.hcl'
 printf 'fixture\n' >openbao.hcl
 for pair in 'db_admin app/spring.datasource.password' \
+    'db_admin grafana_admin' \
+    'grafana_admin monitor_password' \
     'db_admin monitor_password' \
     'migrate/spring.datasource.password app/spring.datasource.password' \
     'app/eduops.bao.encryption-role-id app/eduops.bao.decryption-role-id' \
@@ -127,6 +129,15 @@ done
 printf '  \n' >secrets/db_admin
 reject 'Credential separation'
 printf 'hidden-fixture-db_admin' >secrets/db_admin
+for file in grafana_admin app/eduops.bao.encryption-secret-id; do
+    for invalid in '   ' 'REPLACE_hidden-fixture' $'hidden-fixture\nother'; do
+        printf '%s\n' "$invalid" >"secrets/$file"
+        reject 'Credential separation'
+    done
+    printf 'hidden-fixture-%s\r\n' "$file" >"secrets/$file"
+done
+bash preflight.sh >result 2>&1 || { cat result; exit 1; }
+if grep -q 'hidden-fixture' result; then exit 1; fi
 MOCK_COMPOSE_RESULT=1 reject 'Check Docker Compose'
 FAULT=json reject 'Invalid resolved Compose'
 FAULT=legacy reject 'Check DB variant'

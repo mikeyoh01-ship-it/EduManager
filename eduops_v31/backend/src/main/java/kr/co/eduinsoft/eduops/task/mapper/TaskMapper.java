@@ -11,7 +11,8 @@ import java.util.UUID;
 public interface TaskMapper {
 
     record Scope(UUID userId, boolean globalAccess, boolean readEducation, boolean readPlatform) {}
-    record Filter(String keyword, String status, boolean overdueOnly, boolean mine, LocalDate today, UUID runId) {}
+    record Filter(String keyword, String status, boolean overdueOnly, boolean mine, LocalDate today, UUID runId,
+                  boolean readFinance, boolean settlementDelayedOnly) {}
 
     long count(@Param("scope") Scope scope, @Param("filter") Filter filter);
 

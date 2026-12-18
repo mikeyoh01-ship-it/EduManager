@@ -5,5 +5,5 @@ import java.util.UUID;
 
 public record TaskRow(UUID id, String source, String organization, String subject, String taskType,
                       LocalDate dueDate, String owner, String status, boolean overdue, long version,
-                      Integer renewalLeadDays) {
+                      Integer renewalLeadDays, Boolean settlementDelayed) {
 }

@@ -11,7 +11,9 @@ $ErrorActionPreference = 'Stop'
 if ($RollbackReview -and ($Monitoring -or $MigrationReview -or $RestoreReview -or $BrowserReview -or $HttpsReview -or $QuickSession -or $RoleReview -or $BusinessReview -or $PaymentReview -or $TaxReview -or $RenewalReview -or $ApiOnly)) {
     throw 'Run RollbackReview separately.'
 }
-if ($ApiOnly -and !($TaxReview -or $RenewalReview)) { throw 'ApiOnly requires TaxReview or RenewalReview.' }
+if ($ApiOnly -and !($TaxReview -or $RenewalReview -or $PaymentReview -or $BusinessReview -or $RoleReview)) {
+    throw 'ApiOnly requires a role, business, payment, tax or renewal review.'
+}
 if ($PSBoundParameters.ContainsKey('GrafanaImage') -and !$Monitoring) {
     throw 'GrafanaImage requires Monitoring.'
 }
@@ -248,16 +250,17 @@ try {
                         if ($LASTEXITCODE) { throw 'Tax browser checks failed.' }
                         return
                     }
-                    Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_payment.py:/check_payment.py:ro" $AppImage -B /check.py payment
+                    Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_payment.py:/check_payment.py:ro" $clientImage -B /check.py payment
                     $ledger = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/check-payment-ledger.sql"
                     $verified = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -v ON_ERROR_STOP=1 -c $ledger
                     if ($verified -ne 't') { throw 'Payment ledger or audit mismatch.' }
                     Write-Output 'Payment ledger, transition history and audit matched.'
+                    if ($ApiOnly) { return }
                     node "$PSScriptRoot/check-browser.cjs" "https://$origin" payment @tlsArgs
                     if ($LASTEXITCODE) { throw 'Payment browser checks failed.' }
                     return
                 }
-                Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_business.py:/check_business.py:ro" $AppImage -B /check.py business
+                Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_business.py:/check_business.py:ro" $clientImage -B /check.py business
                 $events = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c "SELECT action || '=' || string_agg(actor_login_id,',' ORDER BY actor_login_id) FROM edu.audit_event WHERE action IN ('BOOK_ORDER_CREATE','BOOK_ORDER_UPDATE','INSTRUCTOR_CREATE','INSTRUCTOR_UPDATE','PLATFORM_CONTRACT_CREATE','PLATFORM_CONTRACT_UPDATE','INSTRUCTOR_PAYMENT_DRAFT_CREATE','INSTRUCTOR_PAYMENT_DRAFT_UPDATE') AND outcome='SUCCESS' GROUP BY action"
                 $expected = @(
                     'BOOK_ORDER_CREATE=adminqa,financeqa,reviewqa,staffqa',
@@ -271,19 +274,25 @@ try {
                 )
                 if (Compare-Object $expected $events) { throw 'Unexpected business change audit history.' }
                 Write-Output 'Role audit records matched all 25 business changes.'
+                if ($ApiOnly) { return }
                 node "$PSScriptRoot/check-browser.cjs" "https://$origin" business @tlsArgs
                 if ($LASTEXITCODE) { throw 'Business role checks failed.' }
                 return
             }
-            Invoke-ImageCheck run @fixture --network $network $AppImage -B /check.py writes
+            Invoke-ImageCheck run @fixture --network $network $clientImage -B /check.py writes
             $actions = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c "SELECT action FROM edu.audit_event WHERE action IN ('COURSE_RUN_CREATE','COURSE_RUN_UPDATE','COURSE_SESSION_CREATE','COURSE_SESSION_UPDATE','COURSE_SESSION_DELETE') AND outcome='SUCCESS' GROUP BY action HAVING count(*)=3 AND count(DISTINCT actor_login_id)=3 AND bool_and(actor_login_id IN ('reviewqa','adminqa','staffqa'))"
             if (@($actions).Count -ne 5) { throw 'Unexpected course write audit history.' }
-            node "$PSScriptRoot/check-browser.cjs" "https://$origin" roles @tlsArgs
-            if ($LASTEXITCODE) { throw 'Default role checks failed.' }
+            if (!$ApiOnly) {
+                node "$PSScriptRoot/check-browser.cjs" "https://$origin" roles @tlsArgs
+                if ($LASTEXITCODE) { throw 'Default role checks failed.' }
+            }
             Invoke-ImageCheck exec $db psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c "INSERT INTO edu.role_permission(role_code,resource,action) VALUES ('VIEWER','EXCEL_IMPORT','READ'),('VIEWER','EXCEL_IMPORT','EXECUTE')"
-            node "$PSScriptRoot/check-browser.cjs" "https://$origin" extraGrant @tlsArgs
-            if ($LASTEXITCODE) { throw 'Super admin restriction failed.' }
-            Invoke-ImageCheck run @fixture --network $network $AppImage -B /check.py grants
+            if (!$ApiOnly) {
+                node "$PSScriptRoot/check-browser.cjs" "https://$origin" extraGrant @tlsArgs
+                if ($LASTEXITCODE) { throw 'Super admin restriction failed.' }
+            }
+            Invoke-ImageCheck run @fixture --network $network $clientImage -B /check.py grants
+            Write-Output 'Course writes, audit and additional grant restrictions passed.'
             return
         }
         if ($BrowserReview) {

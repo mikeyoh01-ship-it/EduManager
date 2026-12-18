@@ -20,6 +20,7 @@ export interface GridColumnMeta<T> {
   width?: number;
   sortable?: boolean;
   defaultVisible?: boolean;
+  allowOutput?: boolean;
   presetGroups?: string[];
   footerValue?: (totals: Record<string, unknown>) => React.ReactNode;
   renderCell?: (row: T) => React.ReactNode;
@@ -248,11 +249,15 @@ export function CommonDataGrid<T extends { id?: string | number }>({
     excludedCount > 0 && `합계 제외 ${excludedCount.toLocaleString('ko-KR')}건`,
     partialResult && Object.keys(totals).length > 0 && '합계는 검색 결과 전체 기준입니다.',
   ].filter(Boolean).join(' · ');
-  const outputDisabled = loading || loadFailed || printCount === 0;
+  const restrictedOutput = columns.filter(col => col.allowOutput === false && outputKeys.includes(col.key));
+  const outputDisabled = loading || loadFailed || printCount === 0 || restrictedOutput.length > 0;
 
   return (
     <div className={!canDownload || outputDisabled ? 'edu-no-print' : undefined}>
       <div className="edu-grid-toolbar edu-no-print">
+        {canDownload && restrictedOutput.length > 0 && <span role="status">
+          {restrictedOutput.map(col => col.title).join(', ')} 열의 출력 권한이 없습니다. 해당 열을 해제하면 출력할 수 있습니다.
+        </span>}
         <div className="edu-grid-toolbar-left">
           <Input
             allowClear

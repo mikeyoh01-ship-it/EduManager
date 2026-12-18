@@ -1,12 +1,127 @@
 # V51 운영 배포 승인 체크리스트
 
-2026-12-17 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+2026-12-18 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
-## 12월 17일 CI 및 로컬 검토
+## 12월 18일 로컬 재빌드 결과
+
+Trivy 0.77.0과 12월 17일 19:10 UTC 취약점 DB로 검사했다. [검사 자료](../../output/security-v51/1218-current/)의 이미지 ID에만 적용한다. 앱과 DB는 OS 패키지, OpenBao는 OS와 Go 모듈을 검사했다. 아래 12월 17일 원격 CI 결과는 이력으로 유지한다.
+
+| 이미지 | 심각 | 높음 | 미분류 | 로컬 판정 |
+|---|---:|---:|---:|---|
+| 앱 | 0 | 0 | 0 | 통과 |
+| Noble DB | 0 | 0 | 0 | 통과 |
+| OpenBao 2.7.4 | 0 | 1 | 0 | 차단 |
+| Bookworm 복귀 DB | 2 | 84 | 49 | 차단 |
+
+차단 예외는 적용하지 않았다. Bookworm 고지 자료에는 libxml2를 갱신 대상에 추가한 재빌드 후보를 사용했다.
+
+### 12월 18일 OpenBao 버전 간 복구와 고지 자료
+
+격리 환경에서 OpenBao 2.7.3으로 만든 Raft 스냅샷을 2.7.4에 복원하고 원래 시험 키로 봉인을 해제했다. 이전 버전에서 감싼 첨부파일 키로 복호화한 결과가 합성 원문 및 SHA-256과 일치했다. 최초 첨부 시험에서 원본 중지 요청부터 다운로드 검증까지 54.247초가 걸렸다. DB 재백업과 두 번째 복원 후에도 다운로드 검사가 통과했다.
+
+추가 시험에서 2.7.3으로 합성 문자열을 주민번호·계좌번호·예금주 키로 각각 암호화해 임시 DB의 payee_secure에 저장했다. 2.7.4 복원 직후와 DB 재백업·재복원 후 모두 세 값과 첨부 원문이 일치했다. 계좌 암호문의 지급 대상자 ID, 이력 ID, 필드를 각각 바꾼 요청은 모두 거부됐다. Transit 클라이언트와 DB 복구를 검증했다. 개인정보 입력·재인증 화면, 운영 키, 역방향 버전 전환은 별도 검증 대상이다.
+
+[이미지 ID와 JAR 해시](../../output/security-v51/1218-notices/images.json)를 [고지 자료 해시 목록](../../output/security-v51/1218-notices/SHA256SUMS)에 포함했다. 아래 결과는 원문 수집 및 무결성 확인 범위다. 11-A와 O07은 보류한다.
+
+| 자료 | 확인 결과 | 남은 검토 |
+|---|---|---|
+| [앱](../../output/security-v51/1218-notices/application-notices-v51.zip) | 검사 이미지에서 추출한 JAR의 Maven 90개와 기존 목록 일치. 로컬 웹 의존성 80개 고지 재생성 | 내장 고지 없는 19개 원문 범위와 최종 웹 이미지 대조 |
+| [OS·JRE](../../output/security-v51/1218-notices/os-notices-v51.zip) | 앱 140개, Noble 140개, Bookworm 152개 패키지별 copyright와 JRE 고지 확인 | 재배포 및 소스 제공 조건 |
+| [OpenBao](../../output/security-v51/1218-notices/openbao-notices-v51.zip) | Go 293개 중 288개 원문 확보. 내부 경로 4개는 대표 파일 표기 확인. Alpine 28개는 패키지 목록 포함 | 내부 경로별 적용 범위, github.com/yeqown/reedsolomon v1.0.0, Alpine 원문. 다른 서비스의 미확인 항목은 별도 유지 |
+
+[소스 대조 기록](../../output/security-v51/1218-notices/openbao-sources.json)에 [OpenBao 2.7.4의 go.mod](https://github.com/openbao/openbao/blob/d4c90227aed1b223f313500d5aaccef7c39fdc3f/go.mod) 경로와 소스 해시를 기록했다. api, api/auth/kubernetes, internal/helper/stubbolt, sdk에서 각각 한 파일의 MPL-2.0 표기를 확인했다. [reedsolomon v1.0.0](https://github.com/yeqown/reedsolomon/tree/v1.0.0)은 Go 프록시 ZIP 10개 파일에서 라이선스 파일이나 copyright·license·SPDX 표기를 찾지 못했다. 해당 버전의 사용·배포 근거 확인 전까지 보류한다.
+
+저장소 루트에서 재검증한다. 두 OpenBao 버전을 다르게 지정할 때만 `-RestoreBaoImage`가 필요하다.
+
+```powershell
+python -IB eduops_v31/ops/refresh-v51-notices.py output/security-v51/1218-notices
+./eduops_v31/ops/docker/verify-recovery.ps1 -DbImage eduops-db-noble:security-1218 -BaoImage 87439dcbd251 -RestoreBaoImage eduops-services:security-1218 -ResticImage restic/restic:0.20.0
+```
+
+### 12월 18일 업무 API 및 왕복 이관
+
+앱 `eduops-backend:security-1218`, OpenBao `eduops-services:security-1218`, 기본 DB `eduops-db-noble:security-1218`, 복귀 후보 `eduops-db-bookworm:xml-review-1218`를 사용했다. 로컬 격리 환경에서 합성 데이터로 실행했다.
+
+| 범위 | 검증 결과 |
+|---|---|
+| 백엔드 | Noble DB와 ClamAV를 연결한 Maven 검증에서 63건 통과, 실패·오류·생략 0건 |
+| Noble 지급 API | 요청·검토·승인, 5만 원 부분 이체와 6만 7천 원 잔액 이체, 두 이체 취소의 동시 요청·재전송·충돌 검사 통과. 원장, 상태 변경 이력과 감사 기록 일치 |
+| 양쪽 DB의 갱신·세무 API | 갱신 업무 6건 중 2건 인계 후 기존 담당 4건, 새 담당 2건 및 감사 기록 확인. 지급 사례 9건, 신고·납부 동시 요청, 원장·감사 대조 통과 |
+| Noble 교육·업무 API | 7개 역할의 교육·일정 변경, CSV와 엑셀 양식 접근, 추가 권한을 받은 일반 사용자의 양식 6종 차단 확인. 교재·강사·플랫폼·지급 초안 변경 25건과 감사 기록 일치 |
+| Bookworm → Noble → 새 Bookworm | 각 단계에서 67개 테이블의 행 수·내용 해시, 금액 집계 11개, 시퀀스 3개, 권한 검사 1,476건, 한글 검색과 혼합 정렬 결과 일치. Noble에서 기관과 1원 지급을 추가하고 시퀀스를 진행한 뒤 변경 후 기준으로 역이관 확인 |
+
+[API 전용 검사](docker_deployment.md#일반-배포-이미지의-업무-api-회귀-검사)는 브라우저 검수를 포함하지 않는다. 왕복 이관은 `verify-alpine-import.ps1 -RoundTrip`으로 실행했다. 실제 원본 금액 대조, 세무 기준 승인, 현업 수신 확인은 별도다.
+
+### 12월 18일 격리 복구 재시험
+
+위 Noble DB와 OpenBao 2.7.4 로컬 이미지, restic 0.20.0, 합성 자료를 사용했다. 앱 검증은 현재 백엔드 소스를 Maven에서 실행했다. 운영 호스트와 배포용 앱 JAR은 시험 범위에서 제외했다.
+
+| 시험 | 결과 |
+|---|---|
+| verify-db-restart.ps1 | Peer·SCRAM 인증과 잘못된 접속 거부를 확인했다. 즉시 종료 요청부터 재시작 후 쓰기 검증까지 3.743초가 걸렸다. |
+| verify-noble-compose.py | 네트워크 격리, 인증 및 컨테이너 재생성 후 데이터 보존을 확인했다. |
+| verify-openbao.ps1 | OpenBaoLiveIT 3건이 통과했다. 첨부 키 동시 처리, 역할 분리와 필드 연결, Transit 암복호화를 확인했다. |
+| verify-recovery.ps1 | pgBackRest 전체 백업 35.005초, Raft 스냅샷 0.502초, restic 백업·검사 6.356초가 걸렸다. 원본 중지 요청부터 복원한 키로 첨부 다운로드 검증까지 109.825초가 걸렸다. |
+| 재백업과 두 번째 복원 | WAL 재개·재백업 20.546초, 두 번째 DB 복원·검증 20.440초, 첨부 다운로드 시험 25.276초가 걸렸다. 두 복원 시점 모두 이후 지급 건이 제외됐고 복원 후 쓰기가 가능했다. |
+
+동시에 다른 로컬 빌드·검사를 수행했다. 운영 RPO/RTO 판정과 12-B 승인은 보류한다.
+
+## 12월 18일 V51 고지 자료 무결성 재검증
+
+12월 17일 앱 ZIP의 Maven 90개 목록을 `output/security-v51/1215` 보관본과 대조했다. 내장 고지 137개의 SHA-256과 출처 기록·원문 6개가 모두 일치했다. 누락·변조 시 거부하는 검사를 포함해 `test_v51_notices.py` 7건이 통과했다. 런타임 파일 394개와 Go 모듈·버전 1,097쌍의 기존 자료도 오프라인 검증을 통과했다.
+
+검증기는 V51 보관본과 다른 Maven 목록을 거부한다. 의존성이 변경되면 새 목록과 고지 원문을 별도로 검토해야 한다. Go 미확인 60쌍, 재배포 조건 및 이미지 4개의 보안 판정은 계속 보류한다.
+
+## 12월 17일 배포 고지문 대조
+
+[검증 자료와 SHA-256 목록](../../output/security-v51/1217-notices/SHA256SUMS)을 추가했다. 11-A와 O07은 계속 보류한다.
+
+| 대상 | 확인 결과 | 남은 검토 |
+| --- | --- | --- |
+| [앱 고지 ZIP](../../output/security-v51/1217-notices/application-notices-v51.zip) | 로컬 작업본을 테스트 생략으로 재빌드했다. Maven 90개와 npm 80개 모두 라이선스 선언이 있다. Maven 71개는 내장 고지, 19개는 기존 출처 기록과 대조했다. | 19개 원문 제공 범위, 프런트엔드 대체 고지와 재배포 조건 확인 |
+| [Ubuntu 고지 ZIP](../../output/security-v51/1217-notices/ubuntu-notices-v51.zip) | 기존 shadow-check-1217 앱과 Noble DB 이미지에서 각각 설치 패키지 140개를 copyright 파일에 연결했다. JRE 고지 파일도 기존 해시와 대조했다. | JRE 소스 제공 조건과 최종 배포 이미지 확인 |
+| [Go 미확인 목록](../../output/security-v51/1217-notices/go-review.csv) | 12월 16일 자료의 미확인 모듈·버전 60쌍을 실행 파일별로 연결했다. Grafana 53행, OpenBao 5행, Prometheus 2행, restic 1행이다. | Grafana 플러그인과 각 모듈의 원문, Alpine 원문 및 ClamAV UnRAR 검토 |
+
+앱 ZIP의 기준 JAR SHA-256은 `8ee6c7065a87788926fc8331dafd972544f7d2a96964477a3e07f07ae73697dd`이다. Ubuntu 증거를 수집한 앱 이미지에는 이전 JAR이 들어 있다. 최종 이미지 확정 시 포함 JAR과 고지 자료를 다시 대조해야 한다.
+
+저장소 루트에서 다음 명령으로 저장된 자료를 오프라인 검증한다.
+
+```powershell
+python -IB eduops_v31/ops/package-runtime-notices.py --verify
+python -IB eduops_v31/ops/go-notices.py --verify
+python -IB eduops_v31/ops/review-v51-notices.py output/security-v51/1217-notices
+```
+
+## 12월 17일 운영 전환 판단
+
+검토 커밋 [a04a995](https://github.com/mikeyoh01-ship-it/EduManager/commit/a04a995) · [CI 49986164934](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49986164934) · 7/11개 통과 · 로컬 HEAD에 릴리스 태그 없음
+
+프론트엔드, 백엔드, 의존성, 배포 설정, 업무 API, 웹·ClamAV 이미지가 통과했다. 업무 API 작업에서 Noble 왕복 이관과 지급·세금·원장 대조를 확인했다. Noble 이미지 보안 검사 이후의 인증·장애 복구 및 독립 Compose 검사는 이번 원격 실행에서 건너뛰었다. 이전 로컬 결과는 별도 근거로만 사용한다.
+
+### 우선 처리할 차단 항목
+
+[보안 검토 기록](security_impact_v51.md)과 함께 확인한다. 직전 실행과 이번 실행의 보고서 8개에서 ZIP 해시와 대상 커밋을 확인했다. 아래 네 이미지의 심각·높음 탐지 목록은 패키지 및 버전별로 직전과 동일하다. 고유 공지 수는 이미지별 집계이며 이미지 간 중복이 있다.
+
+| 용도 | CI 검사 | 심각 | 높음 | 고유 공지 | 다음 판정 조건 |
+|---|---|---:|---:|---:|---|
+| 기본 앱 | [app](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49986164934/job/154078642247) | 0 | 2 | 1 | Ubuntu shadow 수정 여부 확인 후 재빌드·업무 API 재시험 |
+| 기본 DB | [db-noble](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49986164934/job/154078642342) | 0 | 2 | 1 | 같은 공지의 Noble 판정 확인 후 재빌드·인증·복구·Compose 재시험 |
+| 키 관리 | [bao](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49986164934/job/154078642253) | 0 | 10 | 7 | 내장 Go·x/net·go-jose를 모두 재검사하고 역할 분리·기존 암호문·Raft 복구 확인 |
+| 복귀용 DB | [db-bookworm](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49986164934/job/154078642294) | 2 | 82 | 30 | 심각 2행부터 판정하고 승인 가능한 복귀 이미지로 최신 자료의 역이관 검증 |
+
+1. **보안·개발** — 기본 구성과 복귀용 이미지 모두 차단 상태다. 최종 이미지별 다이제스트에 수정 근거 또는 승인된 예외와 만료일을 연결한다. 실행 파일 제거와 네트워크 분리만으로 통과 처리하지 않는다.
+2. **업무·운영** — [잔여 승인 12건](acceptance_v51.md#잔여-승인-12건)에 담당자와 내부 증빙을 지정한다. 원본 기준 확정, 실제 담당자 수신, 세무 예시 검수, [이관 배치 대조](migration_review.md#내부-검수용-배치-기록)와 호스트·복구 실측을 진행한다. 원본 사본은 Git에 넣지 않는다.
+3. **배포 승인자** — 아래 승인 전 확인 항목과 재시험 결과를 검토한다. 배포 및 복귀 대상, 작업 시간, 중단 조건, 결정권자를 기록한 뒤 승인한다. 미해결 상태에서는 운영 전환과 릴리스 태그 발행을 보류한다.
+
+| 최종 후보 커밋·태그 | CI·이미지 다이제스트 목록 | UAT 회차·승인 번호 | 작업 시간(KST) | 복귀 대상·결정권자 | 승인자·승인일 | 결정 |
+|---|---|---|---|---|---|---|
+| 미확정 | 미확정 | 미승인 | 미정 | 미확정 | 미정 | 보류 |
+
+## 12월 17일 이전 실행 및 로컬 검토
 
 커밋 `fc7d2c6`의 [CI 실행 49979137538](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/49979137538)은 7/11개 작업이 통과했다. 심각·높음 탐지 행은 앱 2개, Noble 2개, Bookworm 84개, OpenBao 10개다. 이후 [앱·Noble 보완 조치](security_impact_v51.md)로 재빌드한 로컬 이미지에서 Noble 인증·데이터 보존·장애 복구와 지급·세금 API, 원장·감사 대조가 통과했다. 두 이미지 모두 높음 2행이 남아 배포를 보류한다.
 
-로컬 [Noble 앱 연동 및 시점 복구](docker_deployment.md#noble-앱-연동과-시점-복구-검증)에서 `c118f6e`의 백엔드 JAR을 기존 V51 런타임 이미지에 넣어 지급·세금 API와 원장·감사 대조를 통과했다. 별도 합성 복구 시험에서 원본 중지부터 첫 복호화 다운로드 확인까지 51.826초, WAL 보관 재개와 재백업 17.021초, 두 번째 DB 복원 20.935초, 두 번째 앱 다운로드 검사 22.073초가 걸렸다. 첫 지점에는 900원, 두 번째 지점에는 900원과 125원만 남았다. 두 번째 검사에서는 첫 복원본의 파일과 OpenBao를 유지했다. 신규 CI 단계는 원격 검증 전이다.
+로컬 [Noble 앱 연동 및 시점 복구](docker_deployment.md#noble-앱-연동과-시점-복구-검증)에서 `c118f6e`의 백엔드 JAR을 기존 V51 런타임 이미지에 넣어 지급·세금 API와 원장·감사 대조를 통과했다. 별도 합성 복구 시험에서 원본 중지부터 첫 복호화 다운로드 확인까지 51.826초, WAL 보관 재개와 재백업 17.021초, 두 번째 DB 복원 20.935초, 두 번째 앱 다운로드 검사 22.073초가 걸렸다. 첫 지점에는 900원, 두 번째 지점에는 900원과 125원만 남았다. 두 번째 검사에서는 첫 복원본의 파일과 OpenBao를 유지했다. 해당 로컬 시험 이후의 원격 판정은 상단에서 확인한다.
 
 Noble 후보 `eduops-db:noble-review-1216`으로 [격리 HTTP 성능 검사](docker_deployment.md#격리-http-성능-검사)를 실행했다. 20명 동시 조회 200건에서 p95 218 ms, 오류 0건이었다. 같은 이미지로 `./ops/docker/verify-backend.ps1 -DbImage eduops-db:noble-review-1216`을 실행해 지급 승인·이체 정정·취소·교재 결제 배분 경합을 포함한 백엔드 테스트 60개가 모두 통과했다. 로컬 합성 자료로 검증했으며 운영과 같은 환경에서의 인수 시험은 남아 있다.
 
@@ -153,7 +268,7 @@ Noble DB 로컬 장애 시험에서 재시작까지 1.827초가 걸렸다. ClamA
 아래 담당은 역할별 제안이다. 담당자가 증빙 위치와 확인일을 남긴 뒤 표시한다. 실제 계정 정보, 비밀값, 원본 업무 자료는 이 문서에 첨부하지 않는다.
 
 - [ ] **개발·배포** — 검토한 커밋, CI 결과, 릴리스 태그, 최종 이미지별 다이제스트를 연결한다. 기본 앱과 이관 앱을 분리하고 운영에서 Tempo가 필요한지 확인한다. 구성이 달라지면 해당 후보의 검사를 갱신한다.
-- [ ] **보안·운영** — 최종 이미지로 최신 검사 DB를 사용해 재검사한다. 44개 우선 공지의 대상별 처리 내역, 등급 미정 항목의 판정, 나머지 항목의 담당자와 재검사 일정을 남긴다. 이관 전용 이미지 사용 시 Python 공지 6개도 검토한다.
+- [ ] **보안·운영** — 최종 이미지로 최신 검사 DB를 사용해 재검사한다. 12월 15일 조합의 우선 공지 44개와 최종 검사 목록을 대조하고 신규·잔존 공지의 대상별 처리 내역, 등급 미정 항목의 판정, 나머지 항목의 담당자와 재검사 일정을 남긴다. 이관 전용 이미지 사용 시 Python 공지 6개도 검토한다.
 - [ ] **개발·라이선스 검토** — 최종 구성의 실행 의존성 목록과 배포 고지 원문을 대조한다. Go 모듈의 라이선스 누락, Grafana 및 번들 플러그인, JRE 고지 의무 검토 결과를 기록한다.
 - [ ] **운영** — 실제 호스트의 DNS·TLS 갱신, SELinux, 비밀 파일 권한, 재기동 후 OpenBao 봉인 해제, ClamAV 서명과 실제 경보 수신·복구를 확인한다.
 - [ ] **운영·DB** — 복구 실측 기록으로 DB 복구 지점 15분, 파일·키 24시간, 복구 시간 4시간 목표를 확인한다. 직전 호환 이미지, 백업 위치, 복귀 결정자와 절차를 기록한다.

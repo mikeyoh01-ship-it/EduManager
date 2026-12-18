@@ -39,13 +39,18 @@ public class GridCsvService {
                            BiFunction<Integer, Integer, ApiPageResponse<T>> fetch) throws IOException {
         requireDownload(actor, report.resource());
         if (parent != null) requireDownload(actor, parent);
+        if (report == GridReport.COURSE_RUN) {
+            if (keys.contains("confirmedBookCost")) requireLedgerExport(actor, "BOOK_ORDER");
+            if (keys.contains("paymentLedgerStatus")) requireLedgerExport(actor, "INSTRUCTOR_PAYMENT");
+        }
         if (keys.isEmpty() || keys.size() > report.columns().size() || !report.columns().keySet().containsAll(keys)
                 || keys.stream().distinct().count() != keys.size()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_EXPORT_COLUMNS", "출력할 목록 열을 확인하세요.");
         }
         var columns = keys.stream().map(report.columns()::get).toList();
-        boolean finance = actor.hasPermission(report.resource(), "READ_FINANCE");
+        boolean finance = actor.hasPermission(report == GridReport.TASK ? "COURSE_RUN" : report.resource(), "READ_FINANCE");
         if ((!finance && columns.stream().anyMatch(GridReport.Column::financial))
+                || (keys.contains("instructorNames") && !actor.hasPermission("INSTRUCTOR", "READ"))
                 || (keys.contains("renewalLeadDays") && !actor.hasPermission("TASK", "READ"))) {
             throw new AccessDeniedException("Missing column permission");
         }
@@ -90,6 +95,11 @@ public class GridCsvService {
             }
         }
         writer.flush();
+    }
+
+    private void requireLedgerExport(EduUserPrincipal actor, String resource) {
+        requireDownload(actor, resource);
+        if (!actor.hasPermission(resource, "READ_FINANCE")) throw new AccessDeniedException("Missing ledger permission");
     }
 
     private static void requireDownload(EduUserPrincipal actor, String resource) {

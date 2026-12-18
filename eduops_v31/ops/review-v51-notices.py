@@ -1,0 +1,201 @@
+"""Collect Ubuntu notices from immutable local images and verify V51 evidence offline."""
+import argparse
+import csv
+from hashlib import sha256
+import io
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+OPS = Path(__file__).resolve().parent
+runtime = runpy.run_path(str(OPS / "package-runtime-notices.py"))
+ROOT = runtime["ROOT"]
+APP = "application-notices-v51.zip"
+OS = "ubuntu-notices-v51.zip"
+
+
+def manifest(files):
+    return "".join(f"{sha256(data).hexdigest()}  {path}\n"
+                   for path, data in sorted(files.items())).encode()
+
+
+def checked_files(bundle):
+    with ZipFile(bundle) as archive:
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError("Duplicate archive entry")
+        files = {name: archive.read(name) for name in names}
+    hashes = files.pop("SHA256SUMS")
+    if hashes != manifest(files):
+        raise ValueError("Archive contents differ from the manifest")
+    return files
+
+
+def verify_maven_files(files, entries):
+    # Compare against the separately retained V51 inventory, even if the ZIP was rehashed.
+    reference = ROOT / "1215"
+    original = json.loads((reference / "backend-notices.json").read_bytes())
+    if {e["purl"]: e for e in entries} != {e["purl"]: e for e in original}:
+        raise ValueError("Maven inventory differs from reviewed V51 snapshot")
+    expected = {}
+    for entry in original:
+        jar = entry["purl"].rsplit("/", 1)[1].replace("@", "-") + ".jar"
+        for path, digest in entry["embeddedSha256"].items():
+            expected[f"maven/{jar}/{path}"] = digest
+    for name in ("source-review.json", "curvesapi-BSD.txt", "client_java-LICENSE.txt",
+                 "client_java-NOTICE.txt", "SparseBitSet-LICENSE.txt", "protobuf-LICENSE.txt"):
+        expected[f"evidence/{name}"] = sha256((reference / name).read_bytes()).hexdigest()
+    actual = {path: sha256(data).hexdigest() for path, data in files.items()
+              if path.startswith(("maven/", "evidence/"))}
+    for path in sorted(expected.keys() | actual.keys()):
+        if expected.get(path) != actual.get(path):
+            raise ValueError(f"Maven evidence mismatch: {path}")
+
+
+def verify_app(files):
+    components = json.loads(files["application.cdx.json"])["components"]
+    entries = json.loads(files["backend-notices.json"])
+    backend = {entry["purl"]: entry for entry in entries}
+    headers = set(files["web/THIRD-PARTY-NOTICES.txt"].decode().splitlines())
+    if (not entries or len(entries) != len(backend) or len(entries) >= len(components)
+            or len({item["purl"] for item in components}) != len(components)):
+        raise ValueError("Incomplete or duplicate application inventory")
+    for item in components:
+        purl = item["purl"]
+        licenses = [lic["license"]["name"] for lic in item["licenses"]]
+        if not licenses or not all(licenses):
+            raise ValueError("Missing license declarations")
+        if purl.startswith("pkg:npm/"):
+            name = purl[8:].replace("%40", "@")
+            if f"{name} ({licenses[0]})" not in headers:
+                raise ValueError(f"Missing web notice: {name}")
+        else:
+            entry = backend.pop(purl, None)
+            if (not purl.startswith("pkg:maven/") or not entry or entry["declared"] != licenses
+                    or {"alg": "SHA-256", "content": entry["jarSha256"]} not in item["hashes"]):
+                raise ValueError(f"Backend notice mismatch: {purl}")
+    if backend:
+        raise ValueError("Unmatched backend notices")
+    verify_maven_files(files, entries)
+    return len(components)
+
+
+def collect_images(app, db, *, rollback=None):
+    files, images = {}, {}
+    targets = {"app": app, "db": db}
+    if rollback:
+        targets["rollback"] = rollback
+    for service, tag in targets.items():
+        identity = subprocess.check_output(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()
+        if service == "rollback":
+            docs = runtime["collect"](identity, "cd /usr/share; tar chf - doc/*/copyright common-licenses/*")
+            files.update({"rollback/" + k: v for k, v in docs.items()})
+        else:
+            runtime["add_runtime"](files, service, identity)
+        cmd = ["docker", "run", "--rm", "--network", "none", "--read-only", "--pull=never",
+               "--entrypoint", "sh", identity, "-ec"]
+        release = subprocess.check_output(cmd + ['. /etc/os-release; echo "$ID-$VERSION_CODENAME"'],
+                                          text=True).strip()
+        if not valid_release(service, release):
+            raise ValueError(f"Unexpected OS for {service}")
+        query = "dpkg-query -W -f='${Package}\\t${Version}\\t${Architecture}\\t${db:Status-Status}\\n'"
+        packages = []
+        for line in subprocess.check_output(cmd + [query], text=True).splitlines():
+            name, version, arch, status = line.split("\t")
+            if status == "installed":
+                packages.append(dict(name=name, version=version, architecture=arch,
+                                     copyright=f"{service}/doc/{name}/copyright"))
+        images[service] = dict(image=tag, id=identity, os=release, packages=packages)
+    files["images.json"] = json.dumps(images, indent=2).encode()
+    verify_images(files)
+    files["SHA256SUMS"] = manifest(files)
+    return files
+
+
+def valid_release(service, release):
+    if service == "app":
+        return release.startswith("ubuntu-")
+    return release == {"db": "ubuntu-noble", "rollback": "debian-bookworm"}[service]
+
+
+def verify_images(files):
+    images = json.loads(files["images.json"])
+    if (set(images) not in ({"app", "db"}, {"app", "db", "rollback"})
+            or not all(valid_release(k, v["os"]) for k, v in images.items())):
+        raise ValueError("Expected application and Noble database")
+    for service, image in images.items():
+        if not re.fullmatch("sha256:[0-9a-f]{64}", image["id"]) or not image["packages"]:
+            raise ValueError("Missing image identity or inventory")
+        seen = set()
+        for item in image["packages"]:
+            key = (item["name"], item["architecture"])
+            path = f"{service}/doc/{item['name']}/copyright"
+            if (key in seen or not item["version"] or item["copyright"] != path
+                    or not files.get(path, b"").strip()):
+                raise ValueError(f"Invalid package notice: {path}")
+            seen.add(key)
+    if not files["jre/NOTICE"].strip():
+        raise ValueError("Empty JRE notice")
+    for line in (ROOT / "1215/runtime/licenses/jre-docs.txt").read_text().splitlines():
+        checksum, name = line.split()
+        if sha256(files["jre/" + name]).hexdigest() != checksum:
+            raise ValueError(name)
+    return {key: len(value["packages"]) for key, value in images.items()}
+
+
+def pending_modules():
+    folder = ROOT / "1216-notices"
+    with (folder / "go-pending.csv").open(encoding="utf-8-sig", newline="") as stream:
+        pending = {(r["module"], r["version"]): r for r in csv.DictReader(stream)}
+    with ZipFile(folder / "runtime-notices-v51.zip") as archive:
+        rows = csv.DictReader(io.StringIO(archive.read("inventory.csv").decode("utf-8-sig")))
+        groups = {key: [] for key in pending}
+        for row in rows:
+            key = row["package"], row["version"]
+            if row["type"] == "gobinary" and key in groups:
+                groups[key].append((row["service"], row["target"]))
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["service", "target", "module", "version", "status"])
+    for key, entries in sorted(groups.items()):
+        if len(entries) != int(pending[key]["rows"]):
+            raise ValueError(f"Unmatched Go inventory: {key}")
+        for service, target in sorted(entries):
+            writer.writerow([service, target, *key, pending[key]["status"]])
+    return out.getvalue().encode("utf-8-sig")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--collect", nargs=3, metavar=("APP_ZIP", "APP_IMAGE", "DB_IMAGE"))
+    args = parser.parse_args()
+    folder = args.folder
+    if args.collect:
+        app, app_image, db_image = args.collect
+        verify_app(checked_files(app))
+        files = collect_images(app_image, db_image)
+        pending = pending_modules()
+        folder.mkdir(parents=True, exist_ok=False)
+        (folder / APP).write_bytes(Path(app).read_bytes())
+        with ZipFile(folder / OS, "x") as bundle:
+            for name, data in sorted(files.items()):
+                bundle.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
+        (folder / "go-review.csv").write_bytes(pending)
+        (folder / "SHA256SUMS").write_bytes(manifest(
+            {name: (folder / name).read_bytes() for name in (APP, OS, "go-review.csv")}))
+    if (folder / "SHA256SUMS").read_bytes() != manifest(
+            {name: (folder / name).read_bytes() for name in (APP, OS, "go-review.csv")}):
+        raise ValueError("Review evidence checksum mismatch")
+    if (folder / "go-review.csv").read_bytes() != pending_modules():
+        raise ValueError("Go review list changed")
+    print("App components:", verify_app(checked_files(folder / APP)),
+          "OS packages:", verify_images(checked_files(folder / OS)))
+
+
+if __name__ == "__main__":
+    main()

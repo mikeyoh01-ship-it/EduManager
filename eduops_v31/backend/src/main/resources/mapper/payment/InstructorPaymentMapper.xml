@@ -217,11 +217,14 @@
         assignment.run_id = run.id AND assignment.deleted_at IS NULL
         AND UPPER(BTRIM(assignment.status)) NOT IN ('CANCELLED', 'CANCELED', '취소')
     </sql>
+    <select id="lockRun" resultType="int">
+        SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(CAST(#{runId} AS text), 1))
+    </select>
     <select id="runs" resultMap="runOption">
         SELECT run.id, org.name AS organization_name, run.course_name, run.business_year, run.season_code,
             run.start_date, run.end_date, run.time_slot
         <include refid="eligibleRun"/>
-        WHERE run.deleted_at IS NULL AND run.status &lt;&gt; 'CANCELLED' AND org.active
+        WHERE run.deleted_at IS NULL AND run.status NOT IN ('CANCELLED', 'CLOSED') AND org.active
         <include refid="editableOrganization"/>
         AND EXISTS (SELECT 1 FROM edu.assignment assignment JOIN edu.payee payee ON payee.instructor_id = assignment.instructor_id
             WHERE <include refid="eligibleAssignment"/> AND payee.active)
@@ -232,7 +235,7 @@
         <include refid="eligibleRun"/>
         JOIN edu.assignment assignment ON <include refid="eligibleAssignment"/>
         JOIN edu.payee payee ON payee.instructor_id = assignment.instructor_id AND payee.active
-        WHERE run.id = #{runId} AND run.deleted_at IS NULL AND run.status &lt;&gt; 'CANCELLED' AND org.active
+        WHERE run.id = #{runId} AND run.deleted_at IS NULL AND run.status NOT IN ('CANCELLED', 'CLOSED') AND org.active
         <include refid="editableOrganization"/>
         ORDER BY name, payee.id
     </select>
@@ -273,7 +276,7 @@
             run.course_name, run.start_date, run.end_date
         <include refid="eligibleRun"/>
         JOIN edu.payee payee ON payee.id = #{draft.payeeId} AND payee.active
-        WHERE run.id = #{draft.runId} AND run.deleted_at IS NULL AND run.status &lt;&gt; 'CANCELLED' AND org.active
+        WHERE run.id = #{draft.runId} AND run.deleted_at IS NULL AND run.status NOT IN ('CANCELLED', 'CLOSED') AND org.active
         <include refid="editableOrganization"/>
         AND EXISTS (SELECT 1 FROM edu.assignment assignment
             WHERE <include refid="eligibleAssignment"/> AND assignment.instructor_id = payee.instructor_id)

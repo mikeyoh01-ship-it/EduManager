@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface InstructorPaymentMapper {
+    int lockRun(@Param("runId") UUID runId);
     boolean hasMatchingDraft(@Param("scope") Scope scope, @Param("draft") Draft draft);
     List<Row> findPage(@Param("filter") Filter filter, @Param("finance") boolean finance,
             @Param("sortField") String sortField, @Param("ascending") boolean ascending,

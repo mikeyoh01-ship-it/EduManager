@@ -33,3 +33,39 @@ tests:
       - eval_time: 3m30s
         alertname: EduOpsTargetDown
         exp_alerts: []
+  - interval: 30s
+    input_series:
+      - series: 'up{job="postgres",instance="postgres-exporter:9187"}'
+        values: '1 1 1 1 1 1 1 0 0 0'
+      - series: 'pg_up{job="postgres",instance="postgres-exporter:9187"}'
+        values: '1 stale 1 stale _ _ 1 stale _ _'
+      - series: 'up{job="postgres",instance="secondary:9187"}'
+        values: '1+0x9'
+      - series: 'pg_up{job="postgres",instance="secondary:9187"}'
+        values: '1+0x9'
+    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: EduOpsPostgresMetricMissing
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EduOpsPostgresMetricMissing
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: EduOpsPostgresMetricMissing
+        exp_alerts:
+          - exp_labels: {job: postgres, instance: 'postgres-exporter:9187', severity: critical}
+            exp_annotations: {summary: 'PostgreSQL pg_up metric missing on postgres-exporter:9187'}
+      - eval_time: 2m30s
+        alertname: EduOpsPostgresUnavailable
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EduOpsPostgresMetricMissing
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: EduOpsPostgresMetricMissing
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: EduOpsTargetDown
+        exp_alerts:
+          - exp_labels: {job: postgres, instance: 'postgres-exporter:9187', severity: critical}
+            exp_annotations: {summary: 'postgres metrics unavailable on postgres-exporter:9187'}

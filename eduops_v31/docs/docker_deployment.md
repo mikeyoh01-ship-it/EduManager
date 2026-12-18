@@ -5,7 +5,7 @@
 
 프로젝트 루트에서 PowerShell로 실행한다. 아래 검사는 운영 DB에 연결하지 않는다. 로컬에 `postgres:17-bookworm` 이미지가 있어야 한다.
 
-검수용 OpenBao와 ClamAV를 먼저 준비한다. OpenBao는 공식 2.7.3 이미지에 Alpine 패키지 갱신을 적용하고 ClamAV는 공식 1.5.5 이미지의 다이제스트를 사용한다. 운영 Compose의 이미지 선택은 별도다.
+검수용 OpenBao와 ClamAV를 먼저 준비한다. OpenBao는 공식 2.7.4 이미지에 Alpine 패키지 갱신을 적용하고 ClamAV는 공식 1.5.5 이미지의 다이제스트를 사용한다. 운영 Compose의 이미지 선택은 별도다.
 
 ```powershell
 $clam = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd'
@@ -104,6 +104,27 @@ docker build -f ops/docker/Dockerfile.db-bookworm -t eduops-db:qa-v51 .
 ```
 
 스크립트는 내부망에 임시 서비스를 만들고 합성 자격증명으로 V51 마이그레이션, 실행 계정의 DDL 제한, 준비 상태, Apache 화면과 CSRF 응답을 확인한다. 호스트 포트를 공개하지 않는다. 검증 후 임시 컨테이너와 네트워크를 정리하며 빌드한 이미지는 남긴다. [검사 범위와 인수 조건](release_review_v51.md)을 확인한다.
+
+### 일반 배포 이미지의 업무 API 회귀 검사
+
+`-ApiOnly`와 검사 종류 한 가지를 함께 지정한다. 매번 별도의 임시 DB가 생성된다. 일반 앱 이미지에 Python을 추가하지 않고 별도 클라이언트에서 합성 요청을 보낸다. 브라우저 조작과 HTTPS 검사는 별도 절차로 수행한다.
+
+```powershell
+docker pull python:3.12-bookworm
+docker build -f ops/docker/Dockerfile.db-noble -t eduops-db:noble-transfer .
+$images = @{
+    AppImage = 'eduops-app:qa-v51'
+    WebImage = 'eduops-web:qa-v51'
+    DbImage = 'eduops-db:noble-transfer'
+    BaoImage = 'eduops-bao:review-v51-p1'
+}
+foreach ($review in 'RoleReview','BusinessReview','PaymentReview','TaxReview','RenewalReview') {
+    $mode = @{ $review = $true }
+    ./ops/docker/verify-images.ps1 @images -ApiOnly @mode
+}
+```
+
+각각 교육·출력 권한, 교재·강사·계약·지급 초안, 지급·정정 원장, 세무 검토·납부, 갱신 인계를 확인한다. 복귀 후보의 경우 `DbImage`에 해당 Bookworm 태그를 지정한다.
 
 ### 일반 배포와 이관 검토 이미지 분리
 
@@ -493,7 +514,8 @@ DB 관리자, 앱, 마이그레이션 계정의 비밀번호 파일은 서로 �
 | 내부망 | edge, data, metrics, transit은 내부망이다. DB는 data에만, OpenBao는 transit에만 연결한다. transit에는 앱과 OpenBao만 연결한다. |
 | OpenBao | BAO_ADDR은 https://bao:8200, BAO_CACERT는 /openbao/tls/ca.crt이며 secrets/bao-tls와 openbao.hcl을 지정한 위치에 읽기 전용으로 연결한다. |
 | 설정 파일 | openbao.hcl, application-container.yml, prometheus.yml, eduops.rules.yml이 모두 읽을 수 있는 파일이며 비어 있지 않다. |
-| DB 비밀번호 | 관리자·앱·마이그레이션·모니터링 계정의 비밀번호는 앞뒤 공백을 제외한 값이 비어 있지 않고 서로 다르다. |
+| 비밀번호 분리 | DB 관리자·앱·마이그레이션·모니터링 계정과 Grafana 관리자 비밀번호는 앞뒤 공백을 제외한 값이 모두 달라야 한다. |
+| 인증 파일 형식 | 위 비밀번호와 OpenBao 역할 ID·시크릿 ID는 한 줄로 저장한다. 마지막 LF 또는 CRLF는 허용한다. 공백뿐인 값, NUL 문자, 앞뒤 공백 제거 후 `REPLACE_`로 시작하는 값은 차단한다. |
 | 백업 | DB의 실제 쓰기 경로가 점검한 `BACKUP_DIR/pgbackrest-${DB_VARIANT}`와 일치하고 pgBackRest 설정 파일은 읽기 전용 |
 | 일반 앱 | `eduops-app` 이미지, 이관 검토 빌드·루트·전용 마운트 제외, 읽기 전용 루트, 권한 상승 방지 및 추가 권한 없음 |
 | 일반 실행 | `secrets/app` 읽기 전용, DB 계정과 Flyway 초기 SQL에 마이그레이션용 재정의 없음 |
@@ -531,6 +553,19 @@ sudo docker compose -f compose.yaml -f compose.backup.yaml exec -u postgres db p
 sudo bash ./backup.sh full
 ```
 주 1회 full, 매일 diff, WAL 지속. 호스트 systemd timer로 실행하며 백업 실패 경보를 연결한다. restic은 호스트에서 독립 저장소에 암호화된 appfiles의 일관된 export, OpenBao Raft snapshot, 설정 파일을 백업한다. OpenBao snapshot은 별도 최소 권한 토큰으로 `bao operator raft snapshot save` 실행 후 안전한 경로로 추출(운영 키를 CLI 로그/컨테이너 레이어에 남기지 않음). appfiles는 쓰기 중지/일관성 스냅샷을 사용하고 임시 export는 제한된 암호화 경로에서 파기한다. 백업 암호와 unseal share는 별도 오프라인 관리. 키 순환 시 즉시 snapshot. 파일/DB/키 백업 세대와 복구 지점의 정합성 대조. 월 1회 격리 서버에서 pgBackRest PITR, OpenBao 복구/unseal, 파일 복원 후 샘플 복호화까지 검증. 실제 데이터 복구는 운영 볼륨에 직접 덮어쓰지 않는다. RPO/RTO는 V3.0 목표 유지, 실측 확정.
+
+### 예약 백업 실패와 복구 검증
+
+`backup.sh`는 예제와 같은 형식으로 `[global]`에 `repo1-cipher-type=aes-256-cbc`와 `repo1-cipher-pass`가 각각 한 번 존재하는지 확인한다. 빈 암호와 `REPLACE_` 예시 값은 차단한다. 호스트와 DB 컨테이너의 설정 파일도 장치 번호와 inode가 일치해야 한다. 이 검사는 파일 형식과 연결 상태를 확인하며 실제 복호화는 복구 훈련에서 확인한다.
+
+| 장애 | 대응 및 재개 조건 |
+|---|---|
+| 설정 또는 저장소 불일치 | 예약 작업의 실패 경보를 유지한다. 마운트 상태와 최근 설정 교체 이력을 확인한다. 기존 저장소와 암호를 보존하고 승인된 절차로 DB 마운트를 바로잡은 후 사전 점검과 백업을 다시 수행한다. |
+| pgBackRest check 또는 backup 실패 | 마지막 정상 백업 시각과 WAL 보관 상태, 장치 여유 공간, 쓰기 권한을 확인한다. WAL 누적과 복구 목표 초과 위험을 운영 담당자에게 알린다. 원인 해소 후 실패한 단계부터 전체 결과를 확인한다. |
+| info 실패 | 백업 생성 여부가 미확인 상태다. 저장소 접근 복구 후 info에서 최신 백업의 완료 시각과 유형을 확인하고 누락 시 재실행한다. |
+| 복구 시험 실패 | 전환을 보류하고 원본과 백업 세대를 보존한다. 격리 볼륨에서 DB 복구 지점, Raft 스냅샷, 파일 세대를 대조하고 첨부파일 복호화까지 다시 검증한다. |
+
+격리 훈련의 두 DB 복구 지점에서 각각 승격 후 시험 테이블을 만들어 행을 기록하고 트랜잭션을 취소한다. 테이블이 남거나 쓰기가 실패하면 훈련을 중단한다. 이 검사는 PostgreSQL 관리자 권한으로 실행하며 앱 계정의 쓰기 권한은 별도 인수 항목이다. 장애 기록에는 실패 단계와 시각, 마지막 정상 복구 지점, 재검증 결과만 남기고 암호와 설정 원문은 제외한다.
 
 ## 7. 버전 교체 및 롤백
 

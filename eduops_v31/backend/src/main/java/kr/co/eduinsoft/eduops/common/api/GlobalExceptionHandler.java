@@ -1,6 +1,5 @@
 package kr.co.eduinsoft.eduops.common.api;
 
-import jakarta.servlet.http.HttpServletRequest;
 import kr.co.eduinsoft.eduops.common.integration.OpenBaoTransitClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,7 +66,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation requestId={}", currentRequestId(), ex);
+        log.warn("Data integrity violation requestId={} type={}", currentRequestId(), ex.getClass().getName());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiErrorResponse("DATA_CONFLICT", "데이터 제약 조건 또는 중복으로 저장할 수 없습니다.", Map.of(), currentRequestId()));
     }
@@ -79,8 +78,9 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
-        log.error("Unhandled error path={} requestId={}", request.getRequestURI(), currentRequestId(), ex);
+    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception ex) {
+        // Exception messages and nested database causes can contain submitted values.
+        log.error("Unhandled error requestId={} type={}", currentRequestId(), ex.getClass().getName());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ApiErrorResponse("INTERNAL_ERROR", "요청 처리 중 오류가 발생했습니다.", Map.of(), currentRequestId()));
     }
