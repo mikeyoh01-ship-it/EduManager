@@ -2615,6 +2615,12 @@ class AuthAndRbacIntegrationTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
             mockMvc.perform(get(dashboard).session(viewer)).andExpect(status().isForbidden());
             String financeDashboard = "/api/dashboard/education-finance";
+            jdbcTemplate.update("UPDATE edu.course_run SET owner_id = ? WHERE id = ?", adminId, delayed);
+            UUID followUp = UUID.randomUUID();
+            jdbcTemplate.update("""
+                    INSERT INTO edu.task (id, run_id, task_type, due_date, owner_id, status, dedup_key)
+                    VALUES (?, ?, 'PAYMENT_RECEIPT', CURRENT_DATE, ?, 'PLANNED', ?)
+                    """, followUp, delayed, adminId, "CONTRACT_DEADLINE:" + delayed + ":PAYMENT_RECEIPT");
             mockMvc.perform(get(financeDashboard).session(admin).param("year", "2026").param("season", "WINTER"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.revenue").value("999999999999999999"))
@@ -2623,7 +2629,22 @@ class AuthAndRbacIntegrationTest {
                     .andExpect(jsonPath("$.missingContractedInstructorFeeCount").value(3))
                     .andExpect(jsonPath("$.settlementDelayedCount").value(1))
                     .andExpect(jsonPath("$.unsettledCount").value(3))
+                    .andExpect(jsonPath("$.myUnsettledCount").value(1))
+                    .andExpect(jsonPath("$.myUnpaidCount").doesNotExist())
                     .andExpect(jsonPath("$.unpaidCount").doesNotExist());
+            mockMvc.perform(get(endpoint).session(admin).param("mine", "true").param("issue", "UNSETTLED"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                    .andExpect(jsonPath("$.rows[0].id").value(delayed.toString()))
+                    .andExpect(jsonPath("$.rows[0].followUpStatus").value("PLANNED"));
+            mockMvc.perform(patch("/api/tasks/" + followUp).session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"version\":0,\"status\":\"COMPLETED\"}")).andExpect(status().is2xxSuccessful());
+            mockMvc.perform(get(endpoint).session(admin).param("mine", "true").param("issue", "UNSETTLED"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))
+                    .andExpect(jsonPath("$.rows[0].followUpStatus").value("COMPLETED"));
+            var mineCsv = mockMvc.perform(get(endpoint + "/export").session(admin).param("mine", "true")
+                            .param("issue", "UNSETTLED").param("columns", "courseName"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(mineCsv).contains("가상 지연").doesNotContain("가상 미확정", "가상 기한 전");
             mockMvc.perform(get(endpoint).session(admin).param("keyword", keyword).param("issue", "UNSETTLED"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(3));
             mockMvc.perform(get(endpoint).session(admin).param("issue", "UNPAID")).andExpect(status().isForbidden());
@@ -2726,6 +2747,7 @@ class AuthAndRbacIntegrationTest {
                     """, org)).isEqualTo(2);
             mockMvc.perform(get(financeDashboard).session(admin).param("year", "2026").param("season", "WINTER"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.settlementDelayedCount").value(0))
+                    .andExpect(jsonPath("$.myUnsettledCount").value(0))
                     .andExpect(jsonPath("$.revenue").value("600"))
                     .andExpect(jsonPath("$.contractedInstructorFee").value("400"))
                     .andExpect(jsonPath("$.missingRevenueCount").value(2))
@@ -2851,10 +2873,16 @@ class AuthAndRbacIntegrationTest {
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(csv).contains("\"190\",\"부분 지급\"");
             String metrics = "/api/dashboard/education-finance";
+            jdbcTemplate.update("UPDATE edu.course_run SET owner_id = ? WHERE id = ?", superAdminId, run);
             mockMvc.perform(get(metrics).session(closer).param("year", "2026").param("season", "WINTER"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.unpaidCount").value(1))
+                    .andExpect(jsonPath("$.myUnpaidCount").value(1))
                     .andExpect(jsonPath("$.bookMismatchCount").value(1))
                     .andExpect(jsonPath("$.paymentMismatchCount").value(0));
+            jdbcTemplate.update("UPDATE edu.course_run SET owner_id = ? WHERE id = ?", adminId, run);
+            mockMvc.perform(get(metrics).session(closer).param("year", "2026").param("season", "WINTER"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.myUnpaidCount").value(0))
+                    .andExpect(jsonPath("$.unpaidCount").value(1));
             for (String issue : List.of("UNPAID", "BOOK_MISMATCH")) {
                 mockMvc.perform(get(list).session(closer).param("issue", issue).param("year", "2026").param("season", "WINTER"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1))

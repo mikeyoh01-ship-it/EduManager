@@ -95,7 +95,7 @@ public class CourseRunService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<CourseRunSummary> search(EduUserPrincipal actor, Integer year, String season,
-            String keyword, int page, int size, boolean settlementDelayedOnly, String issue, UUID organizationId, String sort) {
+            String keyword, int page, int size, boolean settlementDelayedOnly, boolean mine, String issue, UUID organizationId, String sort) {
         boolean global = hasGlobalAccess(actor);
         boolean finance = actor.hasPermission("COURSE_RUN", "READ_FINANCE");
         String source = issueSource(issue);
@@ -107,7 +107,7 @@ public class CourseRunService {
         }
         String term = keyword == null ? "" : keyword.strip();
         int limit = switch (size) { case 0 -> maxRows; case 20, 30, 50, 100 -> size; default -> 20; };
-        long count = mapper.count(actor.getId(), global, year, season, term, settlementDelayedOnly, issue, organizationId);
+        long count = mapper.count(actor.getId(), global, year, season, term, settlementDelayedOnly, mine, issue, organizationId);
         if (size == 0 && count > maxRows) throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "FULL_QUERY_LIMIT_EXCEEDED", "전체 조회 한도를 초과했습니다. 검색어 또는 페이지를 사용하세요.");
         int effectivePage = size == 0 ? 1 : Math.max(1, page);
@@ -117,14 +117,15 @@ public class CourseRunService {
             default -> "businessYear,desc";
         };
         List<CourseRunSummary> rows = mapper.findPage(actor.getId(), global, actor.hasPermission("INSTRUCTOR", "READ"),
+                actor.hasPermission("TASK", "READ"),
                 finance && actor.hasPermission("BOOK_ORDER", "READ") && actor.hasPermission("BOOK_ORDER", "READ_FINANCE"),
                 finance && actor.hasPermission("INSTRUCTOR_PAYMENT", "READ") && actor.hasPermission("INSTRUCTOR_PAYMENT", "READ_FINANCE"),
                 finance, year, season, term,
-                settlementDelayedOnly, issue, organizationId, order, limit, (long) (effectivePage - 1) * limit);
+                settlementDelayedOnly, mine, issue, organizationId, order, limit, (long) (effectivePage - 1) * limit);
         Map<String, Object> totals = new LinkedHashMap<>();
         Map<String, Long> missingCounts = Map.of();
         if (finance) {
-            var summary = mapper.summarizeFinance(actor.getId(), global, false, false, year, season, term, settlementDelayedOnly, issue, organizationId);
+            var summary = mapper.summarizeFinance(actor.getId(), global, false, false, year, season, term, settlementDelayedOnly, mine, issue, organizationId);
             totals.put("revenue", summary.revenue());
             totals.put("contractedInstructorFee", summary.contractedInstructorFee());
             missingCounts = Map.of("revenue", summary.missingRevenueCount(),
@@ -137,7 +138,7 @@ public class CourseRunService {
     @Transactional(readOnly = true)
     public long countSettlementDelays(EduUserPrincipal actor, Integer year, String season) {
         requireDashboardFinance(actor);
-        return mapper.count(actor.getId(), hasGlobalAccess(actor), year, season, "", true, "", null);
+        return mapper.count(actor.getId(), hasGlobalAccess(actor), year, season, "", true, false, "", null);
     }
 
     @Transactional(readOnly = true)
@@ -145,7 +146,7 @@ public class CourseRunService {
         requireDashboardFinance(actor);
         return mapper.summarizeFinance(actor.getId(), hasGlobalAccess(actor),
                 canReadLedger(actor, "BOOK_ORDER"), canReadLedger(actor, "INSTRUCTOR_PAYMENT"),
-                year, season, "", false, "", null);
+                year, season, "", false, false, "", null);
     }
 
     @Transactional(readOnly = true)

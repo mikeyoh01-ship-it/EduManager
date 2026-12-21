@@ -380,17 +380,24 @@ it('retries registration options without closing the education dialog', async ()
 it('대시보드 원장 필터와 전체 연도 조건을 적용하고 원장 다운로드 권한을 확인한다', async () => {
   vi.mocked(useAuth, { partial: true }).mockReturnValue({
     hasPermission: (resource, action) => resource === 'COURSE_RUN' ||
-      (resource === 'INSTRUCTOR_PAYMENT' && action !== 'DOWNLOAD'),
+      (resource === 'TASK' && action === 'READ') || (resource === 'INSTRUCTOR_PAYMENT' && action !== 'DOWNLOAD'),
   });
   const request = vi.mocked(apiRequest).mockResolvedValue({ seasons: [], organizations: [], courses: [],
-    rows: [{ id: 'ledger', courseName: '미지급 교육', status: 'ENDED' }], totalCount: 1 });
-  render(<MemoryRouter initialEntries={['/course-runs?year=all&season=WINTER&issue=UNPAID']}><CourseRunPage /></MemoryRouter>);
+    rows: [{ id: 'ledger', courseName: '미지급 교육', status: 'ENDED', followUpStatus: 'IN_PROGRESS' }], totalCount: 1 });
+  render(<MemoryRouter initialEntries={['/course-runs?year=all&season=WINTER&issue=UNPAID&mine=true']}><CourseRunPage /></MemoryRouter>);
   await screen.findByText('미지급 교육');
-  expect(request).toHaveBeenCalledWith('/api/course-runs?page=1&size=20&season=WINTER&issue=UNPAID', expect.anything());
+  expect(screen.getByText('강사료 지급 업무 · 진행')).toBeInTheDocument();
+  expect(screen.getByLabelText('내 담당 교육만')).toBeChecked();
+  expect(request).toHaveBeenCalledWith('/api/course-runs?page=1&size=20&season=WINTER&issue=UNPAID&mine=true', expect.anything());
   expect(screen.queryByText('CSV 다운로드')).toBeNull();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: '정산·원장 점검' }));
   fireEvent.click(await screen.findByTitle('전체 점검 항목'));
   expect(await screen.findByText('CSV 다운로드')).toBeInTheDocument();
+  expect(request).toHaveBeenCalledWith('/api/course-runs?page=1&size=20&season=WINTER&mine=true', expect.anything());
+  await act(async () => {
+    fireEvent.click(screen.getByLabelText('내 담당 교육만'));
+  });
+  expect(screen.getByLabelText('내 담당 교육만')).not.toBeChecked();
   expect(request).toHaveBeenCalledWith('/api/course-runs?page=1&size=20&season=WINTER', expect.anything());
 });
 

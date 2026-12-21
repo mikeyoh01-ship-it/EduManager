@@ -28,6 +28,7 @@
             <arg column="performance_certificate_status" javaType="java.lang.String"/>
             <arg column="confirmed_book_cost" javaType="java.lang.String"/>
             <arg column="payment_ledger_status" javaType="java.lang.String"/>
+            <arg column="follow_up_status" javaType="java.lang.String"/>
         </constructor>
     </resultMap>
     <sql id="Scope">
@@ -87,6 +88,7 @@
             <if test="businessYear != null">AND cr.business_year = #{businessYear}</if>
             <if test="seasonCode != null and seasonCode != ''">AND cr.season_code = #{seasonCode}</if>
             <if test="settlementDelayedOnly">AND <include refid="SettlementDelayed"/></if>
+            <if test="mine">AND cr.owner_id = #{userId}</if>
             <if test="issue == 'UNSETTLED'">AND <include refid="unsettled"/></if>
             <if test="issue == 'UNPAID'">AND <include refid="unpaid"/></if>
             <if test="issue == 'PAYMENT_MISMATCH'">AND <include refid="paymentMismatch"/></if>
@@ -140,7 +142,17 @@
                 <include refid="paymentLedgerStatus"/>
             </when>
             <otherwise>NULL::text</otherwise>
-        </choose> AS payment_ledger_status
+        </choose> AS payment_ledger_status,
+        <choose>
+            <when test="_parameter.containsKey('readTasks') and readTasks and (issue == 'UNSETTLED' or issue == 'UNPAID')">
+                (SELECT t.status FROM edu.task t
+                 WHERE t.run_id = cr.id AND t.task_type =
+                     <choose><when test="issue == 'UNSETTLED'">'PAYMENT_RECEIPT'</when>
+                     <otherwise>'INSTRUCTOR_PAYMENT_DUE'</otherwise></choose>
+                   AND t.dedup_key = concat('CONTRACT_DEADLINE:', cr.id, ':', t.task_type))
+            </when>
+            <otherwise>NULL::text</otherwise>
+        </choose> AS follow_up_status
     </sql>
     <sql id="paymentLedgerStatus">
                 (SELECT CASE
@@ -223,6 +235,8 @@
             <arg column="unpaid_count" javaType="java.lang.Long"/>
             <arg column="payment_mismatch_count" javaType="java.lang.Long"/>
             <arg column="book_mismatch_count" javaType="java.lang.Long"/>
+            <arg column="my_unsettled_count" javaType="_long"/>
+            <arg column="my_unpaid_count" javaType="java.lang.Long"/>
         </constructor>
     </resultMap>
     <sql id="EducationFinanceAmounts">
@@ -246,7 +260,14 @@
                <choose>
                    <when test="countBooks">count(*) FILTER (WHERE <include refid="bookMismatch"/>)</when>
                    <otherwise>NULL::bigint</otherwise>
-               </choose> AS book_mismatch_count
+               </choose> AS book_mismatch_count,
+               count(*) FILTER (WHERE cr.owner_id = #{userId} AND <include refid="unsettled"/>) AS my_unsettled_count,
+               <choose>
+                   <when test="countPayments">
+                       count(*) FILTER (WHERE cr.owner_id = #{userId} AND <include refid="unpaid"/>)
+                   </when>
+                   <otherwise>NULL::bigint</otherwise>
+               </choose> AS my_unpaid_count
         FROM edu.course_run cr JOIN edu.organization org ON org.id = cr.organization_id
         <include refid="Filters"/>
     </select>

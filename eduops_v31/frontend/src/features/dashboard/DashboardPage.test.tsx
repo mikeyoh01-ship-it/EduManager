@@ -21,10 +21,14 @@ beforeEach(() => vi.resetAllMocks());
 it('점검 항목의 연도와 분기를 교육현황에 전달한다', async () => {
   vi.mocked(useAuth, { partial: true }).mockReturnValue({ hasPermission: () => true });
   vi.mocked(apiRequest).mockImplementation(async url => url.startsWith('/api/dashboard/education-finance?')
-    ? { unsettledCount: 4, unpaidCount: 3, paymentMismatchCount: 2, bookMismatchCount: 0 }
+    ? { myUnsettledCount: 2, myUnpaidCount: 1, unsettledCount: 4, unpaidCount: 3, paymentMismatchCount: 2, bookMismatchCount: 0 }
     : []);
   const { year, season } = currentEducationPeriod();
   render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+  expect(await screen.findByRole('link', { name: '미정산 2건' })).toHaveAttribute('href',
+    `/course-runs?year=${year}&season=${season}&issue=UNSETTLED&mine=true`);
+  expect(screen.getByRole('link', { name: '미지급 1건' })).toHaveAttribute('href',
+    `/course-runs?year=${year}&season=${season}&issue=UNPAID&mine=true`);
   for (const [label, issue] of [['종료 후 미정산', 'UNSETTLED'], ['종료 후 미지급', 'UNPAID'],
     ['지급 원장 불일치', 'PAYMENT_MISMATCH'], ['교재비 차이', 'BOOK_MISMATCH']]) {
     expect(await screen.findByRole('link', { name: label + ' 교육 보기' })).toHaveAttribute('href',
@@ -119,7 +123,7 @@ it('links the dashboard count to the same education period with the delay filter
   });
   const { year, season } = currentEducationPeriod();
   vi.mocked(apiRequest).mockResolvedValueOnce({
-    settlementDelayedCount: 3, unsettledCount: 5, unpaidCount: 1, paymentMismatchCount: 1, bookMismatchCount: 2,
+    settlementDelayedCount: 3, myUnsettledCount: 0, myUnpaidCount: 1, unsettledCount: 5, unpaidCount: 1, paymentMismatchCount: 1, bookMismatchCount: 2,
     revenue: '999999999999999999', contractedInstructorFee: '0',
     missingRevenueCount: 2, missingContractedInstructorFeeCount: 1,
   }).mockResolvedValueOnce([
@@ -139,6 +143,7 @@ it('links the dashboard count to the same education period with the delay filter
   );
   expect(apiRequest).toHaveBeenCalledWith(`/api/dashboard/education-finance?year=${year}&season=${season}`,
     expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(screen.queryByText('내 담당 교육 알림')).toBeNull();
   expect(screen.queryByText('종료 후 미지급')).toBeNull();
   expect(screen.queryByText('교재비 차이')).toBeNull();
   expect(screen.getByText('999,999,999,999,999,999')).toBeInTheDocument();

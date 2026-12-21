@@ -11,4 +11,4 @@ public record CourseRunSummary(UUID id, UUID organizationId, String organization
         BigDecimal contractedInstructorFee, BigDecimal plannedBookCost, Boolean settlementDelayed, String settlementStatus,
         String instructorNames, String ownerName, String invoiceStatus, String instructorPaymentStatus,
         String reportStatus, String contractStatus, String performanceCertificateStatus,
-        String confirmedBookCost, String paymentLedgerStatus) { }
+        String confirmedBookCost, String paymentLedgerStatus, String followUpStatus) { }

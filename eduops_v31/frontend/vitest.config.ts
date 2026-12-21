@@ -13,8 +13,10 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
-    // Keep local runs within the same concurrency and time budget as CI.
-    maxWorkers: 2,
+    // Avoid concurrent jsdom workers and process startup overhead on Windows.
+    ...(process.platform === 'win32'
+      ? { pool: 'threads' as const, maxWorkers: 1 }
+      : { maxWorkers: 2 }),
     testTimeout: 25000,
     globals: true,
     setupFiles: ['./src/test/setup.ts'],

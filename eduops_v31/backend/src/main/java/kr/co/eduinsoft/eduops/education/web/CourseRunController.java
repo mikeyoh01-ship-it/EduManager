@@ -50,6 +50,7 @@ public class CourseRunController {
             @RequestParam(required = false) @Pattern(regexp = "WINTER|FIRST_HALF|SUMMER|SECOND_HALF|UNCLASSIFIED") String season,
             @RequestParam(defaultValue = "") @Size(max = 200) String keyword,
             @RequestParam(defaultValue = "false") boolean settlementDelayedOnly,
+            @RequestParam(defaultValue = "false") boolean mine,
             @RequestParam(defaultValue = "") @Pattern(regexp = "|UNSETTLED|UNPAID|PAYMENT_MISMATCH|BOOK_MISMATCH") String issue,
             @RequestParam(required = false) UUID organizationId,
             @RequestParam(defaultValue = "businessYear,desc") String sort,
@@ -58,7 +59,7 @@ public class CourseRunController {
             throw new org.springframework.security.access.AccessDeniedException("Missing ledger download permission");
         }
         csv.export(actor, GridReport.COURSE_RUN, organizationId == null ? null : "ORGANIZATION_HISTORY",
-                columns, response, (page, size) -> list(actor, year, season, keyword, page, size, settlementDelayedOnly, issue, organizationId, sort));
+                columns, response, (page, size) -> list(actor, year, season, keyword, page, size, settlementDelayedOnly, mine, issue, organizationId, sort));
     }
 
     @GetMapping
@@ -70,10 +71,11 @@ public class CourseRunController {
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "false") boolean settlementDelayedOnly,
+            @RequestParam(defaultValue = "false") boolean mine,
             @RequestParam(defaultValue = "") @Pattern(regexp = "|UNSETTLED|UNPAID|PAYMENT_MISMATCH|BOOK_MISMATCH") String issue,
             @RequestParam(required = false) UUID organizationId,
             @RequestParam(defaultValue = "businessYear,desc") String sort) {
-        return service.search(actor, year, season, keyword, page, size, settlementDelayedOnly, issue, organizationId, sort);
+        return service.search(actor, year, season, keyword, page, size, settlementDelayedOnly, mine, issue, organizationId, sort);
     }
 
     @GetMapping("/options")

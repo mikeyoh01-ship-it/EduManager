@@ -29,7 +29,11 @@ const documentStatuses: Record<string, string> = {
 function documentStatus(code: string | null) {
   return code?.trim() ? (Object.hasOwn(documentStatuses, code) ? documentStatuses[code] : code) : '미확인';
 }
+const followUpLabels: Record<string, string> = {
+  PLANNED: '예정', IN_PROGRESS: '진행', COMPLETED: '완료', UNKNOWN: '미확인', NOT_APPLICABLE: '해당 없음',
+};
 interface CourseRun {
+  followUpStatus: string | null;
   confirmedBookCost: string | null; paymentLedgerStatus: string | null;
   instructorNames: string | null; ownerName: string | null;
   invoiceStatus: string | null; instructorPaymentStatus: string | null;
@@ -145,6 +149,8 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     (source === 'COURSE_RUN' || (source === 'BOOK_ORDER' ? readBooks : readPayments)));
   const [issue, setIssue] = useState<string>(() => initialParams.get('issue') ?? '');
   const selectedIssue = issueOptions.find(option => option.value === issue);
+  const [mine, setMine] = useState(() => initialParams.get('mine') === 'true');
+  const followUp = selectedIssue?.value === 'UNSETTLED' ? '입금' : selectedIssue?.value === 'UNPAID' ? '강사료 지급' : '';
   const closeIssue = closing && statusEditor && readPayments ? paymentIssue(statusEditor) : '';
   const bookDifference = closing && readBooks && statusEditor?.confirmedBookCost != null &&
     Number.isSafeInteger(statusEditor.plannedBookCost) && String(statusEditor.plannedBookCost) !== statusEditor.confirmedBookCost;
@@ -185,6 +191,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
     if (organizationId) params.set('organizationId', organizationId);
     if (canFinance && settlementDelayedOnly) params.set('settlementDelayedOnly', 'true');
     if (selectedIssue) params.set('issue', selectedIssue.value);
+    if (mine) params.set('mine', 'true');
     setLoading(true); setListError('');
     apiRequest<ApiPageResponse<CourseRun>>(`${endpoint}?${params}`, { signal: controller.signal })
       .then((data) => {
@@ -201,7 +208,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [page, pageSize, sort, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId, selectedIssue]);
+  }, [page, pageSize, sort, year, season, search, refresh, canFinance, settlementDelayedOnly, organizationId, selectedIssue, mine]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -493,6 +500,9 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
       <Button size="small" onClick={() => void openSessions(row)}>회차</Button>
       <Button size="small" onClick={() => void openAssignments(row)}>강사</Button>
       </>}
+      {canReadDeadlines && followUp && <Tag color={row.followUpStatus === 'COMPLETED' ? 'green' : 'gold'}>
+        {followUp} 업무 · {row.followUpStatus ? followUpLabels[row.followUpStatus] ?? '미확인' : '기한 미등록'}
+      </Tag>}
       {canReadDeadlines && <Button size="small" onClick={() => setDeadlineRun(row)}>계약 기한</Button>}
       {canReadDeadlines && <Button size="small" onClick={() => setChecklistRun(row)}>체크리스트</Button>}
       {canReadEvidence && <Button size="small" onClick={() => setEvidenceRun(row)}>증빙</Button>}
@@ -532,14 +542,16 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
 
   return <>
     {checklistRun && <Modal open title={`${checklistRun.courseName} · 체크리스트`} width={960}
-      footer={null} onCancel={() => setChecklistRun(undefined)}>
+      footer={null} onCancel={() => { setChecklistRun(undefined); if (followUp) setRefresh(value => value + 1); }}>
       <TaskChecklistPage runId={checklistRun.id} />
     </Modal>}
     {canReadEvidence && evidenceRun && <CourseEvidenceModal runId={evidenceRun.id} courseName={evidenceRun.courseName}
       canUpload={hasPermission('ATTACHMENT', 'CREATE')} canDownload={hasPermission('ATTACHMENT', 'DOWNLOAD')}
       onClose={() => setEvidenceRun(undefined)} />}
     {deadlineRun && <ContractDeadlineModal runId={deadlineRun.id} courseName={deadlineRun.courseName}
-      canUpdate={hasPermission('TASK', 'UPDATE')} onClose={() => setDeadlineRun(undefined)} />}
+      canUpdate={hasPermission('TASK', 'UPDATE')} onClose={() => { setDeadlineRun(undefined); if (followUp) setRefresh(value => value + 1); }} />}
+    {canReadDeadlines && followUp && <Alert type="info" showIcon
+      message={`${followUp} 업무는 계약 기한에서 등록하고 체크리스트에서 처리 상태를 변경합니다. 실제 정산·지급 상태는 별도로 확인하세요.`} />}
     {error && <Alert type="error" showIcon message={error} />}
     {listError && <Alert type="error" showIcon message={listError}
       action={<Button size="small" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>다시 시도</Button>} />}
@@ -550,7 +562,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
         && (!selectedIssue || hasPermission(selectedIssue.source, 'DOWNLOAD'))}
       onExportCsv={onExportCsv}
       printFilters={[search && `검색어 ${search}`, year != null && `${year}년`, season !== 'all' && (listSeasons.get(season) ?? season),
-        canFinance && settlementDelayedOnly && '정산 지연', selectedIssue?.label]}
+        canFinance && settlementDelayedOnly && '정산 지연', selectedIssue?.label, mine && '내 담당 교육만']}
       columns={columns} rows={result?.rows ?? []} totalCount={result?.totalCount ?? 0}
       totals={result?.totals} missingCounts={result?.missingCounts}
       page={page} pageSize={pageSize} sort={sort} keyword={keyword} loading={loading} loadFailed={!!listError}
@@ -565,6 +577,7 @@ export function CourseRunPage({ organizationId }: { organizationId?: string }) {
         {canFinance && <Select aria-label="정산·원장 점검" style={{ minWidth: 165 }}
           value={selectedIssue?.value ?? ''} onChange={value => { setIssue(value); setPage(1); }}
           options={[{ value: '', label: '전체 점검 항목' }, ...issueOptions]} />}
+        <Checkbox checked={mine} onChange={event => { setMine(event.target.checked); setPage(1); }}>내 담당 교육만</Checkbox>
         {canFinance && <Checkbox checked={settlementDelayedOnly} onChange={(event) => {
           setSettlementDelayedOnly(event.target.checked);
           setPage(1);

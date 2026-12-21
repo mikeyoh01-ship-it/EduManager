@@ -15,6 +15,8 @@ interface EducationFinance {
   missingContractedInstructorFeeCount: number;
   settlementDelayedCount: number;
   unsettledCount: number;
+  myUnsettledCount: number;
+  myUnpaidCount: number | null;
   unpaidCount: number | null;
   paymentMismatchCount: number | null;
   bookMismatchCount: number | null;
@@ -93,6 +95,11 @@ export function DashboardPage() {
 
   const { value: finance, loading } = educationMetric;
   const count = finance?.settlementDelayedCount;
+  const myAlerts = [
+    { label: '미정산', value: 'UNSETTLED', total: finance?.myUnsettledCount },
+    { label: '미지급', value: 'UNPAID', total: hasPermission('INSTRUCTOR_PAYMENT', 'READ')
+      && hasPermission('INSTRUCTOR_PAYMENT', 'READ_FINANCE') ? finance?.myUnpaidCount : null },
+  ].filter(item => (item.total ?? 0) > 0);
   const platform = platformMetric.value;
   const books = bookMetric.value;
   const listParams = new URLSearchParams({ year: period.year === null ? 'all' : String(period.year),
@@ -115,6 +122,16 @@ export function DashboardPage() {
     {Object.entries({ education: educationMetric, platform: platformMetric, books: bookMetric }).map(([key, metric]) =>
       metric.error && <Alert key={key} type="error" showIcon message={metric.error}
         action={<Button size="small" onClick={metric.retry}>다시 시도</Button>} />)}
+    {yearValid && canReadEducation && myAlerts.length > 0 && <Alert type="warning" showIcon
+      message={<Space wrap>
+        <strong>내 담당 교육 알림</strong>
+        {myAlerts.map(({ label, value, total }) => {
+          const target = new URLSearchParams({ year: String(period.year ?? 'all'), season: period.season,
+            issue: value, mine: 'true' });
+          return <Link key={value} to={`/course-runs?${target}`}>{label} {total}건</Link>;
+        })}
+      </Space>}
+      description="선택한 기간에 종료된 교육입니다. 업무를 완료해도 정산·지급 내역이 반영될 때까지 표시됩니다." />}
     <Space wrap align="start">
       {canReadEducation && <>
       <Card size="small" loading={loading}>

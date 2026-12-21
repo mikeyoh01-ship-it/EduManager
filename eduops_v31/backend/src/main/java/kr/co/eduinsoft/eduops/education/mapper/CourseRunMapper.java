@@ -29,24 +29,24 @@ public interface CourseRunMapper {
     long count(@Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
             @Param("businessYear") Integer businessYear, @Param("seasonCode") String seasonCode,
             @Param("keyword") String keyword, @Param("settlementDelayedOnly") boolean settlementDelayedOnly,
-            @Param("issue") String issue,
+            @Param("mine") boolean mine, @Param("issue") String issue,
             @Param("organizationId") UUID organizationId);
     EducationFinanceSummary summarizeFinance(@Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
             @Param("countBooks") boolean countBooks, @Param("countPayments") boolean countPayments,
             @Param("businessYear") Integer businessYear, @Param("seasonCode") String seasonCode,
             @Param("keyword") String keyword, @Param("settlementDelayedOnly") boolean settlementDelayedOnly,
-            @Param("issue") String issue,
+            @Param("mine") boolean mine, @Param("issue") String issue,
             @Param("organizationId") UUID organizationId);
     List<EducationFinanceSummary.Period> compareFinanceSeasons(@Param("userId") UUID userId,
             @Param("globalAccess") boolean globalAccess, @Param("businessYear") int businessYear);
     List<EducationFinanceSummary.Year> compareFinanceYears(@Param("userId") UUID userId,
             @Param("globalAccess") boolean globalAccess, @Param("firstYear") int firstYear, @Param("lastYear") int lastYear);
     List<CourseRunSummary> findPage(@Param("userId") UUID userId, @Param("globalAccess") boolean globalAccess,
-            @Param("readInstructor") boolean readInstructor,
+            @Param("readInstructor") boolean readInstructor, @Param("readTasks") boolean readTasks,
             @Param("readBooks") boolean readBooks, @Param("readPayments") boolean readPayments,
             @Param("readFinance") boolean readFinance, @Param("businessYear") Integer businessYear,
             @Param("seasonCode") String seasonCode, @Param("keyword") String keyword,
-            @Param("settlementDelayedOnly") boolean settlementDelayedOnly, @Param("issue") String issue,
+            @Param("settlementDelayedOnly") boolean settlementDelayedOnly, @Param("mine") boolean mine, @Param("issue") String issue,
             @Param("organizationId") UUID organizationId,
             @Param("sort") String sort, @Param("limit") int limit, @Param("offset") long offset);
     boolean hasOrganizationAccess(@Param("organizationId") UUID organizationId, @Param("userId") UUID userId,
