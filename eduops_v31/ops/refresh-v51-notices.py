@@ -221,6 +221,34 @@ def verify_bao(bao):
     return pending
 
 
+SUPPLEMENTAL = {
+    "1221-alpine/apache-alpine-review.zip":
+        "b8d3cfa8558d8b103a46ef4dbb10fc359d4821c1c7ef70d518908c50b26cdbd8",
+    "1221-grafana/grafana-review.zip":
+        "22ad288b85da8548b9aa6a57a0a024c0804faca15a851f0f6a557ee207a9909a",
+    "1221-prom-restic/prom-restic-review.zip":
+        "720e7a5c908bc2cefde34c5a5f48a0c2e44cc1b9c030dc23c52095ae3b768294",
+}
+
+
+def supplemental_issues(root):
+    issues = []
+    for name, digest in SUPPLEMENTAL.items():
+        try:
+            data = (root / name).read_bytes()
+        except OSError:
+            issues.append(f"Supplemental notice unreadable: {name}")
+            continue
+        if sha256(data).hexdigest() != digest:
+            issues.append(f"Supplemental notice SHA-256 mismatch: {name}")
+            continue
+        try:
+            review["checked_files"](io.BytesIO(data))
+        except (OSError, BadZipFile, KeyError, ValueError, RuntimeError, zlib.error):
+            issues.append(f"Supplemental notice manifest or ZIP invalid: {name}")
+    return issues
+
+
 def notice_checks(archived, pending, web):
     modules = [f"OpenBao {module}: {status}" for module, status in pending]
     web_issues = [] if archived.strip() and archived == web else ["Web notice missing or different"]
@@ -301,6 +329,7 @@ if __name__ == "__main__":
             web = None
         modules, web_issues = notice_checks(archived, pending, web)
         checks = dict(scan=scan_issues, bundle=bundle_issues if args.verify_bundle else None,
+                      supplemental=supplemental_issues(review["ROOT"]),
                       jar=jar_issues if args.jar else None, modules=modules, web=web_issues)
         blockers = [issue for group in checks.values() if group for issue in group]
         for issue in blockers:

@@ -9,6 +9,7 @@ CHECKS = {
     "scan": "보관 이미지 취약점",
     "modules": "OpenBao 모듈 고지",
     "bundle": "고지 ZIP",
+    "supplemental": "12월 21일 추가 고지 ZIP",
     "jar": "백엔드 JAR",
     "web": "웹 고지문",
 }

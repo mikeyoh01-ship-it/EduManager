@@ -16,6 +16,36 @@ refresh = runpy.run_path(str(Path(__file__).resolve().parents[2] / "refresh-v51-
 current = review["ROOT"] / "1218-notices"
 
 
+class SupplementalNoticesTest(unittest.TestCase):
+    def test_december_21_archives(self):
+        self.assertEqual(refresh["supplemental_issues"](review["ROOT"]), [])
+
+    def test_reports_all_missing_and_changed_archives(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = list(refresh["SUPPLEMENTAL"])
+            changed = root / names[0]
+            changed.parent.mkdir()
+            changed.write_bytes(b"changed")
+            issues = refresh["supplemental_issues"](root)
+            self.assertEqual(len(issues), 3)
+            for name, issue in zip(names, issues):
+                self.assertIn(name, issue)
+            self.assertIn("SHA-256", issues[0])
+            self.assertIn("unreadable", issues[1])
+
+    def test_manifest_rejects_missing_and_modified_files(self):
+        for files in ({}, {"LICENSE": b"changed"}):
+            with self.subTest(files=files):
+                data = io.BytesIO()
+                with ZipFile(data, "w") as archive:
+                    archive.writestr("SHA256SUMS", review["manifest"]({"LICENSE": b"original"}))
+                    for name, content in files.items():
+                        archive.writestr(name, content)
+                with self.assertRaisesRegex(ValueError, "manifest"):
+                    review["checked_files"](data)
+
+
 class RefreshedNoticesTest(unittest.TestCase):
     def test_combined_check_reports_all_artifact_and_scan_blockers(self):
         with TemporaryDirectory() as directory:
@@ -33,6 +63,7 @@ class RefreshedNoticesTest(unittest.TestCase):
             self.assertNotIn("skipped", result.stdout)
             report = json.loads((root / "report.json").read_bytes())
             self.assertEqual(report["status"], "blocked")
+            self.assertEqual(report["checks"].pop("supplemental"), "passed")
             self.assertEqual(report["checks"], dict.fromkeys(["scan", "bundle", "jar", "modules", "web"], "blocked"))
             self.assertEqual(report["blockerCount"], 11)
             self.assertEqual(report["blockers"], [line[8:] for line in result.stdout.splitlines()

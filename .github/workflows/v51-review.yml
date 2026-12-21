@@ -65,7 +65,7 @@ jobs:
       - name: Assemble archived notice bundle
         if: ${{ !cancelled() }}
         run: python3 -B ops/refresh-v51-notices.py ../output/security-v51/1218-notices --bundle "$RUNNER_TEMP/notices-v51.zip"
-      - name: Compare build with December 18 evidence
+      - name: Compare build with December 18 evidence and verify December 21 notices
         if: ${{ !cancelled() }}
         run: |
           shopt -s nullglob

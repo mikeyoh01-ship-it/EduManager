@@ -10,7 +10,13 @@
 
 실행 화면의 Artifacts에서 `v51-review-<실행 ID>-<시도 번호>`를 내려받는다. 통합 보고서 `review-v51.json`과 빌드 커밋 및 두 해시를 기록한 `jar-builds.md`를 14일간 보관한다. 실패 시에도 생성된 파일을 업로드하며 둘 다 없으면 업로드 단계가 실패한다. 실행 화면의 커밋 SHA와 보고서의 보관 이미지 ID를 구분한다. 최신 이미지 취약점 검사와 최종 배포 이미지 대조는 별도로 진행한다.
 
-실행 화면의 Summary에서 취약점, OpenBao 모듈, 고지 ZIP, JAR, 웹 고지문의 결과와 차단 사유 건수를 확인한다. 파일 경로와 오류 원문은 요약에 표시하지 않는다. 다섯 항목이 모두 통과해야 요약 단계가 성공한다. 검사 생략, 기준 자료 오류, 보고서 누락 또는 판정 불일치가 있으면 실패하고 취소되지 않은 실행에서는 보고서 업로드를 계속 시도한다.
+실행 화면의 Summary에서 취약점, OpenBao 모듈, 고지 ZIP, 12월 21일 추가 고지 ZIP, JAR, 웹 고지문의 결과와 차단 사유 건수를 확인한다. 파일 경로와 오류 원문은 요약에 표시하지 않는다. 여섯 항목이 모두 통과해야 요약 단계가 성공한다. 검사 생략, 기준 자료 오류, 보고서 누락 또는 판정 불일치가 있으면 실패하고 취소되지 않은 실행에서는 보고서 업로드를 계속 시도한다.
+
+추가 고지 검사(`checks.supplemental`)는 저장소의 `output/security-v51/1221-*` 아래 Apache·Alpine, Grafana, Prometheus·restic 검토 ZIP 세 개를 사용한다. 차단 시 `review-v51.json`의 `blockers`에서 파일명과 사유를 확인한다. 로컬에서는 저장소 루트에서 다음 명령으로 해당 검사와 누락·변조 테스트를 실행한다.
+
+```sh
+python3 -B -m unittest discover -s eduops_v31/ops/github/tests -p test_v51_notices.py -k SupplementalNoticesTest
+```
 
 #### 2026-12-21 로컬 Linux 사전 검증
 

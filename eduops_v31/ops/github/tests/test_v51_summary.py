@@ -19,7 +19,7 @@ class SummaryTest(unittest.TestCase):
                                      ("차단", ["private-path"], None), ("검사 오류", None, "private-path")):
             with self.subTest(expected=expected), TemporaryDirectory() as directory:
                 path = Path(directory) / "report.json"
-                checks = {} if error else dict(scan=[], modules=[], web=[], bundle=[], jar=jar)
+                checks = {} if error else dict(scan=[], modules=[], web=[], bundle=[], supplemental=[], jar=jar)
                 write_report(path, {}, checks, error)
                 report = json.loads(path.read_bytes())
                 summary, passed = render(report)
