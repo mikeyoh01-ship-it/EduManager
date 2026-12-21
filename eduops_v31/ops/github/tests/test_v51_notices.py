@@ -1,7 +1,11 @@
 import io
+from hashlib import sha256
+from tempfile import TemporaryDirectory
 import json
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import unittest
 from zipfile import ZipFile
 
@@ -13,8 +17,145 @@ current = review["ROOT"] / "1218-notices"
 
 
 class RefreshedNoticesTest(unittest.TestCase):
+    def test_combined_check_reports_all_artifact_and_scan_blockers(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / "invalid.zip"
+            bundle.write_bytes(b"invalid")
+            command = [sys.executable, "-B", refresh["__file__"], current,
+                       "--verify-bundle", bundle, "--check-blockers", root / "missing.txt",
+                       "--jar", root / "missing.jar", "--report", root / "report.json"]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            for message in ("Notice bundle verification failed", "Backend JAR unreadable",
+                            "Web notice missing or different", "CRITICAL: 2", "OpenBao ./sdk"):
+                self.assertIn(message, result.stdout)
+            self.assertNotIn("skipped", result.stdout)
+            report = json.loads((root / "report.json").read_bytes())
+            self.assertEqual(report["status"], "blocked")
+            self.assertEqual(report["checks"], dict.fromkeys(["scan", "bundle", "jar", "modules", "web"], "blocked"))
+            self.assertEqual(report["blockerCount"], 11)
+            self.assertEqual(report["blockers"], [line[8:] for line in result.stdout.splitlines()
+                                                  if line.startswith("BLOCKED ")])
+
+    def test_report_status_and_no_overwrite(self):
+        with TemporaryDirectory() as directory:
+            for status, jar in (("passed", []), ("incomplete", None)):
+                path = Path(directory) / status
+                refresh["write_report"](path, {}, {"jar": jar, "web": []})
+                report = json.loads(path.read_bytes())
+                self.assertEqual(report["status"], status)
+                self.assertFalse(report["deploymentApproved"])
+                self.assertEqual(report["checks"]["jar"], "skipped" if jar is None else "passed")
+                with self.assertRaises(FileExistsError):
+                    refresh["write_report"](path, {}, {})
+
+    def test_report_on_missing_archive(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "report.json"
+            result = subprocess.run([sys.executable, "-B", refresh["__file__"], root,
+                                     "--check-blockers", root / "web", "--report", path],
+                                    capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            report = json.loads(path.read_bytes())
+            self.assertEqual(report["status"], "error")
+            self.assertIn("FileNotFoundError", report["error"])
+            self.assertFalse(report["deploymentApproved"])
+
+    def test_verify_bundle_rejects_write_modes(self):
+        for mode in (["--collect"], ["--bundle", "new.zip"]):
+            result = subprocess.run([sys.executable, "-B", refresh["__file__"], current,
+                                     "--verify-bundle", "existing.zip", *mode],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--verify-bundle cannot be combined", result.stderr)
+
+    def test_bundle_requires_both_original_notices(self):
+        expected = refresh["bundle_files"](current)
+        self.assertEqual(set(expected), {refresh["APP"], refresh["OS"], refresh["BAO"],
+                                         "openbao-2.7.4/pq-MIT.txt",
+                                         "openbao-2.7.4/Snowflake-Apache-2.0.txt"})
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "bundle.zip"
+            refresh["write_zip"](path, {**expected, "SHA256SUMS": review["manifest"](expected)})
+            refresh["check_bundle"](path, expected)
+            with self.assertRaises(FileExistsError):
+                refresh["write_zip"](path, expected)
+            for name in expected:
+                for replacement in (None, b"changed"):
+                    with self.subTest(name=name, replacement=replacement):
+                        files = expected.copy()
+                        if replacement is None:
+                            del files[name]
+                        else:
+                            files[name] = replacement
+                        data = io.BytesIO()
+                        with ZipFile(data, "w") as archive:
+                            for key, value in files.items():
+                                archive.writestr(key, value)
+                            archive.writestr("SHA256SUMS", review["manifest"](files))
+                        with self.assertRaisesRegex(ValueError, "Notice bundle differs"):
+                            refresh["check_bundle"](data, expected)
+
+    def test_bundle_rejects_missing_or_changed_local_notice(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in refresh["NOTICE_HASHES"]:
+                with self.assertRaises(FileNotFoundError):
+                    refresh["bundle_files"](current, root)
+                (root / name).write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "Changed OpenBao notice"):
+                    refresh["bundle_files"](current, root)
+                (root / name).write_bytes((refresh["NOTICE_DIR"] / name).read_bytes())
+
+    def test_backend_jar_comparison(self):
+        check = refresh["jar_blockers"]
+        data = b"a" * (1024 * 1024)
+        expected = sha256(data).hexdigest()
+        with TemporaryDirectory() as directory:
+            jar = Path(directory) / "app.jar"
+            with self.assertRaises(FileNotFoundError):
+                check(jar, expected)
+            jar.write_bytes(data)
+            self.assertEqual(check(jar, expected), [])
+            jar.write_bytes(data + b"x")
+            self.assertEqual(check(jar, expected), ["Backend JAR differs from archived notices"])
+
+    def test_archived_blockers(self):
+        issues = []
+        refresh["identities"](issues)
+        self.assertCountEqual(issues, [
+            "eduops-db-bookworm:xml-review-1218 CRITICAL: 2",
+            "eduops-db-bookworm:xml-review-1218 HIGH: 84",
+            "eduops-services:security-1218 HIGH: 1",
+        ])
+
+    def test_inconsistent_findings(self):
+        image = {"image": "db", "severity": {"HIGH": 1}}
+        for rows in ([], [{"image": "other", "severity": "HIGH"}],
+                     [{"image": "db", "severity": "invalid"}]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                refresh["scan_blockers"](image, rows)
+
+    def test_notice_blockers(self):
+        check = refresh["notice_blockers"]
+        self.assertEqual(check(b"text", [], b"text"), [])
+        self.assertTrue(check(b"text", [], b"changed"))
+        self.assertTrue(check(b"", [], b""))
+        self.assertEqual(check(b"text", [("./sdk", "manual")], b"text"),
+                         ["OpenBao ./sdk: manual"])
+
     def test_current_archives(self):
         refresh["verify"](current, refresh["identities"]())
+
+    def test_duplicate_source_path(self):
+        source = json.loads((current / refresh["SOURCES"]).read_bytes())
+        license_file = next(f for f in source["files"] if f["path"] == "LICENSE")
+        source["files"].insert(0, dict(license_file, sha256="0" * 64))
+        with ZipFile(current / refresh["BAO"]) as archive:
+            with self.assertRaisesRegex(ValueError, "Duplicate OpenBao source path"):
+                refresh["verify_sources"](source, json.loads(archive.read("index.json")))
 
     def test_nested_module_cannot_supply_parent_license_evidence(self):
         source = json.loads((current / refresh["SOURCES"]).read_bytes())
@@ -90,6 +231,13 @@ class NoticeReviewTest(unittest.TestCase):
         entry["embeddedSha256"] = {}
         self.app["backend-notices.json"] = json.dumps(entries)
         with self.assertRaisesRegex(ValueError, "Maven inventory differs"):
+            review["verify_app"](self.app)
+
+    def test_duplicate_maven_notice(self):
+        entries = json.loads(self.app["backend-notices.json"])
+        entries.insert(0, dict(entries[0], jarSha256="0" * 64))
+        self.app["backend-notices.json"] = json.dumps(entries)
+        with self.assertRaisesRegex(ValueError, "duplicate application inventory"):
             review["verify_app"](self.app)
 
     def test_wrong_jar(self):

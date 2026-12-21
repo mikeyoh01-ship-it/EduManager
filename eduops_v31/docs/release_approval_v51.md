@@ -1,6 +1,66 @@
 # V51 운영 배포 승인 체크리스트
 
-2026-12-18 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+2026-12-21 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+
+## 12월 21일 보관 자료 교차 검증
+
+[OpenBao 추가 검토](openbao_review_v51.md)에서 go-jose v3.0.5의 높은 심각도 항목과 내부 모듈 4개의 Go 파일 316개를 대조했다. 별도 검토 파일 26개와 외부 모듈 reedsolomon v1.0.0의 사용 조건 확인이 남아 있다. 11-A와 O07은 보류한다.
+
+작업 브랜치 `0ba7118`에서 12월 18일 [고지 자료](../../output/security-v51/1218-notices/)의 해시와 구성 검사를 다시 실행했다. 로컬 빌드의 `frontend/dist/THIRD-PARTY-NOTICES.txt`와 앱 고지 ZIP의 `web/THIRD-PARTY-NOTICES.txt`는 바이트 단위로 일치했다. 최종 배포 이미지와의 대조는 남아 있다.
+
+[검사 기록](../../output/security-v51/1218-current/)의 각 `summary.json`과 고지 자료의 `images.json`을 이미지 ID로 연결했다. 앱은 `app`, Noble은 `db-noble`, OpenBao는 `bao`, 복귀 DB는 `db-bookworm-xml`과 일치했다. `db-bookworm`은 심각도별 건수가 같아도 다른 이미지이므로 복귀용 고지의 근거에서 제외했다.
+
+이번 검토는 보관된 결과의 일관성만 확인했다. 이후 소스 변경을 포함한 새 이미지 검사는 수행하지 않았다. OpenBao와 복귀 DB의 차단을 유지한다. 11-A와 O07 승인 전 최종 이미지별 검사 결과, 고지 자료, 미해결 모듈의 사용·배포 근거를 다시 대조한다.
+
+12월 18일 bao 바이너리에서 [검토 대상 26개 중 9개와 reedsolomon 파일 4개의 경로](openbao_review_v51.md#12월-21일-배포-후보-바이너리-대조)를 확인했다. [pq 및 Snowflake 원문](openbao_review_v51.md#12월-21일-pq-및-snowflake-고지-원문)을 추출했다. 최종 배포 묶음에 포함했는지 확인하고 Snowflake의 추가 귀속 고지와 변경 표시, reedsolomon 배포 근거를 검토한다.
+
+### 12월 21일 로컬 이미지 추출본 대조
+
+12월 18일 이미지 두 개로 실행하지 않은 임시 컨테이너를 만들고 `docker cp`로 [검사 파일](../../output/security-v51/1218-artifact-check/)을 추출한 뒤 임시 컨테이너를 제거했다.
+
+| 이미지 | 이미지 ID (SHA-256) | 추출 파일과 SHA-256 |
+|---|---|---|
+| `eduops-backend:security-1218` | `26114fdce22e8ec3d75180aadc2a28b5cd4c12afab7701ac78448b632aeb5e98` | `/app/app.jar` · `7a5d86ff343dbf73a847c95c87a32bdb2dc791c9a47befafb338a58294b08b6d` |
+| `eduops-web:uat-1218` | `fc3db965b51f3c93238ac52c5f8fe60f1f83b5551bf1981c8324bf71a575d826` | `/usr/local/apache2/htdocs/THIRD-PARTY-NOTICES.txt` · `544b57d80e967bd2971b80044f9bb4d5b51911494dda8988ef48f1fa2ae237d7` |
+
+JAR 해시는 보관된 `images.json`과 일치했다. UAT 웹 고지문은 앱 고지 ZIP의 웹 고지문과 바이트 단위로 일치했다. 두 추출본을 함께 검사한 결과 기존 차단 8건(심각도별 집계 3건과 미수집 모듈 5건)으로 종료 코드 3을 반환했다. UAT 웹 이미지와 최종 운영 이미지의 동일성은 확인하지 않았다.
+
+### 배포 고지 ZIP 생성 및 검증
+
+12월 21일 [검토용 ZIP](../../output/security-v51/1218-artifact-check/notices-v51.zip)을 생성했다. SHA-256은 `b113e569580b83a26a4d550b71fbb4e15c13988e4f98dc43b8ef0365e9d31cb4`이다. 앱·OS·OpenBao 보관 ZIP 3개와 `openbao-2.7.4/` 아래의 pq·Snowflake 원문 2개, 전체 파일의 `SHA256SUMS`를 포함한다.
+
+`eduops_v31`에서 아래 명령을 실행한다. 생성 시 새 파일명을 사용한다. 기존 파일은 덮어쓰지 않는다. 이미 받은 ZIP은 두 번째 명령으로 검사한다.
+
+```sh
+python -B ops/refresh-v51-notices.py ../output/security-v51/1218-notices --bundle notices-v51.zip
+python -B ops/refresh-v51-notices.py ../output/security-v51/1218-notices --verify-bundle notices-v51.zip
+```
+
+두 명령 모두 보관 자료를 먼저 검증한다. 두 원문은 고정 해시와 대조하고 ZIP 내부 해시 목록과 실제 파일을 검사한 뒤 기준 파일 5개와 바이트 단위로 비교한다. 누락·추가·중복·내용 변경 시 실패한다. 고지 ZIP 검증 성공은 배포 승인을 의미하지 않는다. 아래 차단 검사와 최종 배포물 동봉 확인을 별도로 진행한다.
+
+### 배포 전 보관 자료 검사
+
+고지 ZIP, 웹 고지문, 백엔드 JAR을 함께 검사하려면 `eduops_v31`에서 다음 명령을 실행한다. 예시는 12월 18일 이미지 추출본과 12월 21일 생성한 ZIP을 사용한다. 운영 후보 검수 시 세 경로를 해당 후보의 파일로 바꾼다.
+
+```sh
+python -B ops/refresh-v51-notices.py ../output/security-v51/1218-notices --verify-bundle ../output/security-v51/1218-artifact-check/notices-v51.zip --check-blockers ../output/security-v51/1218-artifact-check/THIRD-PARTY-NOTICES.txt --jar ../output/security-v51/1218-artifact-check/app.jar
+```
+
+기준 자료가 유효하면 통합 검사는 지정한 파일의 누락·불일치와 기존 차단 사유를 함께 표시한다. 12월 21일 대조에서는 세 파일이 일치했고 기존 차단 8건으로 종료 코드 3을 반환했다. ZIP 또는 JAR 옵션을 생략하면 해당 검사를 건너뛰었다고 표시한다. 기준 자료 오류로 검사가 중단되거나 일부 검사가 생략되면 전체 검증 완료로 처리하지 않는다.
+
+위 명령 끝에 `--report review-v51.json`을 추가하면 [검사 보고서](../../output/security-v51/1218-artifact-check/review-v51.json)와 같은 형식으로 UTC 생성 시각, 검사 이미지 ID, 항목별 결과, 차단 사유와 건수를 저장한다. 기존 파일은 덮어쓰지 않으므로 실행마다 새 경로를 지정한다. `blockerCount`는 차단 사유의 수다. 예시의 8건은 심각도별 집계 3건과 모듈 5건이다.
+
+전체 `status`는 기준 자료 검사 오류 시 `error`, 차단 사유가 있으면 `blocked`, 차단 없이 생략된 검사가 있으면 `incomplete`, 전 항목 통과 시 `passed`다. 기준 자료 오류 시 `error` 필드에 원인이 기록되고 `checks`는 비어 있다. 종료 코드 0이어도 `checks`에 `skipped`가 있는지 확인한다. 보고서는 운영 승인을 부여하지 않으며 `deploymentApproved`는 항상 false다.
+
+`eduops_v31`에서 웹 빌드 후 실행한다. 최종 웹 이미지에서 꺼낸 고지문이 있으면 마지막 인수로 그 파일을 지정한다.
+
+```sh
+python -B ops/refresh-v51-notices.py ../output/security-v51/1218-notices --check-blockers frontend/dist/THIRD-PARTY-NOTICES.txt
+```
+
+최종 앱 이미지에서 추출한 JAR까지 대조하려면 위 명령 끝에 `--jar 경로/app.jar`를 추가한다. 보관된 SHA-256과 다르면 종료 코드 3을 반환한다. 옵션을 생략하면 JAR 대조를 건너뛰었다고 표시한다.
+
+12월 18일 보관본 전용 검사다. 이미지별 CSV와 요약의 심각도별 건수를 대조한다. 심각·높음 항목, OpenBao 미수집 모듈, 웹 고지문 차이가 있으면 종료 코드 3을 반환한다. 자료 누락이나 검사 오류도 전환을 보류한다. 현재 보관본은 복귀 DB와 OpenBao의 검사 결과 및 모듈 5개로 차단된다. 종료 코드 0이어도 미분류 항목 검토, 최신 이미지 검사와 배포 승인은 별도로 진행한다.
 
 ## 12월 18일 로컬 재빌드 결과
 
