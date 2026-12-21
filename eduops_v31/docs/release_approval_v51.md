@@ -2,6 +2,33 @@
 
 2026-12-21 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 21일 신규 후보 이미지 재검사
+
+동일한 Ubuntu 26.04 후보에서 [설치 패키지 130개 고지 검증](bookworm_review_v51.md#ubuntu-2604-패키지-고지-검증)과 [백엔드 시험 65건](bookworm_review_v51.md#ubuntu-2604-백엔드-연동)을 통과했다. 운영 계정과 전체 서비스 복구 시험, 패키지 외부 파일의 배포 조건 검토가 남아 있다.
+
+[Ubuntu 26.04 복귀 후보](bookworm_review_v51.md#ubuntu-2604-복귀-후보-시험)는 OS 심각·높음 탐지 없이 V51·V53 합성 자료 왕복 복원과 후보 자체 시점 복구를 통과했다. 운영 구성과 기존 차단 판정은 유지한다.
+
+[Bookworm 복귀 DB 후속 검토](bookworm_review_v51.md)에서 심각·높음 86행에 해당하는 패키지 23개의 상위 버전을 현재 APT 저장소에서 확인하지 못했다. 탐지 예외와 운영 승인은 적용하지 않았다.
+
+[GitHub 실행 50749187932](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/50749187932)의 두 빌드와 로컬 백엔드 이미지에서 추출한 JAR의 SHA-256이 모두 아래 재현 빌드와 일치했다. 원격의 12월 18일 기준 대조는 기존 9건으로 차단됐다. 기준 해시는 변경하지 않았다.
+
+커밋 `619d2ed`로 백엔드와 웹을 빌드하고 웹에만 Dockerfile의 BusyBox 갱신을 추가해 다시 빌드했다. Trivy 0.77.0, 취약점 DB 2026-12-21 01:14 UTC를 사용했다. DB와 OpenBao는 기존 이미지 ID를 유지했다. [로컬 후보 보고서](../../output/security-v51/1218-artifact-check/candidate-619d2ed/candidate-review.json)에 전체 이미지 ID와 검사 범위를 기록했다.
+
+| 이미지 ID 앞 12자리 | 심각 | 높음 | 중간 | 낮음 | 미분류 |
+|---|---:|---:|---:|---:|---:|
+| 백엔드 d593b43c1eab | 0 | 0 | 96 | 11 | 0 |
+| 웹 최초 1da582f7a409 | 0 | 3 | 6 | 3 | 0 |
+| 웹 수정 6dc36050edea | 0 | 0 | 0 | 0 | 0 |
+| Noble e562c56ed450 | 0 | 0 | 108 | 10 | 0 |
+| Bookworm 복귀 0c21ed327b23 | 2 | 84 | 259 | 185 | 13 |
+| OpenBao 02d3c47ff969 | 0 | 1 | 2 | 0 | 0 |
+
+OpenBao는 OS와 Go 모듈을, 나머지는 OS 패키지를 검사했다. 웹의 CVE-2026-124747은 busybox·busybox-binsh·ssl_client에 각각 집계됐다. 1.38.0-r9에서 r13으로 갱신한 뒤 OS 패키지 41개에서 검출된 항목이 없었다. Apache 설정 검사와 웹 고지문 대조가 통과했다. Trivy가 Alpine 3.25 지원 종료 정보를 확인하지 못했으며 직접 설치된 Apache 자체의 취약점은 이 결과로 판정하지 않는다.
+
+별도 OSV 조회에서 Maven 90개, npm audit에서 운영 의존성의 알려진 취약점이 검출되지 않았다. [후보 고지 ZIP](../../output/security-v51/1218-artifact-check/candidate-619d2ed/candidate-notices.zip)은 새 JAR로 재생성한 앱 고지 170개, OS·JRE 고지 및 기존 OpenBao 자료와 pq·Snowflake 고지문을 포함한다. OpenBao 패키지 목록은 보관본과 바이트 단위로 일치했다. ZIP SHA-256은 `3e5fc48d8bd3a1097e5e8ef29923f8152e4d7e34ceefbaf5f040c3fdbde7eb3a`이다.
+
+복귀 DB와 OpenBao의 심각·높음 차단을 유지한다. OpenBao 미수집 모듈 5개, Apache·Alpine 고지 및 기존 배포 조건 검토도 남아 있다. 후보 이미지는 로컬에만 생성했다.
+
 ## 12월 21일 백엔드 JAR 재현성 검증
 
 [원격 실행 50732488011](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/50732488011)은 웹·백엔드 빌드와 고지 ZIP 검증에 성공했다. 기존 차단 사유 8건에 JAR 불일치가 추가됐다. 원격에는 보고서만 보관돼 있어 아래 수치는 같은 커밋 `d73d96c`을 로컬에서 다시 빌드해 비교한 결과다.

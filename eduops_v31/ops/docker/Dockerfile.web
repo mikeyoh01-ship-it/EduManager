@@ -7,7 +7,11 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 FROM ${HTTPD_BASE}
-RUN if [ -f /etc/alpine-release ] && apk info -e libcurl; then apk --no-cache upgrade libcurl; fi
+RUN if [ -f /etc/alpine-release ]; then \
+      set -- busybox busybox-binsh ssl_client; \
+      if apk info -e libcurl; then set -- "$@" libcurl; fi; \
+      apk --no-cache upgrade "$@"; \
+    fi
 RUN sed -i 's/^Listen 80$/Listen 8080/; s/^#LoadModule proxy_module/LoadModule proxy_module/; s/^#LoadModule proxy_http_module/LoadModule proxy_http_module/; s/^#LoadModule rewrite_module/LoadModule rewrite_module/' /usr/local/apache2/conf/httpd.conf && printf '\nInclude conf/extra/eduops.conf\n' >> /usr/local/apache2/conf/httpd.conf
 COPY ops/docker/httpd-app.conf /usr/local/apache2/conf/extra/eduops.conf
 COPY --from=build /src/dist/ /usr/local/apache2/htdocs/

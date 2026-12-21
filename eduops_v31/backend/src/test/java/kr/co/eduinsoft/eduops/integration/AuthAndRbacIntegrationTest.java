@@ -1404,6 +1404,7 @@ class AuthAndRbacIntegrationTest {
                 new Example("PERSON_88", 1000000, 80000, 8000, null, 0, 0, 1000000, 912000),
                 new Example("VAT_EXTRA", 0, 0, 0, 1000000, 100000, 0, 1100000, 1100000),
                 new Example("VAT_INCLUDED", 0, 0, 0, 909091, 90909, 0, 1000000, 1000000),
+                new Example("VAT_INCLUDED", 0, 0, 0, 909091, 90909, 15000, 1015000, 1015000),
                 new Example("EXEMPT", 0, 0, 0, null, 0, 0, 1000000, 1000000),
                 new Example("VAT_EXTRA", 0, 0, 0, 1000000, 100000, 15000, 1115000, 1115000),
                 // Same contract, independently reviewed amounts on either side of a won boundary.
@@ -1431,6 +1432,22 @@ class AuthAndRbacIntegrationTest {
                                     .contentType(MediaType.APPLICATION_JSON).content(offByOne))
                             .andExpect(status().isUnprocessableEntity())
                             .andExpect(jsonPath("$.code").value("INSTRUCTOR_PAYMENT_TAX_TOTAL_MISMATCH"));
+                }
+                if (example.mode().startsWith("VAT_")) {
+                    for (String field : List.of("supplyAmount", "vatAmount")) {
+                        int value = field.equals("supplyAmount") ? example.supply() : example.vat();
+                        String prefix = "\"" + field + "\":";
+                        mockMvc.perform(patch(path).session(finance).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                                        .content(body.replace(prefix + value, prefix + "null")))
+                                .andExpect(status().isUnprocessableEntity())
+                                .andExpect(jsonPath("$.code").value("INSTRUCTOR_PAYMENT_VAT_INCOMPLETE"));
+                        for (int delta : List.of(-1, 1)) {
+                            mockMvc.perform(patch(path).session(finance).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                                            .content(body.replace(prefix + value, prefix + (value + delta))))
+                                    .andExpect(status().isUnprocessableEntity())
+                                    .andExpect(jsonPath("$.code").value("INSTRUCTOR_PAYMENT_GROSS_MISMATCH"));
+                        }
+                    }
                 }
                 if ("VAT_INCLUDED".equals(example.mode())) {
                     for (String field : List.of("withholdingBase", "incomeTax", "localTax", "supplyAmount",
@@ -1462,8 +1479,20 @@ class AuthAndRbacIntegrationTest {
                         .andExpect(jsonPath("$.result.withholdingBase").value(String.valueOf(example.base())))
                         .andExpect(jsonPath("$.result.incomeTax").value(String.valueOf(example.income())))
                         .andExpect(jsonPath("$.result.localTax").value(String.valueOf(example.local())))
+                        .andExpect(jsonPath("$.result.supplyAmount").value(
+                                example.supply() == null ? (Object) null : example.supply().toString()))
+                        .andExpect(jsonPath("$.result.vatAmount").value(String.valueOf(example.vat())))
                         .andExpect(jsonPath("$.result.grossAmount").value(String.valueOf(example.gross())))
                         .andExpect(jsonPath("$.result.netExpected").value(String.valueOf(example.net())));
+                assertThat(jdbcTemplate.queryForObject("""
+                        SELECT count(*) FROM edu.instructor_payment
+                        WHERE id = ? AND tax_mode = ? AND tax_rule_version = 'fixture-v27'
+                          AND withholding_base = ? AND income_tax = ? AND local_tax = ?
+                          AND supply_amount IS NOT DISTINCT FROM ? AND vat_amount = ?
+                          AND reimbursed_amount = ? AND gross_amount = ? AND net_expected = ?
+                        """, Integer.class, id, example.mode(), example.base(), example.income(), example.local(),
+                        example.supply(), example.vat(), example.expenses(), example.gross(), example.net()))
+                        .as("Payment ledger for %s", example).isEqualTo(1);
             } finally {
                 jdbcTemplate.update("DELETE FROM edu.instructor_payment_tax_review WHERE payment_id = ?", id);
                 jdbcTemplate.update("DELETE FROM edu.instructor_payment WHERE id = ?", id);

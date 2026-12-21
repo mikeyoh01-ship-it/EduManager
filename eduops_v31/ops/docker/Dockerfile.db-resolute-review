@@ -1,0 +1,32 @@
+# Isolated logical recovery tests only. Never reuse the source PGDATA.
+FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 AS upstream
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+COPY --from=upstream /usr/local/share/keyrings/postgres.gpg.asc /usr/local/share/keyrings/postgres.gpg.asc
+COPY --from=upstream /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+ENV PG_MAJOR=17 PGDATA=/var/lib/postgresql/data PATH=/usr/lib/postgresql/17/bin:$PATH
+RUN set -eux; \
+    groupadd -g 999 postgres; useradd -u 999 -g postgres -d /var/lib/postgresql -s /bin/bash postgres; \
+    echo 'deb [signed-by=/usr/local/share/keyrings/postgres.gpg.asc] http://apt.postgresql.org/pub/repos/apt resolute-pgdg main' > /etc/apt/sources.list.d/pgdg.list; \
+    mkdir -p /etc/postgresql-common /docker-entrypoint-initdb.d; \
+    echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf; \
+    export DEBIAN_FRONTEND=noninteractive; \
+    apt-get -o APT::Update::Error-Mode=any update; \
+    apt-get -y --no-install-recommends upgrade; \
+    for pkg in login.defs passwd; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '1:4.17.4-2ubuntu3.2'; done; \
+    apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17 pgbackrest gosu locales openssl ca-certificates tzdata; \
+    localedef -i en_US -f UTF-8 en_US.UTF-8; \
+    sed -ri "s/^#?(listen_addresses[[:space:]]*=[[:space:]]*)\\S+.*/\\1'*'/" /usr/share/postgresql/17/postgresql.conf.sample; \
+    install -d -o postgres -g postgres -m 0700 "$PGDATA"; \
+    install -d -o postgres -g postgres -m 3775 /var/run/postgresql; \
+    postgres --version; pgbackrest version; \
+    rm -rf /var/lib/apt/lists/*
+# PostgreSQL startup uses gosu and never modifies OS accounts.
+RUN rm -f /usr/sbin/usermod \
+    && test ! -e /usr/sbin/usermod \
+    && test -z "$(find /usr -name usermod -o -name accounts-daemon)"
+ENV LANG=en_US.utf8
+VOLUME /var/lib/postgresql/data
+ENTRYPOINT ["docker-entrypoint.sh"]
+STOPSIGNAL SIGINT
+EXPOSE 5432
+CMD ["postgres"]

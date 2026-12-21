@@ -2,6 +2,8 @@
 set -euo pipefail
 export PGUSER=postgres PGDATABASE=eduops_book_import_test PGTZ=UTC PGCLIENTENCODING=UTF8
 cd /transfer
+version=${3:-51}
+[[ $version == 51 || $version == 53 ]] || exit 2
 for i in {1..90}; do
     if pg_isready -q -h 127.0.0.1; then break; fi
     sleep 1
@@ -12,7 +14,7 @@ sql -c 'SHOW server_version; SELECT datcollate, datctype FROM pg_database WHERE 
 sql -c 'CREATE ROLE edu_owner NOLOGIN; CREATE ROLE edu_migrate NOLOGIN; CREATE ROLE edu_app NOLOGIN;'
 case "$1" in
 source)
-    for v in {1..51}; do sql -f /migrations/V${v}__*.sql; done
+    for ((v=1; v<=version; v++)); do sql -f /migrations/V${v}__*.sql; done
     bash /checks/tests/book-payments.sh
     sql <<'SQL'
 INSERT INTO edu.organization(name) VALUES ('한빛교육'), ('가온교육'), ('나래교육'), ('서울연수원');
@@ -23,8 +25,10 @@ WITH recipient AS (
     INSERT INTO edu.payee(type,legal_name) VALUES ('PERSON','V51-test') RETURNING id
 ), payment AS (
     INSERT INTO edu.instructor_payment(organization_id,payee_id,business_year,season_code,
-        purpose,tax_mode,gross_amount,net_expected,actual_paid,income_tax,local_tax,status,paid_at,approved_by)
-    SELECT o.id,r.id,2026,'UNCLASSIFIED','V51-test','PERSON_33',10000,9670,9670,300,30,'PAID',
+        purpose,tax_mode,base_fee,material_fee,other_amount,reimbursed_amount,withholding_base,supply_amount,
+        source_net,gross_amount,net_expected,actual_paid,income_tax,local_tax,status,paid_at,approved_by)
+    SELECT o.id,r.id,2026,'UNCLASSIFIED','V51-test','PERSON_33',8500,1000,0,500,9500,NULL,
+           9670.1250,10000,9670,9670,300,30,'PAID',
            '2026-01-10 09:00+09','10000000-0000-0000-0000-000000000001'
     FROM edu.organization o CROSS JOIN recipient r WHERE o.name='한빛교육'
     RETURNING id
@@ -47,6 +51,11 @@ snapshot() {
 sql -f /checks/reconcile-money.sql > "$1.money"
 test -s "$1.money"
 grep -Fxq 'instructor_payment|"PAID"|actual_paid|1|1|9670' "$1.money"
+for field in 'base_fee|1|1|8500' 'material_fee|1|1|1000' 'other_amount|1|1|0' \
+             'reimbursed_amount|1|1|500' 'withholding_base|1|1|9500' \
+             'supply_amount|1|0|' 'source_net|1|1|9670.1250'; do
+    grep -Fxq "instructor_payment|\"PAID\"|$field" "$1.money"
+done
 grep -Fxq 'tax_remittance|"PENDING"|income_tax|1|1|300' "$1.money"
 echo "$1 financial groups: $(wc -l < "$1.money")"
 sql > "$1.rows" <<'SQL'
@@ -73,6 +82,20 @@ WHERE c.relnamespace='edu'::regnamespace AND c.relkind IN ('r','p','v','m','S')
 ORDER BY c.relname COLLATE "C",r.rolname COLLATE "C",p.privilege COLLATE "C";
 SQL
 test -s "$1.access"
+sql > "$1.columns" <<'SQL'
+SELECT c.relname, a.attname, pg_get_userbyid(p.grantee), p.privilege_type, p.is_grantable
+FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+CROSS JOIN LATERAL aclexplode(a.attacl) p
+WHERE c.relnamespace='edu'::regnamespace AND NOT a.attisdropped
+ORDER BY c.relname COLLATE "C", a.attname COLLATE "C", 3, 4, 5;
+SQL
+if [[ $version == 53 ]]; then
+    grep -Fxq 'course_run|settlement_status|edu_app|UPDATE|f' "$1.columns"
+    for col in invoice_status instructor_payment_status report_status contract_status performance_certificate_status; do
+        grep -Fxq "course_run|$col|edu_app|SELECT|f" "$1.columns"
+    done
+fi
+echo "$1 explicit column grants: $(wc -l < "$1.columns")"
 echo "$1 sequences: $(wc -l < "$1.sequences"), privilege checks: $(wc -l < "$1.access")"
 echo "$1 tables: $(wc -l < "$1.rows")"
 }
@@ -101,13 +124,14 @@ if [[ $1 != source ]]; then
     diff -u "$baseline.rows" "$1.rows"
     diff -u "$baseline.sequences" "$1.sequences"
     diff -u "$baseline.access" "$1.access"
+    diff -u "$baseline.columns" "$1.columns"
     diff -u source.results "$1.results"
     [[ $(cut -d '|' -f 2 source.mixed) == "$(cut -d '|' -f 2 "$1.mixed")" ]]
-    echo 'V51 logical restore, Korean ordering/search and payment checks passed.'
     if [[ $(cut -d '|' -f 1 source.mixed) != "$(cut -d '|' -f 1 "$1.mixed")" ]]; then
         echo 'Mixed-name ordering differs. Review before switching DB images.' >&2
         exit 43
     fi
+    echo "V$version logical restore, Korean ordering/search and payment checks passed."
     if [[ $1 == target && ${2:-} == True ]]; then
         sql -c "INSERT INTO edu.organization(name) VALUES ('V51-roundtrip')"
         sql -c "SELECT nextval('edu.course_code_seq')"

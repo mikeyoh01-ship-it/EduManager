@@ -6,6 +6,10 @@ WITH amounts AS (
     SELECT 'instructor_payment' AS source, p.status, m.field, m.amount
     FROM edu.instructor_payment p
     CROSS JOIN LATERAL (VALUES
+        ('base_fee', p.base_fee), ('material_fee', p.material_fee),
+        ('other_amount', p.other_amount), ('reimbursed_amount', p.reimbursed_amount),
+        ('withholding_base', p.withholding_base), ('supply_amount', p.supply_amount),
+        ('source_net', p.source_net),
         ('gross_amount', p.gross_amount), ('net_expected', p.net_expected),
         ('actual_paid', p.actual_paid), ('income_tax', p.income_tax),
         ('local_tax', p.local_tax), ('vat_amount', p.vat_amount)

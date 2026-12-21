@@ -1,7 +1,8 @@
 # Only disposable containers share the synthetic dump. No host DB or data volumes.
 param([string]$TargetImage = 'eduops-db:alpine-review-1216', [switch]$RoundTrip,
       [string]$SourceImage = 'eduops-db:review-v51-1216',
-      [string]$StorageImage = 'eduops-restic:review-v51-1215')
+      [string]$StorageImage = 'eduops-restic:review-v51-1215',
+      [ValidateSet(51,53)][int]$SchemaVersion = 51)
 $ErrorActionPreference = 'Stop'
 $migrations = (Resolve-Path "$PSScriptRoot/../../backend/src/main/resources/db/migration").Path
 $checks = (Resolve-Path "$PSScriptRoot/../migration").Path
@@ -17,7 +18,7 @@ try {
         try {
             docker exec $db chown postgres:postgres /transfer
             if ($LASTEXITCODE) { throw 'Cannot prepare transfer directory.' }
-            docker exec -u postgres $db bash /verify.sh $phase $RoundTrip.IsPresent
+            docker exec -u postgres $db bash /verify.sh $phase $RoundTrip.IsPresent $SchemaVersion
             if ($LASTEXITCODE -eq 43 -and $phase -eq 'target') {
                 throw 'Candidate blocked: mixed-name ordering differs after logical restore.'
             }
