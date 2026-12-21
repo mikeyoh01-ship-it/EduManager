@@ -2,6 +2,31 @@
 
 2026-12-21 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 21일 백엔드 JAR 재현성 검증
+
+[원격 실행 50732488011](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/50732488011)은 웹·백엔드 빌드와 고지 ZIP 검증에 성공했다. 기존 차단 사유 8건에 JAR 불일치가 추가됐다. 원격에는 보고서만 보관돼 있어 아래 수치는 같은 커밋 `d73d96c`을 로컬에서 다시 빌드해 비교한 결과다.
+
+Maven·Temurin 21 이미지 `sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320`에서 네트워크를 끄고 동일한 읽기 전용 의존성 캐시로 각 빌드를 새 컨테이너에서 실행했다. 백엔드 디렉터리에서 `mvn -o -B -ntp -DskipTests clean package`를 사용했다.
+
+| 비교 | 결과 |
+|---|---|
+| 기존 설정, 동일 소스 2회 | 항목 743개 내용 동일. 534개 시각 차이로 전체 해시 불일치 |
+| 12월 18일 보관본과 기존 설정의 LF 빌드 | 클래스 30개와 매퍼 XML 4개 변경. V52·V53 SQL 및 SettlementRequest 클래스 추가. 내장 라이브러리 90개 동일 |
+| Windows 자동 변환과 LF 빌드 | 보관본 대비 줄바꿈만 다른 항목 75개가 LF 빌드에서 해소됨 |
+| 시각 고정 후 LF 빌드 2회 | 바이트 일치. SHA-256 `c8b2fe54e5141148dd6a0b8ea46f3d1d05447c5279bb15ca181a853d533e393c` |
+
+POM의 `project.build.outputTimestamp`는 ZIP 메타데이터용 기준값 `2000-01-01T00:00:00Z`로 설정했다. POM과 SQL·XML·YML 리소스는 Git에서 LF로 고정했다. 동일 LF 소스에서 설정 변경 전후 내용이 달라진 항목은 내장 POM과 정렬된 `BOOT-INF/classpath.idx`다. 의존성 목록은 동일하나 로딩 순서가 달라질 수 있어 아래 기동 및 통합 시험을 수행했다.
+
+[재검사 보고서](../../output/security-v51/1218-artifact-check/repro-build.json)에서도 보관본과 다른 JAR을 차단했다. 기존 해시를 교체하지 않는다. 새 후보 이미지에서 JAR과 고지 자료를 함께 추출하고 해당 이미지의 검사 결과로 다시 검수한다.
+
+### 12월 21일 재현 빌드 기동 및 백엔드 시험
+
+외부 네트워크와 분리한 임시 컨테이너에서 PostgreSQL 17 Bookworm, Temurin 21.0.12.1, Maven 3.9.16, ClamAV 1.5.5를 사용했다. 기동용 DB와 통합 시험용 DB를 구분했다.
+
+- 위 SHA-256의 JAR을 `test` 프로필로 직접 실행했다. 빈 기동용 DB에 Flyway 마이그레이션 53개를 적용해 V53에 도달했다. Spring Boot 기동 시간은 12.144초였고 `/actuator/health`와 `/actuator/health/readiness` 모두 `UP`을 반환했다.
+- 현재 작업 트리의 백엔드에서 `mvn -o -B -ntp clean verify '-Dtest=*Test,MigrationBridgeIT'`를 실행했다. 인증·권한 통합 시험 45건, Python 이관 연동 1건, 나머지 시험 19건이 통과했다. 실패·오류·생략은 모두 0건이다. 합성 서명을 사용한 실제 ClamAV 검사와 작업 트리의 VAT 검증 사례도 포함했다.
+- 시험 후 생성된 JAR의 SHA-256은 기동한 후보와 일치했다. 시험 컨테이너와 임시 DB는 정리했다. 운영 프로필, 운영 데이터 업그레이드 및 복귀는 이번 시험 범위에서 제외했다. 기존 고지 및 취약점 차단 판정은 유지한다.
+
 ## 12월 21일 보관 자료 교차 검증
 
 [OpenBao 추가 검토](openbao_review_v51.md)에서 go-jose v3.0.5의 높은 심각도 항목과 내부 모듈 4개의 Go 파일 316개를 대조했다. 별도 검토 파일 26개와 외부 모듈 reedsolomon v1.0.0의 사용 조건 확인이 남아 있다. 11-A와 O07은 보류한다.

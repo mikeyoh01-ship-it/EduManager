@@ -1,3 +1,7 @@
 *.sh text eol=lf
 backend/mvnw text eol=lf
+backend/pom.xml text eol=lf
+backend/src/main/resources/**/*.sql text eol=lf
+backend/src/main/resources/**/*.xml text eol=lf
+backend/src/main/resources/**/*.yml text eol=lf
 docs/notices/openbao-2.7.4/*.txt text eol=lf

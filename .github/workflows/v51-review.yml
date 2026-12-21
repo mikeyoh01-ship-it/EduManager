@@ -33,8 +33,35 @@ jobs:
           npm ci --prefix frontend --no-audit
           npm run build --prefix frontend
       - name: Build backend
+        id: backend
         if: ${{ !cancelled() }}
         run: bash ops/github/package-backend.sh
+      - name: Verify reproducible backend JAR
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
+        run: |
+          shopt -s nullglob
+          jar_hash() {
+            local jars=(backend/target/*.jar)
+            if (( ${#jars[@]} != 1 )); then
+              echo "::error::Expected exactly one backend JAR" >&2
+              return 1
+            fi
+            sha256sum "${jars[0]}" | cut -d ' ' -f 1
+          }
+          first=$(jar_hash)
+          mvn -o -B -ntp -f backend/pom.xml -DskipTests clean package
+          second=$(jar_hash)
+          {
+            echo '### Backend JAR SHA-256'
+            echo
+            echo "- Commit: $GITHUB_SHA"
+            echo "- First: $first"
+            echo "- Rebuild: $second"
+          } | tee "$RUNNER_TEMP/jar-builds.md" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$first" != "$second" ]]; then
+            echo "::error::Backend JARs differ between clean builds"
+            exit 1
+          fi
       - name: Assemble archived notice bundle
         if: ${{ !cancelled() }}
         run: python3 -B ops/refresh-v51-notices.py ../output/security-v51/1218-notices --bundle "$RUNNER_TEMP/notices-v51.zip"
@@ -59,6 +86,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: v51-review-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/review-v51.json
+          path: |
+            ${{ runner.temp }}/review-v51.json
+            ${{ runner.temp }}/jar-builds.md
           if-no-files-found: error
           retention-days: 14
