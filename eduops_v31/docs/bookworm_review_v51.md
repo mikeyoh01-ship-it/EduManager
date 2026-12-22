@@ -49,7 +49,69 @@ python -B eduops_v31/ops/resolute-notices.py ./resolute-scan ./resolute-notices.
 
 별도 시험 DB에서 작업 트리의 백엔드로 Maven clean verify를 실행했다. 인증·권한 통합 45건, Python 이관 연동 1건 및 나머지 19건 모두 통과했다. 합성 서명을 사용한 실제 ClamAV 검사도 포함했다. 실패·오류·생략은 모두 0건이다. 재빌드 JAR의 SHA-256은 기동한 후보와 동일한 `c8b2fe54e5141148dd6a0b8ea46f3d1d05447c5279bb15ca181a853d533e393c`이다.
 
-운영 계정의 최소 권한, 복원한 DB와 전체 서비스의 동시 기동, 실제 원본 대조, 복귀 절차 승인과 이미지 고정은 별도 검증 대상이다.
+### 복귀 후보 통합 고지와 Compose 검증
+
+[후보 ZIP](../../output/security-v51/1218-artifact-check/resolute-1221/candidate-resolute.zip) SHA-256은 `e3c4f57cbdb67d89f9cdb12cc5f042620987472a976d8210b7da8186bd729082`다. 기존 앱·OpenBao·pq·Snowflake 고지와 앱·Noble OS 고지 각 140개를 유지했다. OS ZIP의 Bookworm 경로와 이미지 목록 항목을 제거하고 별도 resolute-notices.zip에 후보 130개 패키지의 고지를 포함했다. 원본 ZIP 두 개는 변경하지 않았다.
+
+저장소 루트에서 실행한다. 생성 시 새 파일명을 지정하고 기존 결과만 검증할 때는 마지막 명령만 실행한다. 이 조합은 12월 21일 검토한 두 입력 ZIP의 SHA-256에 고정된다. 새 입력은 해시와 구성 검토가 필요하다.
+
+```powershell
+$root = 'output/security-v51/1218-artifact-check'
+$db = "$root/resolute-1221"
+$base = "$root/candidate-619d2ed/candidate-notices.zip"
+python -B eduops_v31/ops/resolute-notices.py "$db/raw" "$db/resolute-notices.zip" --base $base --bundle "$db/candidate-resolute.zip"
+python -B eduops_v31/ops/resolute-notices.py "$db/raw" "$db/resolute-notices.zip" --base $base --verify-bundle "$db/candidate-resolute.zip"
+```
+
+[Compose 설정](docker_deployment.md)에서 noble, bookworm, resolute-review 각각 일반 실행과 마이그레이션 구성을 해석하고 사전 검사를 통과했다. 후보에 Noble 데이터 볼륨 또는 Bookworm 백업 경로를 잘못 지정한 구성은 거부됐다. 모의 백업 시험에서 두 기존 경로를 모두 거부하고 후보 전용 경로에서 전체 백업 명령을 확인했다. 이 단계에서 운영 Compose를 기동하거나 운영 복귀 대상을 변경하지 않았다.
+
+### 12월 21일 복원 DB 서비스 기동 및 권한 검증
+
+[서비스 시험 기록](../../output/security-v51/1218-artifact-check/resolute-1221/services.log) · 외부 포트를 열지 않은 내부망에서 Noble에 이관 계정으로 V53까지 적용하고 합성 기관 27개를 넣었다. 후보 DB로 논리 복원한 후 prod,container 프로필의 백엔드, Apache, OpenBao와 합성 서명을 사용한 ClamAV를 함께 실행했다. 준비 상태, SPA, CSRF 프록시, 로그인과 기관 목록 두 페이지의 순서 및 중복 여부를 확인했다. 가온 검색은 4건이었다. 브라우저 조작은 포함하지 않았다.
+
+[권한 검사](../ops/docker/check-runtime-grants.sql)는 시험용 edu_app으로 직접 접속한다. 세 역할의 관리자 권한 부재, edu_owner 로그인 금지, edu_migrate의 명시적 역할 전환과 비상속, edu_app의 역할 멤버십 부재를 확인했다. 앱의 DB·스키마 생성 권한, edu 테이블 소유·TRUNCATE 권한, Flyway 이력 쓰기 및 감사 로그 수정·삭제 권한이 없고 감사 로그 추가, 정산 상태 수정과 청구 상태 조회 권한이 있음을 확인했다.
+
+12월 22일 아래 `-RestoreReview -ApiOnly` 시험을 다시 실행했다. 복원 DB에서 동일한 세션 권한 전환 방식으로 정상 상태를 확인한 뒤, 별도 트랜잭션에서 각각 `edu_app`에 Flyway 이력의 `description` 열만 INSERT 또는 UPDATE할 수 있도록 허용했다. 두 경우 모두 권한 검사가 초과 권한을 감지했다. 각 트랜잭션은 롤백했다. 서비스 준비 상태, Apache SPA·CSRF 프록시, 복원한 기관의 페이지 조회·검색·정렬도 통과했다.
+
+저장소 루트에서 아래 두 시험을 독립 실행한다. 같은 검수 이미지가 로컬에 있어야 한다.
+
+```powershell
+$db = 'sha256:f5f5c830878fcf37a24ccda006235e881df43f9a56feadc43802b73f195f208a'
+$bao = 'sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d'
+$images = @{
+    DbImage = $db
+    BaoImage = $bao
+    RestoreSourceImage = 'sha256:e562c56ed450cf2366ad161bcdb2804a15532f3394941c3b0f8de40123fd62ed'
+    AppImage = 'sha256:d593b43c1eabd5fce9d2b8c73472c6904d9fd4a23ac8f3e768ab41b3aed0e4b7'
+    WebImage = 'sha256:6dc36050edeac9bbf64200697d2848c32294544ffbdff206166c75e9da04b143'
+}
+& ./eduops_v31/ops/docker/verify-images.ps1 @images -RestoreReview -ApiOnly
+& ./eduops_v31/ops/docker/verify-recovery.ps1 -DbImage $db -BaoImage $bao -ResticImage eduops-restic:review-v51-1215
+```
+
+### DB·키·첨부파일 연계 복구
+
+[연계 시험 기록](../../output/security-v51/1218-artifact-check/resolute-1221/coordinated.log) · 첫 실행에서 OpenBao 봉인 해제 직후 활성 노드가 없어 Transit 초기화가 실패했다. 초기화와 Raft 복원 시 로컬 노드가 리더가 된 것을 확인하도록 수정한 뒤 전체 과정을 다시 수행했다.
+
+pgBackRest 시점 복구, restic 파일 복원과 해시 검사, OpenBao Raft 복원과 기존 시험 키 봉인 해제를 통과했다. 첫 복구에서 결제 900원만 유지됐다. WAL 보관과 백업을 재개한 뒤 두 번째 복구에서 900원과 125원이 유지되고 이후 33원은 제외됐다. 두 회차 모두 peer·SCRAM 인증, 합성 민감정보 세 필드 복호화, 다른 대상·이력·필드에 대한 복호화 거부, 첨부 다운로드 및 SHA-256 일치를 확인했다.
+
+원본 DB·OpenBao 중지 요청부터 첫 다운로드 검증까지 130.254초였다. 이 시험은 별도의 test 프로필과 MockMvc, 시험 DB 관리자 계정 및 모의 ClamAV를 사용했다. 실제 서비스 이미지 기동과 권한은 위 논리 복원 시험에서 따로 검증했다. 실제 운영 계정의 권한 및 원본 대조, 운영 호스트의 복구 목표 충족 여부, 복귀 절차 승인과 이미지 고정은 별도 검증 대상이다.
+
+#### 12월 22일 연계 복구 재시험
+
+위 `verify-recovery.ps1` 명령을 로컬 격리 환경에서 다시 실행했다. 원본 중지 요청부터 첫 다운로드 검증 완료까지 **89.055초**가 걸렸다. 합성 자료로 한 번 측정한 값이며 운영 복구 목표 충족 여부는 미정이다.
+
+| 단계 | 소요 시간 | 확인 결과 |
+|---|---:|---|
+| restic 복원 및 검증 | 3.046초 | 첨부파일과 Raft 스냅샷 해시 일치 |
+| 첫 DB 복구 | 38.863초 | 900원만 유지, peer·SCRAM 인증 성공 |
+| OpenBao 복원 및 봉인 해제 | 22.342초 | 기존 시험 키 사용, 리더 확인 |
+| 첫 다운로드 시험 | 19.420초 | RecoveryLiveIT 통과 |
+| WAL 보관 및 백업 재개 | 21.017초 | 새 복구 시점 확보 |
+| 두 번째 DB 복구 | 20.250초 | 900원·125원 유지, 33원 제외 |
+| 두 번째 다운로드 시험 | 18.331초 | RecoveryLiveIT 통과 |
+
+첫 다운로드까지의 측정값에는 원본 중지 시간(5.383초)이 포함된다. 이후 백업 재개와 두 번째 복구는 별도로 측정했다. 업로드 1회와 다운로드 2회 모두 실패·오류·생략이 없었다.
 
 ## 기존 Bookworm 검사 대상
 

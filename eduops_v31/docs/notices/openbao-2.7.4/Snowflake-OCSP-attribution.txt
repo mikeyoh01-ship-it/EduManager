@@ -1,0 +1,16 @@
+OpenBao 2.7.4 - OCSP client
+Copyright (c) 2017-2022 Snowflake Computing Inc. All rights reserved.
+
+The OCSP client in sdk/helper/ocsp/client.go incorporates code from
+Snowflake's Go driver. The upstream Vault project modified the client
+to support custom certificate authorities and OCSP server overrides,
+and changed error handling and retry behavior.
+
+The accompanying sdk/helper/ocsp/ocsp_test.go also carries the Snowflake
+copyright notice. The test file is listed here for source attribution.
+
+See Snowflake-Apache-2.0.txt for the Apache License, Version 2.0.
+
+Upstream history
+https://github.com/hashicorp/vault/pull/17093
+https://github.com/hashicorp/vault/commit/3adb416da1bdbd46a633c2aae25fc7cd44082724

@@ -8,6 +8,8 @@
 
 검사 결과만으로 Transit 구성에서 해당 코드가 호출되는지는 확정할 수 없다. 상위 제품의 v3 제거 또는 수정 근거를 확보한 뒤 후보 이미지의 모듈 목록과 취약점을 재검사하고 Transit 권한 분리와 복구 시험을 반복한다.
 
+[개발 브랜치의 고정 시점](https://github.com/openbao/openbao/blob/212185b8eeebb07d49c1b2876aa67606b9f56d3d/go.mod)에는 v3 선언이 없고 v4.1.9와 reedsolomon v1.0.0은 남아 있다. 12월 21일 기준 [최신 정식판 2.7.4](https://github.com/openbao/openbao/releases/tag/v2.7.4)에는 v3가 남아 있어 배포 버전을 유지한다. 후속 정식판의 실제 바이너리에서 v3 제거 여부를 확인한다.
+
 ## Go 모듈 5개
 
 [고정 커밋 ZIP](https://codeload.github.com/openbao/openbao/zip/d4c90227aed1b223f313500d5aaccef7c39fdc3f)의 6개 기준 파일 해시가 [기존 증빙](../../output/security-v51/1218-notices/openbao-sources.json)과 일치했다. 각 Go 파일을 가장 가까운 상위 go.mod에 배정하고 테스트를 포함해 package 선언 전의 MPL-2.0 SPDX 표기를 집계했다.
@@ -24,6 +26,19 @@ SDK의 pq 유래 파일 2개에는 허가 문구가 있고 Snowflake 표기 파�
 
 외부 모듈 [reedsolomon v1.0.0](https://github.com/yeqown/reedsolomon/tree/v1.0.0)은 go.mod의 간접 의존성이며 검사 목록에도 있다. 기존 Go 프록시 ZIP 10개 파일에서 사용 조건을 확인하지 못했다. 해당 버전에 대한 권리자 근거를 확보하거나 의존성을 제거한 후보를 재검증한다.
 
+### 12월 21일 추가 고지 확인
+
+[저장소 소유자의 답변](https://github.com/yeqown/reedsolomon/issues/2)과 [MIT 추가 커밋](https://github.com/yeqown/reedsolomon/commit/c5f4bc9af094852b52e593a5f964647c43028c51)을 확인했다. v1.0.0 커밋 `5441098c575e61f884a016a3398726d2295fa995`의 바로 다음 커밋이다. Go 프록시 ZIP과 후속 커밋 ZIP에서 최상위 폴더를 제외하고 상대 경로별로 비교했다. 기존 10개 파일은 바이트 단위로 일치하고 LICENSE만 추가됐다.
+
+| 검토 자료 | SHA-256 |
+|---|---|
+| [v1.0.0 ZIP](https://proxy.golang.org/github.com/yeqown/reedsolomon/@v/v1.0.0.zip) | `a834afc29e46619d86583af9115a16bb16b6e4617211a2d02d01a5d39b5bb2f7` |
+| [후속 커밋 MIT 원문](notices/openbao-2.7.4/reedsolomon-MIT.txt) | `58fb0c85bfc183bad46c47dd38ac17e3372d86c1fcb65bce880fa1d964424f69` |
+
+v1.0.0에 대한 명시적 적용 범위는 미확인이다. 검토용 원문은 기존 고지 묶음에 추가하지 않았다. 적용 범위를 승인받은 후 최종 묶음의 원문과 해시를 확인한다.
+
+내부 모듈도 같은 go.mod 기준으로 비 Go 파일 32개를 분류했다. api 12개 중 테스트 설정 HCL 1개와 sdk 17개 중 .proto 7개에 MPL-2.0 SPDX 표기가 있다. api/auth/kubernetes 2개와 internal/helper/stubbolt 1개는 모듈 메타데이터다. Go 파일 316개에서 `//go:embed` 지시문은 발견되지 않았다. 생성 코드와 별도 배포 파일의 포함 여부는 이 검사로 확정할 수 없다.
+
 ## 12월 21일 배포 후보 바이너리 대조
 
 검사 이미지 `sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d`에서 실행 없이 추출한 `/usr/bin/bao`의 SHA-256은 `5c89a3f9548bcde54f33f2c55b7eb378814d100c63a7ce8f332ba9330f9ec04a`이다. Go pclntab의 파일 경로 7,264개가 헤더 건수와 일치했다. 아래 26개 파일의 해시를 고정 커밋 ZIP과 다시 대조하고 빌드 경로 `/home/runner/work/openbao/openbao/` 뒤의 상대 경로를 비교했다.
@@ -39,7 +54,21 @@ SDK의 pq 유래 파일 2개에는 허가 문구가 있고 Snowflake 표기 파�
 - [pq MIT 원문](notices/openbao-2.7.4/pq-MIT.txt)은 [quoteidentifier.go](https://github.com/openbao/openbao/blob/d4c90227aed1b223f313500d5aaccef7c39fdc3f/sdk/database/helper/dbutil/quoteidentifier.go)의 첫 주석에서 주석 기호를 제거했다. parseurl.go의 첫 주석과도 일치한다. 파일이 지목한 출처는 [lib/pq v1.10.4](https://github.com/lib/pq/blob/v1.10.4/conn.go#L1640)다. [MIT 조건](https://opensource.org/license/mit)에 따라 사본이나 상당 부분을 제공할 때 저작권 및 허가 고지를 포함한다. 보관본에는 면책문도 포함했다.
 - [Snowflake Apache 2.0 원문](notices/openbao-2.7.4/Snowflake-Apache-2.0.txt)은 [client.go](https://github.com/openbao/openbao/blob/d4c90227aed1b223f313500d5aaccef7c39fdc3f/sdk/helper/ocsp/client.go)의 마지막 블록 주석에서 추출했다. 부록에 Snowflake 저작권과 적용 문구가 있다. [Apache 2.0 제4조](https://www.apache.org/licenses/LICENSE-2.0#redistribution)에 따라 수신자에게 라이선스 사본을 제공하고 수정 파일에는 변경 사실을 명시한다. 파생물 소스를 배포하면 관련 저작권·특허·상표·귀속 고지를 유지한다. 원저작물에 NOTICE가 있다면 해당되는 귀속 고지도 읽을 수 있게 제공한다.
 
-고정 커밋 ZIP에서 이름이 NOTICE로 시작하는 파일을 찾지 못했다. Snowflake 원본 배포물의 별도 NOTICE 유무와 변경 표시는 추가 확인한다. ocsp_test.go에는 같은 전문이 없어 client.go의 판정을 자동 적용하지 않는다. 위 표기 확인은 SPDX 식별자 집계와 별도다.
+### Snowflake OCSP 변경 이력과 귀속 고지
+
+[Vault 도입 PR과 검토 의견](https://github.com/hashicorp/vault/pull/17093)에서 Snowflake 재시도 클라이언트 교체와 사용자 지정 CA, OCSP 서버 재지정, 오류 처리 변경을 확인했다. [후속 수정](https://github.com/hashicorp/vault/commit/3adb416da1bdbd46a633c2aae25fc7cd44082724)에서도 재시도 로직이 바뀌었다. [도입 시점 go.mod](https://github.com/hashicorp/vault/blob/a61174815fa76c755838369fdcb39c7bfbc0fa09/go.mod)의 간접 의존성 v1.6.3은 복사한 소스 버전을 입증하지 않는다.
+
+고정 OpenBao 소스 ZIP과 아래 Go 프록시 ZIP 전체에서 경로 구성 요소가 NOTICE로 시작하는 항목을 대소문자 구분 없이 검색했다. 일치 항목은 없었다. Snowflake의 ocsp.go와 ocsp_test.go 첫 줄을 각각 OpenBao의 client.go와 ocsp_test.go에 대조했다.
+
+| gosnowflake | ZIP SHA-256 | 두 파일 저작권 표기 |
+|---|---|---|
+| [v1.6.3](https://proxy.golang.org/github.com/snowflakedb/gosnowflake/@v/v1.6.3.zip) | `b3d4102349bb29d277147db4ae4a60f78986f0b3f256c7744daa962f497bdad0` | 2017–2021, 불일치 |
+| [v1.6.12](https://proxy.golang.org/github.com/snowflakedb/gosnowflake/@v/v1.6.12.zip) | `c6fded5a25bef8bd53355e1c4efa9dfdc03daa1ea22b620b777da313a4625c8d` | 2017–2022, 일치 |
+| [v1.6.14](https://proxy.golang.org/github.com/snowflakedb/gosnowflake/@v/v1.6.14.zip) | `f54318389f5adcb1673ed7cfce3f34ce4f16add639871ad4c2497f568d629e40` | 2017–2022, 일치 |
+
+두 OpenBao 파일 모두 저작권 다음에 package 선언이 나오며 헤더에 수정 사실이 없다. ocsp_test.go는 라이선스 전문도 없어 별도 검토한다. 원본 버전이 특정되지 않아 추가 NOTICE 의무는 미확정이다.
+
+12월 21일 candidate-resolute.zip의 openbao-2.7.4/Snowflake-Apache-2.0.txt는 검토 원문과 바이트 단위로 일치한다(SHA-256 `3376624f734322a3be32be001dab57cdfe2e414cec7a3babbb64bd7854db5f95`). [귀속 및 변경 설명 초안](notices/openbao-2.7.4/Snowflake-OCSP-attribution.txt)은 기존 후보에 포함되지 않았다. 최종 배포 전 원본 범위와 추가 고지를 검토하고 승인된 설명을 동봉한다. 소스 배포 시 수정 파일 자체의 변경 표시를 별도 확인한다.
 
 ## MPL-2.0 SPDX 표기를 확인하지 못한 파일
 

@@ -221,13 +221,16 @@ def verify_bao(bao):
     return pending
 
 
-SUPPLEMENTAL = {
-    "1221-alpine/apache-alpine-review.zip":
-        "b8d3cfa8558d8b103a46ef4dbb10fc359d4821c1c7ef70d518908c50b26cdbd8",
+SERVICE_REVIEWS = {
     "1221-grafana/grafana-review.zip":
         "22ad288b85da8548b9aa6a57a0a024c0804faca15a851f0f6a557ee207a9909a",
     "1221-prom-restic/prom-restic-review.zip":
         "720e7a5c908bc2cefde34c5a5f48a0c2e44cc1b9c030dc23c52095ae3b768294",
+}
+SUPPLEMENTAL = {
+    "1221-alpine/apache-alpine-review.zip":
+        "b8d3cfa8558d8b103a46ef4dbb10fc359d4821c1c7ef70d518908c50b26cdbd8",
+    **SERVICE_REVIEWS,
 }
 
 

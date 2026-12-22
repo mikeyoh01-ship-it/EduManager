@@ -1,6 +1,7 @@
 """Collect and verify Ubuntu 26.04 recovery DB package notices against a Trivy scan."""
 import argparse
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import runpy
@@ -10,6 +11,9 @@ OPS = Path(__file__).resolve().parent
 refresh = runpy.run_path(str(OPS / "refresh-v51-notices.py"))
 review = refresh["review"]
 scans = runpy.run_path(str(OPS / "docker/export-image-review.py"))
+BASE_SHA = "3e5fc48d8bd3a1097e5e8ef29923f8152e4d7e34ceefbaf5f040c3fdbde7eb3a"
+RESOLUTE_SHA = "39584546a38308b6f8c108e0383e4a4a6bf1bbbcd0bffe3c11dfc89617537d47"
+RECOVERY = "resolute-notices.zip"
 COMMON = ("Apache-2.0 Artistic BSD CC0-1.0 GFDL GFDL-1.2 GFDL-1.3 GPL GPL-1 GPL-2 GPL-3 "
           "LGPL LGPL-2 LGPL-2.1 LGPL-3 MPL-1.1 MPL-2.0").split()
 
@@ -65,14 +69,110 @@ def collect(identity, packages):
     return files
 
 
+def openbao_review(folder=OPS.parent / "docs/notices/openbao-2.7.4"):
+    hashes = {
+        "Snowflake-OCSP-attribution.txt": "d343dfd2b015b80d2d29675c219cec56279ab39e3a5ea60c79c54b7fffaa03c1",
+        "reedsolomon-MIT.txt": "58fb0c85bfc183bad46c47dd38ac17e3372d86c1fcb65bce880fa1d964424f69",
+    }
+    prefix = "openbao-2.7.4/pending-review/"
+    files = {prefix + "README.txt": (
+        b"Review only. Redistribution approval pending.\n"
+        b"Snowflake attribution is a draft. See ../Snowflake-Apache-2.0.txt.\n"
+        b"reedsolomon MIT was added after v1.0.0 in c5f4bc9af094852b52e593a5f964647c43028c51.\n"
+        b"Coverage of v1.0.0 is unconfirmed.\n"
+    )}
+    for name, digest in hashes.items():
+        data = (folder / name).read_bytes()
+        if sha256(data).hexdigest() != digest:
+            raise ValueError(f"Changed OpenBao review file: {name}")
+        files[prefix + name] = data
+    return files
+
+
+SERVICE_REVIEWS = refresh["SERVICE_REVIEWS"]
+
+
+def service_reviews(root):
+    files = {}
+    for relative, digest in SERVICE_REVIEWS.items():
+        path = root / relative
+        raw = path.read_bytes()
+        if sha256(raw).hexdigest() != digest:
+            raise ValueError(f"Changed service review: {relative}")
+        contents = review["checked_files"](BytesIO(raw))
+        prefix = f"pending-review/{path.stem}/"
+        files[prefix + path.name] = raw
+        for name, data in contents.items():
+            if Path(name).name in {"LICENSE", "LICENSE.txt", "LICENSING.md", "NOTICE"}:
+                files[prefix + name] = data
+    return files
+
+
+def bundle_inputs(base, recovery):
+    # Only the two reviewed snapshots may be combined. Keep the originals intact.
+    raw = base.read_bytes()
+    if sha256(raw).hexdigest() != BASE_SHA or sha256(recovery).hexdigest() != RESOLUTE_SHA:
+        raise ValueError("Unreviewed candidate archive")
+    files = review["checked_files"](BytesIO(raw))
+    runtime = review["checked_files"](BytesIO(files.pop(refresh["OS"])))
+    review["verify_images"](runtime)
+    images = json.loads(runtime["images.json"])
+    del images["rollback"]
+    runtime = {k: v for k, v in runtime.items() if not k.startswith("rollback/")}
+    runtime["images.json"] = json.dumps(images, indent=2).encode()
+    review["verify_images"](runtime)
+    files[RECOVERY] = recovery
+    return files, runtime
+
+
+def write_bundle(path, files, runtime):
+    nested = BytesIO()
+    refresh["write_zip"](nested, {**runtime, "SHA256SUMS": review["manifest"](runtime)})
+    contents = {**files, refresh["OS"]: nested.getvalue()}
+    refresh["write_zip"](path, {**contents, "SHA256SUMS": review["manifest"](contents)})
+
+
+def verify_bundle(path, files, runtime):
+    actual = review["checked_files"](path)
+    nested = review["checked_files"](BytesIO(actual.pop(refresh["OS"])))
+    if actual != files or nested != runtime:
+        raise ValueError("Unexpected recovery bundle contents")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scan", type=Path)
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--collect", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--collect", action="store_true")
+    mode.add_argument("--bundle", type=Path, metavar="NEW_ZIP")
+    mode.add_argument("--verify-bundle", type=Path, metavar="ZIP")
+    parser.add_argument("--base", type=Path, help="Reviewed 619d2ed candidate notice ZIP")
+    parser.add_argument("--openbao-review", action="store_true",
+                        help="Include or require the pending OpenBao review documents")
+    parser.add_argument("--service-reviews", type=Path, metavar="SECURITY_V51",
+                        help="Include or require Grafana, Prometheus and restic review archives")
     args = parser.parse_args()
+    if args.service_reviews and not args.base:
+        parser.error("--service-reviews requires --base and a bundle operation")
+    if args.openbao_review and not args.base:
+        parser.error("--openbao-review requires --base and a bundle operation")
+    if bool(args.base) != bool(args.bundle or args.verify_bundle):
+        parser.error("--base requires --bundle or --verify-bundle and vice versa")
     identity, packages = inventory(args.scan)
     if args.collect:
         refresh["write_zip"](args.archive, collect(identity, packages))
-    count = verify(review["checked_files"](args.archive), identity, packages)
-    print(identity, count, "packages verified", sha256(args.archive.read_bytes()).hexdigest())
+    recovery = args.archive.read_bytes()
+    count = verify(review["checked_files"](BytesIO(recovery)), identity, packages)
+    print(identity, count, "packages verified", sha256(recovery).hexdigest())
+    if args.base:
+        files, runtime = bundle_inputs(args.base, recovery)
+        if args.openbao_review:
+            files.update(openbao_review())
+        if args.service_reviews:
+            files.update(service_reviews(args.service_reviews))
+        path = args.bundle or args.verify_bundle
+        if args.bundle:
+            write_bundle(path, files, runtime)
+        verify_bundle(path, files, runtime)
+        print("Candidate bundle verified. Approval pending.", sha256(path.read_bytes()).hexdigest())

@@ -2,9 +2,107 @@
 
 2026-12-21 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 22일 복귀 후보 고지 재현 시험
+
+Ubuntu 26.04 후보의 패키지 130개를 보관 검사 목록과 대조했다. 기본 묶음, OpenBao 추가 고지 묶음, 서비스 통합 묶음을 각각 임시 경로에 다시 생성해 세 ZIP 모두 12월 21일 보관본과 바이트 단위로 일치함을 확인했다. 전체 재현에는 Git에서 제외된 로컬 `1218-artifact-check` 자료가 필요하다.
+
+저장소에 포함된 자료만으로는 아래 명령으로 서비스 원본 ZIP 2개와 Grafana 고지 사본 19개, Prometheus·restic 고지 사본 3개를 대조하고 OpenBao 검토 문서의 누락·변경 검사를 실행할 수 있다. Apache·Alpine ZIP은 별도 검증한다.
+
+```sh
+python3 -B -m unittest discover -s eduops_v31/ops/github/tests -p test_resolute_notices.py
+```
+
+## 12월 21일 미수집 고지 및 승인 차단 항목 통합 점검
+
+12월 22일부터 `--check-blockers` 실행 시 Apache·Alpine, Grafana, Prometheus·restic ZIP 3개의 SHA-256과 내부 파일 목록 및 체크섬을 검사한다. 결과는 `checks.supplemental`에, 실패한 파일명과 사유는 `blockers`에 기록한다. 이전 보고서에는 이 항목이 없어 현재 CI 요약을 생성하려면 검사를 다시 실행해야 한다. 검토본의 무결성 확인으로 배포 조건 검토를 대체할 수 없다.
+
+[12월 17일 실행 파일별 목록](../../output/security-v51/1217-notices/go-review.csv) 61행을 모듈 경로와 버전으로 묶어 [중복 제거 목록](../../output/security-v51/1218-artifact-check/resolute-1221/go-pending-crosscheck.csv) 60건을 만들었다. Prometheus 3.17.0은 bin/prometheus와 bin/promtool 두 경로를 한 행에 유지했다. CSV SHA-256은 `35c5ba55a38d72d67fd5544e57981e66c018b5a0b625cce3c38122b56ce15d47`이다.
+
+| 대상 | 고유 항목 | 확인 범위와 다음 조치 |
+|---|---:|---|
+| OpenBao | 5 | 12월 21일 검토 ZIP 내부 openbao-notices-v51.zip의 index.json에서 293건 중 원문 없는 5건이 기존 목록과 일치했다. 내부 4개 적용 범위와 reedsolomon v1.0.0 적용 근거를 검토한다. |
+| Grafana | 53 | [보관 이미지와 태그 대조](#grafana-53건-원문-추적) 완료. 최종 이미지 일치 여부와 모듈별 적용 범위를 확인한다. |
+| Prometheus | 1 | [공식 배포본 대조](#prometheus와-restic-공식-배포본-대조)에서 두 실행 파일과 LICENSE·NOTICE 일치 확인 |
+| restic | 1 | 검토 이미지와 공식 이미지의 실행 파일이 v0.20.0 릴리스와 일치한다. 태그의 LICENSE 확보 |
+
+OpenBao 5건은 60건에 포함된다. 기존 CSV는 최초 대조 시점의 기록으로 유지한다. 60건 전체에 추가 검토 기록이 있으며 최종 이미지와 고지 묶음의 대조 및 승인은 남아 있다. Apache httpd·Alpine 고지와 지원 기간, ClamAV UnRAR, 복귀 DB 패키지 외부 파일, Snowflake 변경 표시는 Go 미수집 건수와 별도로 검토한다.
+
+| [잔여 승인 12건](acceptance_v51.md#잔여-승인-12건) | 담당 및 해제 조건 |
+|---|---|
+| 11-A | 보안 담당이 위 고지 조건과 OpenBao 높음 1행, Bookworm 심각 2행·높음 84행을 판정한다. [Ubuntu 26.04 대안](../../output/security-v51/1218-artifact-check/resolute-1221/scan/summary.json)은 OS 검사에서 심각·높음 0행, 중간 86행, 낮음 7행이다. 복귀 대상 변경 승인 전까지 Bookworm 차단을 유지한다. |
+| 01-A~01-C, 05-A, 06-A, 10-A~10-C | 이관·세무·보안 기준 승인 후 계약 수신, 세무 기대액 및 이관 행·금액 대조 증빙을 연결한다. |
+| 12-A~12-B | 운영 담당이 실제 호스트의 접근·재부팅·경보와 DB·파일·키 복구 시점 및 서비스 재개 시간을 기록한다. |
+| 12-C | 현업이 업무 19건과 기술 17건의 결과, 성능 및 매뉴얼 대조를 확인하고 서명한다. 미해결 항목이 있으면 운영 전환과 릴리스 태그 발행을 보류한다. |
+
+### Apache HTTP Server와 Alpine 패키지 고지
+
+12월 21일 [Apache·Alpine 검토 ZIP](../../output/security-v51/1221-alpine/apache-alpine-review.zip)의 SHA-256은 `b8d3cfa8558d8b103a46ef4dbb10fc359d4821c1c7ef70d518908c50b26cdbd8`이다. ZIP 154개 항목의 CRC와 입력 바이트를 대조했다. 기존 서비스 통합 ZIP과 별도 보관한다.
+
+웹 후보 6dc36050edea의 Apache 2.4.72에 대해 [공식 소스 배포본](https://downloads.apache.org/httpd/httpd-2.4.72.tar.bz2)의 SHA-256을 공개 체크섬과 대조했다. LICENSE와 NOTICE가 [태그 커밋](https://github.com/apache/httpd/tree/bb4b9b7cce0e544989b97bb497025cfeecedd2a2)의 두 파일과 일치한다. 이미지의 /usr/local/apache2/ 바로 아래에서는 두 파일을 찾지 못했다. 실행 파일 해시는 보관했으며 재현 빌드는 미검증이다. [Apache 2.0 제4조](https://www.apache.org/licenses/LICENSE-2.0#redistribution)에 따라 최종 재배포 시 라이선스 사본과 해당 귀속 고지를 제공하고, 수정 파일 표시 및 소스 고지 보존을 확인한다. LICENSE에 포함된 제3자 조건도 별도 검토한다.
+
+| 후보 | Alpine | 설치 행 | 소스 고지 연결 | 미확인 | 가상 |
+|---|---|---:|---:|---:|---:|
+| 웹 6dc36050edea | 3.25.0 | 41 | 34 | 6 | 1 |
+| OpenBao 02d3c47ff969 | 3.25.1 | 28 | 22 | 6 | 0 |
+
+두 이미지의 APK 설치 DB와 Trivy 목록에서 패키지명·버전·아키텍처가 모두 일치했다. index.json에는 APK의 원래 라이선스 식과 빌드 커밋을 기록했다. [Alpine aports](https://github.com/alpinelinux/aports)의 고정 APKBUILD 41개에서 참조한 [소스 압축본](https://distfiles.alpinelinux.org/distfiles/) 39개의 SHA-512를 대조하고 최상위 고지 파일을 추출했다. 56행은 소스 고지와 연결됐으며 개별 바이너리의 모든 조건 충족 여부는 미확인이다.
+
+- 미확인 12행은 각 이미지의 alpine-baselayout, alpine-baselayout-data, alpine-keys, alpine-release, ca-certificates, ca-certificates-bundle이다. 배포판 자체 파일의 저작권과 인증서 묶음의 MPL-2.0 및 MIT 고지를 확인한다. 보조 소스 posixtz에도 최상위 고지가 없어 추가 확인한다.
+- .httpd-so-deps는 설치 크기 0인 가상 패키지다. 공유 라이브러리 의존성 15개를 설치된 제공 패키지와 연결했다.
+- [GPLv2 제3조](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html#section3)에 따른 BusyBox 등의 바이너리 재배포 시 해당하는 소스 제공 방법을 확정한다. 검토 ZIP에는 완전한 대응 소스와 패치 전체가 들어 있지 않다.
+- [Alpine 릴리스 정책](https://alpinelinux.org/releases/)상 3.25 main의 지원 종료 예정일은 2028년 11월 1일이다. community의 dumb-init은 다음 안정판 출시 시 지원 상태를 재확인한다. 다른 이미지의 Alpine 패키지는 이번 대조 범위 밖이다. 11-A 승인은 보류한다.
+
+### Prometheus와 restic 공식 배포본 대조
+
+12월 21일 [검토 ZIP](../../output/security-v51/1221-prom-restic/prom-restic-review.zip)의 SHA-256은 `720e7a5c908bc2cefde34c5a5f48a0c2e44cc1b9c030dc23c52095ae3b768294`다. 12월 15일 검사 이미지에서 실행 없이 추출했다. GitHub 릴리스 API의 SHA-256과 Linux amd64 압축 파일을 대조한 뒤 압축을 푼 실행 파일의 해시를 비교했다. index.json에는 기존 모듈 버전 열과 대조한 릴리스 버전을 따로 보관했다.
+
+| 이미지 ID 앞 12자리 | 실행 경로 | 공식 배포본과 일치한 SHA-256 |
+|---|---|---|
+| a6f2ddb4d32d | bin/prometheus | `5c1b9190ffd8ef8f094d47237699886995c3783fd14db1bb93c3092394b998ca` |
+| a6f2ddb4d32d | bin/promtool | `45a75c8a8e24b3eb2778110ab21ead3c896c6fa2a2b5cf7ebdfd7e695f0d13ed` |
+| 84b8b99ac911, 93999df80d4a | usr/bin/restic | `c109579d3a1a4d26094bef5400ac5645fceb1043414c05f51b8fb48272001c72` |
+
+[Prometheus v3.17.0](https://github.com/prometheus/prometheus/releases/tag/v3.17.0)의 두 바이너리에 +dirty 표기가 있다. 두 파일의 리비전은 [태그 커밋](https://github.com/prometheus/prometheus/tree/09044a3c117f4690a75518ae0ef591a9c7181939)과 일치한다. LICENSE와 NOTICE는 공식 압축본, 태그 커밋, 12월 15일 보관본에서 동일했다. 이미지의 /etc/prometheus/에서는 두 파일을 찾지 못했다.
+
+restic의 모듈 버전은 (devel)이다. [v0.20.0](https://github.com/restic/restic/releases/tag/v0.20.0)의 압축 해제 결과와 두 이미지의 실행 파일을 대조했다. [태그의 LICENSE](https://github.com/restic/restic/blob/9c88ff768f10c192dc6a87619a65a16374080e33/LICENSE)는 기존 보관본과 동일했다.
+
+검토 ZIP의 14개 항목을 입력 자료와 대조하고 CRC를 검사했다. 릴리스 서명과 소스 재현 빌드는 검증하지 않았다. 최종 배포 묶음의 고지 3개 및 실행 파일 해시를 확인한 뒤 11-A에서 판정한다.
+
+### Grafana 53건 원문 추적
+
+12월 21일 [검토 ZIP](../../output/security-v51/1221-grafana/grafana-review.zip)의 SHA-256은 `22ad288b85da8548b9aa6a57a0a024c0804faca15a851f0f6a557ee207a9909a`다. 12월 15일 검사 이미지 `sha256:96a2978b1cd39913eec63b4add7580b5a9e793c7ec4f45a58fb3bee0a3943453`를 실행하지 않고 플러그인 파일을 추출했다. index.json에 53개 모듈별 실행 경로와 근거 파일을 연결했다. ZIP 105개 항목의 CRC와 입력 바이트를 대조했다.
+
+| 대상 | 건수 | 확인한 근거 |
+|---|---:|---|
+| 본체 및 내부 모듈 | 38 | [Grafana v13.4.0](https://github.com/grafana/grafana/tree/4382f47d9e675888cc1d547a3c6dd559b255a358)의 go.mod 38개 선언이 일치했다. LICENSE와 [LICENSING.md](https://github.com/grafana/grafana/blob/4382f47d9e675888cc1d547a3c6dd559b255a358/LICENSING.md)는 기존 보관본과 동일하다. 기본 AGPL-3.0-only 및 경로별 예외를 검토한다. |
+| 데이터 소스 플러그인 | 14 | 각 plugin.json의 ID·버전과 MANIFEST.txt를 대조했다. 실행 파일 14개와 메타데이터 및 고지 16개의 해시가 일치했다. CloudWatch는 Apache 2.0, 나머지 13개는 GNU AGPL 전문이다. CloudWatch와 Prometheus의 추가 LICENSE.txt도 보관했다. |
+| ./pkg/promlib | 1 | [Prometheus 플러그인 v13.3.2](https://github.com/grafana/grafana-prometheus-datasource/blob/6448787d9fd564f5b8c7b257185d68b5a16bb846/go.mod)의 replace 경로와 하위 모듈 선언을 확인했다. 저장소 루트 LICENSE가 플러그인 동봉본과 일치했다. |
+
+플러그인 서명 검증, 태그와 실제 빌드 커밋의 동일성, 내부 모듈별 별도 고지 및 대응 소스 제공 범위는 미확인이다. 최종 이미지 재대조와 승인 전까지 11-A를 유지한다. 독립 Prometheus 3.17.0은 이 플러그인과 별개다.
+
 ## 12월 21일 신규 후보 이미지 재검사
 
-동일한 Ubuntu 26.04 후보에서 [설치 패키지 130개 고지 검증](bookworm_review_v51.md#ubuntu-2604-패키지-고지-검증)과 [백엔드 시험 65건](bookworm_review_v51.md#ubuntu-2604-백엔드-연동)을 통과했다. 운영 계정과 전체 서비스 복구 시험, 패키지 외부 파일의 배포 조건 검토가 남아 있다.
+[서비스 통합 검토 ZIP](../../output/security-v51/1218-artifact-check/resolute-1221/candidate-services-review.zip)의 SHA-256은 `5d739da7d07fda43618161d531ead28b0c580e95e24a3c2ddb2af2a22ac07e5b`다. OpenBao 검토 자료와 함께 Grafana·Prometheus·restic 검토 ZIP 2개 및 고지 사본 22개를 포함한다. 서비스별 고지는 `pending-review/` 아래에서 읽을 수 있다. 동일한 원문도 출처별로 보존했다.
+
+저장소 루트에서 아래 명령으로 검증한다. 생성 시에는 `--verify-bundle` 대신 `--bundle`과 새 파일명을 사용한다. 두 옵션 `--openbao-review`와 `--service-reviews`를 모두 유지한다. 검증기는 서비스 원본 ZIP의 고정 해시와 내부 SHA256SUMS를 검사하고 통합본의 사본 및 ZIP을 원본과 대조한다. 원본 자료가 없거나 달라지면 검증이 실패한다. 이 검사는 최종 운영 이미지의 일치 여부나 재배포 승인을 판정하지 않는다.
+
+```powershell
+python -B eduops_v31/ops/resolute-notices.py output/security-v51/1218-artifact-check/resolute-1221/raw output/security-v51/1218-artifact-check/resolute-1221/resolute-notices.zip --base output/security-v51/1218-artifact-check/candidate-619d2ed/candidate-notices.zip --verify-bundle output/security-v51/1218-artifact-check/resolute-1221/candidate-services-review.zip --openbao-review --service-reviews output/security-v51
+```
+
+[추가 고지 검토용 ZIP](../../output/security-v51/1218-artifact-check/resolute-1221/candidate-openbao-review.zip)의 SHA-256은 `fdffe9f344f2642d0f1fa3dfcdf44fc538d12185aaa829b73436c0129e499f5d`이다. 기존 후보를 보존하고 `openbao-2.7.4/pending-review/`에 Snowflake 귀속 초안, reedsolomon 후속 MIT 원문과 검토 안내를 추가했다. 운영 배포 승인은 보류한다.
+
+저장소 루트에서 다음 명령으로 재검증한다. 새로 생성할 때는 `--verify-bundle`을 `--bundle`로 바꾸고 새 파일명을 지정한다. 두 작업 모두 `--openbao-review`를 지정해야 추가 자료를 요구한다. 기존 후보는 이 옵션 없이 검증한다.
+
+```powershell
+python -B eduops_v31/ops/resolute-notices.py output/security-v51/1218-artifact-check/resolute-1221/raw output/security-v51/1218-artifact-check/resolute-1221/resolute-notices.zip --base output/security-v51/1218-artifact-check/candidate-619d2ed/candidate-notices.zip --verify-bundle output/security-v51/1218-artifact-check/resolute-1221/candidate-openbao-review.zip --openbao-review
+```
+
+OpenBao 2.7.4의 go-jose v3 취약점은 미해결이다. 후속 정식판에서 제거 여부를 재검사한다. [추가 고지 검토](openbao_review_v51.md#12월-21일-추가-고지-확인)에서 reedsolomon 후속 커밋의 MIT 원문과 기존 파일 10개의 일치를 확인했다. v1.0.0 적용 범위 승인 전까지 기존 원문 수집 집계와 배포 보류를 유지한다.
+
+[Ubuntu 26.04 복귀 후보 통합 고지와 Compose 설정](bookworm_review_v51.md#복귀-후보-통합-고지와-compose-검증)을 별도로 검증했다. 기존 보관본과 Bookworm 차단 판정은 유지한다. 신규 ZIP은 운영 승인 전 검토용이다.
+
+동일한 Ubuntu 26.04 후보에서 [설치 패키지 130개 고지 검증](bookworm_review_v51.md#ubuntu-2604-패키지-고지-검증)과 [백엔드 시험 65건](bookworm_review_v51.md#ubuntu-2604-백엔드-연동)을 통과했다. [합성 자료 복원 후 서비스 기동 및 권한 검사](bookworm_review_v51.md#12월-21일-복원-db-서비스-기동-및-권한-검증)와 별도의 DB·키·첨부파일 연계 복구 2회도 통과했다. 실제 운영 계정 및 복구 목표 검증, 패키지 외부 파일의 배포 조건 검토가 남아 있다.
 
 [Ubuntu 26.04 복귀 후보](bookworm_review_v51.md#ubuntu-2604-복귀-후보-시험)는 OS 심각·높음 탐지 없이 V51·V53 합성 자료 왕복 복원과 후보 자체 시점 복구를 통과했다. 운영 구성과 기존 차단 판정은 유지한다.
 
@@ -64,7 +162,7 @@ POM의 `project.build.outputTimestamp`는 ZIP 메타데이터용 기준값 `2000
 
 이번 검토는 보관된 결과의 일관성만 확인했다. 이후 소스 변경을 포함한 새 이미지 검사는 수행하지 않았다. OpenBao와 복귀 DB의 차단을 유지한다. 11-A와 O07 승인 전 최종 이미지별 검사 결과, 고지 자료, 미해결 모듈의 사용·배포 근거를 다시 대조한다.
 
-12월 18일 bao 바이너리에서 [검토 대상 26개 중 9개와 reedsolomon 파일 4개의 경로](openbao_review_v51.md#12월-21일-배포-후보-바이너리-대조)를 확인했다. [pq 및 Snowflake 원문](openbao_review_v51.md#12월-21일-pq-및-snowflake-고지-원문)을 추출했다. 최종 배포 묶음에 포함했는지 확인하고 Snowflake의 추가 귀속 고지와 변경 표시, reedsolomon 배포 근거를 검토한다.
+12월 18일 bao 바이너리에서 [검토 대상 26개 중 9개와 reedsolomon 파일 4개의 경로](openbao_review_v51.md#12월-21일-배포-후보-바이너리-대조)를 확인했다. [pq 및 Snowflake 원문](openbao_review_v51.md#12월-21일-pq-및-snowflake-고지-원문)을 추출했다. 12월 21일 후보에서 Snowflake 라이선스 사본 일치를 확인했다. [Snowflake 변경 설명 초안과 원본 범위](openbao_review_v51.md#snowflake-ocsp-변경-이력과-귀속-고지), 수정 파일 표시 및 reedsolomon 배포 근거를 검토하고 최종 묶음을 재확인한다.
 
 ### 12월 21일 로컬 이미지 추출본 대조
 
