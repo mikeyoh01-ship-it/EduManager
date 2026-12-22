@@ -7,6 +7,12 @@
 
 검수용 OpenBao와 ClamAV를 먼저 준비한다. OpenBao는 공식 2.7.4 이미지에 Alpine 패키지 갱신을 적용하고 ClamAV는 공식 1.5.5 이미지의 다이제스트를 사용한다. 운영 Compose의 이미지 선택은 별도다.
 
+`./ops/docker/verify-clamav.ps1`은 로컬에 준비된 고정 이미지를 네트워크 없이 실행한다. 엔진 1.5.5와 daily DB 정보를 확인하고 공식 DB와 시험용 서명을 함께 로드해 정상 파일 통과와 합성 문자열 탐지를 확인한다. 마지막으로 공식 DB만 사용해 7일 초과 시 실패하도록 검사한다. 7일은 ClamAV 경고에 맞춘 검수 기준이며 운영 허용 기간은 별도 승인한다.
+
+`./ops/docker/verify-clamav.ps1 -Refresh`는 임시 컨테이너에서 외부 통신을 허용해 FreshClam으로 갱신 후 같은 검사를 수행한다. 갱신 실패 시 기존 DB로 수행한 탐지 결과만으로 통과 처리하지 않는다. 종료 시 갱신본도 삭제된다. 운영 승인 시에는 실제 호스트의 clamd가 사용하는 DB 버전과 갱신 실패 경보 수신을 별도로 확인한다.
+
+2026-12-22 검수에서 내장 daily 28210(12월 13일)은 7일 초과로 차단됐다. 갱신한 daily 28218(12월 21일 UTC, 서명 355,843개)은 DB 검증과 7일 검사를 통과했다. 두 경우 모두 정상 파일은 OK, 합성 파일은 EduOps.Test.UNOFFICIAL FOUND였다. clamd를 실행하지 않아 FreshClam의 데몬 알림은 전달되지 않았다.
+
 ```powershell
 $clam = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd'
 docker pull $clam
