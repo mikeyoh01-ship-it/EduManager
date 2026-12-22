@@ -191,6 +191,8 @@ def inspect(education, payments, reference=None, masters=None, collect_row=None)
 
         stage = "PAYMENTS"
         paths, digests, rounds = {}, {}, {}
+        expected_positions = {name: i for i, name in enumerate(files, 1)}
+        report["paymentFiles"] = []
         count = 0
         with ZipFile(BytesIO(read("payments", payments, 256 * MIB)), metadata_encoding="cp949") as z:
             for index, (name, entry) in enumerate(members(z, 256 * MIB), 1):
@@ -201,6 +203,8 @@ def inspect(education, payments, reference=None, masters=None, collect_row=None)
                 require(entry.file_size <= 64 * MIB)
                 blob = z.read(entry)
                 tabs, digest = workbook(blob, budget, review, count)
+                report["paymentFiles"].append(dict(file=count, expectedFile=expected_positions.get(name),
+                                                   sha256=sha256(blob).hexdigest(), sheetCount=len(tabs)))
                 if digest in digests:
                     issue("DUPLICATE_CONTENT", file=count, firstFile=digests[digest])
                 else:

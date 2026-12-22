@@ -1,4 +1,5 @@
 import io
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -72,6 +73,9 @@ class InventoryTest(unittest.TestCase):
         result = self.check(0)
         self.assertEqual((result["sheetCount"], result["paymentCount"]), (13, 26))
         self.assertEqual(len(result["sha256"]["payments"]), 64)
+        self.assertEqual(result["paymentFiles"], [
+            dict(file=i, expectedFile=27-i, sha256=sha256(blob).hexdigest(), sheetCount=1)
+            for i, (_, blob) in enumerate(self.entries, 1)])
 
     def test_counts_alone_never_clear_review(self):
         self.check(1, "MANIFEST_REQUIRED", plan=False)

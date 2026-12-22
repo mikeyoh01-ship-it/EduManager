@@ -144,6 +144,14 @@ python ops/migration/check_source_inventory.py private-data/education.xlsx priva
 
 보고서의 `rowCounts`는 교육과 지급의 분류별 행 수다. `classifiedRows`에는 합계·메모·특강 위치가 담긴다. `issues`의 file은 지급 XLSX 순번이며 교육은 생략한다. sheet와 row는 원본의 시트 순번과 행 번호다. 모두 1부터 시작한다. `reviewRowCounts`는 오류가 여러 개인 행도 한 번만 센다. 시트·파일 단위 오류는 별도로 확인한다.
 
+### 10-A 파일·차수·시트 대조
+
+1. `paymentFiles`의 `file`은 ZIP에서 읽은 지급 XLSX 순번이고 `expectedFile`은 기준 목록 `payments`의 순번이다. 둘 다 1부터 시작한다. ZIP 순서가 달라도 `expectedFile`로 기준 목록의 그룹과 차수를 찾는다. 기준 목록이 없거나 경로가 일치하지 않으면 이 값은 null이다. 각 파일의 `sha256`은 XLSX 원본 바이트의 해시이고 `sheetCount`는 해당 파일의 시트 수다. 중복 검사는 재압축에 따른 차이를 무시하도록 내부 파일별로 따로 수행한다.
+2. `--masters` 실행 결과의 `sheetRows`에서 지급은 `file`과 `sheet`로, 교육은 `sheet`로 대조한다. `total`은 비어 있지 않은 행 수다. 적재 후보(`candidates`), 제외 후보(`excluded`), 보류(`held`)의 합과 분류별 `counts`의 합이 각각 `total`과 일치해야 한다.
+3. 행 오류가 있으면 보류로 한 번만 센다. 오류 없는 제목·헤더·합계·메모는 제외 후보로 분류한다. 열이 중복된 헤더는 `AMBIGUOUS_HEADER`로 센다. 시트 끝까지 유효한 헤더를 확보하지 못하면 전체 시트를 보류하므로 행 오류만 세는 `reviewRowCounts`와 차이가 날 수 있다. 제외 사유와 파일·차수별 오류는 담당자가 따로 검토한다. 적재 후보도 금액 검수와 승인이 필요하다.
+
+2026-12-22 합성 시험에서 교육 13시트와 지급 26개 파일(각 1시트)을 대조했다. 별도 10-B 시험에서는 2번 파일을 3번 경로에 복사한 뒤 1번 파일의 기관 미매칭을 승인했다. 중복 파일 차단이 유지돼 배치는 `HOLD` 상태였고 사후 대조용 해시는 발급되지 않았다. 실제 원본 승인 증빙은 내부 검수 사본에 기록한다.
+
 | 검토 코드 | 확인할 내용 |
 |---|---|
 | ORG / INSTRUCTOR / COURSE + MISSING | 매칭에 필요한 이름 또는 식별자가 비어 있다. |

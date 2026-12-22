@@ -125,6 +125,21 @@ class BatchTest(unittest.TestCase):
         self.check(2, record=dict(self.event, revision=2))
         self.assertFalse(list(self.history.iterdir()))
 
+    def test_mapping_approval_does_not_clear_duplicate_payment_workbook(self):
+        source = self.root / "payments"
+        with ZipFile(source) as book:
+            entries = [(name, book.read(name)) for name in book.namelist()]
+        entries[2] = (entries[2][0], entries[1][1])
+        source.write_bytes(archive(entries))
+        report = self.check(1)
+        self.assertEqual(report["blockers"], [dict(code="DUPLICATE_CONTENT", file=3, firstFile=2)])
+        self.assertEqual(report["queue"][0]["reasons"], ["ORG_UNMATCHED"])
+        approved = self.check(1, record=dict(self.event, batch=report["batch"]))
+        self.assertEqual(approved["queue"][0]["decision"], "APPROVE")
+        self.assertEqual(approved["blockers"], report["blockers"])
+        self.assertEqual(approved["status"], "HOLD")
+        self.assertNotIn("reviewSha256", approved)
+
     def test_invalid_master_selection_or_unrelated_change(self):
         self.event["batch"] = self.check(1)["batch"]
         for change in ({"organization": "X"}, {"instructors": ["T1"]}, {"course": ["C1", "2"]}):

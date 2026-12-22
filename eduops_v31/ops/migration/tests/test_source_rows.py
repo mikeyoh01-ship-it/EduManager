@@ -79,6 +79,13 @@ class RowTest(unittest.TestCase):
         result = self.review([HEADER, NORMAL], full=True)
         self.assertEqual(result["rowCounts"]["education"]["DATA"], 13)
         self.assertEqual(result["rowCounts"]["payments"]["DATA"], 26)
+        self.assertEqual(len(result["sheetRows"]), 39)
+        for i, item in enumerate(result["sheetRows"], 1):
+            self.assertEqual(item.get("file"), None if i <= 13 else i-13)
+            self.assertEqual(item["sheet"], i if i <= 13 else 1)
+            self.assertEqual(item["counts"], {"HEADER": 1, "DATA": 1})
+            self.assertEqual((item["total"], item["candidates"], item["excluded"], item["held"]),
+                             (2, 1, 1, 0))
         self.assertEqual(self.codes, [])
 
     def test_total_memo_and_special(self):
@@ -87,6 +94,9 @@ class RowTest(unittest.TestCase):
         self.assertEqual(result["rowCounts"]["education"],
                          dict(PREAMBLE=1, HEADER=1, DATA=1, TOTAL=2, MEMO=1, SPECIAL=1))
         self.assertEqual(self.codes, [("SPECIAL_REVIEW", 6, None), ("ROW_KIND_CONFLICT", 7, None)])
+        sheet = result["sheetRows"][0]
+        self.assertEqual((sheet["total"], sheet["candidates"], sheet["excluded"], sheet["held"]),
+                         (7, 1, 4, 2))
 
     def test_alias_and_multiple_teachers(self):
         self.review([HEADER, ["교육", "#shared", "교수, PRIVATE강사", *NORMAL[3:]]])
@@ -102,12 +112,16 @@ class RowTest(unittest.TestCase):
         result = self.review([HEADER, ["교육", "PRIVATE학교2", "PRIVATE강사2", "기초2"]],
                              payment=[["기관", "지급대상"], ["PRIVATE학교", "PRIVATE강사"]])
         self.assertEqual(result["reviewRowCounts"], {"education": 1, "payments": 1})
+        self.assertEqual([sheet["held"] for sheet in result["sheetRows"]], [1, 1])
         self.assertEqual(self.codes, [("ORG_UNMATCHED", 2, None), ("INSTRUCTOR_UNMATCHED", 2, None),
                                      ("COURSE_UNMATCHED", 2, None), ("INSTRUCTOR_MISSING", 2, 1)])
 
     def test_merged_and_formula(self):
-        self.review([HEADER, ["교육", "PRIVATE학교", "#formula", *NORMAL[3:]],
-                     ["교육", "", *NORMAL[2:]]], merged=True)
+        result = self.review([HEADER, ["교육", "PRIVATE학교", "#formula", *NORMAL[3:]],
+                              ["교육", "", *NORMAL[2:]]], merged=True)
+        sheet = result["sheetRows"][0]
+        self.assertEqual((sheet["total"], sheet["candidates"], sheet["excluded"], sheet["held"]),
+                         (3, 0, 1, 2))
         self.assertIn(("UNVERIFIED_CELL", 2, None), self.codes)
         self.assertIn(("MERGED_ROW", 3, None), self.codes)
         self.assertIn(("ORG_MISSING", 3, None), self.codes)
@@ -118,7 +132,8 @@ class RowTest(unittest.TestCase):
         self.assertEqual(self.codes, [("INVALID_MASTERS", None, None)])
 
     def test_unknown_header(self):
-        self.review([["PRIVATE"], NORMAL])
+        result = self.review([["PRIVATE"], NORMAL])
+        self.assertEqual(result["sheetRows"][0]["held"], 2)
         self.assertIn(("HEADER_NOT_FOUND", None, None), self.codes)
 
     def test_memo_column_and_conflicting_identity(self):
@@ -130,4 +145,6 @@ class RowTest(unittest.TestCase):
     def test_duplicate_header_and_repeated_header(self):
         result = self.review([HEADER + ["기관"], HEADER, NORMAL, HEADER, NORMAL])
         self.assertEqual(self.codes, [("AMBIGUOUS_HEADER", 1, None)])
+        self.assertEqual(result["sheetRows"][0]["counts"]["AMBIGUOUS_HEADER"], 1)
+        self.assertEqual(result["sheetRows"][0]["total"], 5)
         self.assertEqual(result["rowCounts"]["education"]["DATA"], 2)

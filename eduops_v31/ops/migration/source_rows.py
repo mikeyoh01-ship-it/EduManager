@@ -137,8 +137,9 @@ class RowReview:
         self.counts = {"education": Counter(), "payments": Counter()}
         self.holds = {"education": 0, "payments": 0}
         self.locations = []
+        self.sheet_rows = []
         report.update(scope="SOURCE_INVENTORY_AND_ROW_REVIEW", rowCounts=self.counts,
-                      classifiedRows=self.locations, reviewRowCounts=self.holds)
+                      classifiedRows=self.locations, reviewRowCounts=self.holds, sheetRows=self.sheet_rows)
 
     def issue(self, code, **position):
         if "row" in position:
@@ -161,7 +162,11 @@ class RowReview:
 
     def sheet(self, root, shared, position):
         payment = "file" in position
-        counts = self.counts["payments" if payment else "education"]
+        group = "payments" if payment else "education"
+        counts = Counter()
+        remaining_before_sheet = self.remaining
+        previous_holds = self.holds[group]
+        candidates = 0
         boundaries = Counter()
         for merge in root.findall(MAIN + "mergeCells/" + MAIN + "mergeCell"):
             start, end = (int(CELL.fullmatch(ref)[2]) for ref in merge.attrib["ref"].split(":"))
@@ -195,6 +200,7 @@ class RowReview:
             labels = set(header.values())
             if labels & {"org", "orgId"} and labels & {"course", "code", "teacher", "teacherId", "payee"}:
                 if len(header) != len(labels):
+                    counts["AMBIGUOUS_HEADER"] += 1
                     self.issue("AMBIGUOUS_HEADER", **at)
                     columns = {}
                     continue
@@ -225,6 +231,8 @@ class RowReview:
             if any(v is None and c in columns for c, v in cells.items()):
                 self.issue("UNVERIFIED_CELL", **at)
             matches = self.match(fields, payment, at)
+            if (position.get("file"), position["sheet"], number) not in self.reviewed:
+                candidates += 1
             if self.collect_row:
                 amount = "net" if payment and "amount" not in columns.values() else "amount"
                 self.collect_row(at, fields.get(amount), matches)
@@ -232,6 +240,17 @@ class RowReview:
             self.issue("HEADER_NOT_FOUND", **position)
         elif not records:
             self.issue("NO_DATA_ROWS", **position)
+        total = remaining_before_sheet - self.remaining
+        held = self.holds[group] - previous_holds
+        if not columns:
+            # No reliable header at the end: do not silently exclude unidentified rows.
+            held, candidates = total, 0
+        excluded = total - held - candidates
+        if sum(counts.values()) != total or excluded < 0:
+            raise ValueError("inconsistent sheet counts")
+        self.counts[group].update(counts)
+        self.sheet_rows.append(dict(position, counts=counts, total=total, candidates=candidates,
+                                    excluded=excluded, held=held))
 
     def match(self, fields, payment, at):
         def record(prefix, reason):
