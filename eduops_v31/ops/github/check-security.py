@@ -90,16 +90,17 @@ def check_maven(folder):
     return bool(osv["findings"])
 
 
-def summarize_bao(packages, findings):
-    def binary(row):
-        return row.get("type") == "gobinary" and row.get("target") in ("usr/bin/bao", "/usr/bin/bao")
+def bao_binary(row):
+    return row.get("type") == "gobinary" and row.get("target") in ("usr/bin/bao", "/usr/bin/bao")
 
+
+def summarize_bao(packages, findings):
     require(all(row.get("type") and row.get("target") for row in packages + findings),
             "Missing OpenBao scan target")
-    inventory = {(row["package"], row["version"]) for row in packages if binary(row)}
+    inventory = {(row["package"], row["version"]) for row in packages if bao_binary(row)}
     require(any(name == "stdlib" and version for name, version in inventory),
             "Missing Go runtime version for bao")
-    blocked = [row for row in findings if binary(row) and row["severity"] in ("HIGH", "CRITICAL")]
+    blocked = [row for row in findings if bao_binary(row) and row["severity"] in ("HIGH", "CRITICAL")]
     require(all((row["package"], row["installed"]) in inventory for row in blocked),
             "OpenBao finding does not match binary inventory")
     # Only emit known module names and validated versions into the Actions summary.
@@ -138,7 +139,11 @@ def check_image(folder, tag):
             and isinstance(item["withFix"], dict) and fixes == Counter(item["withFix"])
             and not counts.keys() - {"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"},
             "Image inventory or advisory counts disagree")
-    if tag.startswith("eduops-bao:ci-"):
+    targets = item.get("targets", [])
+    if tag.startswith("eduops-bao:ci-") or any(map(bao_binary, targets + packages + findings)):
+        actual = Counter((row.get("type"), row.get("target")) for row in packages)
+        expected = {(row["type"], row["target"]): row["packages"] for row in targets}
+        require(len(expected) == len(targets) and actual == expected, "OpenBao target counts disagree")
         summarize_bao(packages, findings)
     summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
             f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")

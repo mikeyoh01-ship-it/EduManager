@@ -17,6 +17,25 @@ SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
 
 
 class BaoInventory(unittest.TestCase):
+    def test_pinned_image_checks_binary_inventory_without_ci_tag(self):
+        check = runpy.run_path(str(SCRIPT))["check_image"]
+        source = SCRIPT.parents[3] / "output/security-v51/1222-openbao"
+        report = json.loads((source / "summary.json").read_bytes())
+        image = report[0]["images"][0]
+        output = io.StringIO()
+        with patch.dict(os.environ, GITHUB_STEP_SUMMARY=""), contextlib.redirect_stdout(output):
+            self.assertTrue(check(source, image["id"]))
+        self.assertIn("go-jose/v3 (v3.0.5): blocking rows 1", output.getvalue())
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for name in ("packages.csv", "findings.csv"):
+                shutil.copyfile(source / name, folder / name)
+            target = next(t for t in image["targets"] if t["type"] == "gobinary")
+            target["packages"] -= 1
+            (folder / "summary.json").write_text(json.dumps(report), encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "OpenBao target counts"):
+                check(folder, image["id"])
+
     def test_bao_summary(self):
         summarize = runpy.run_path(str(SCRIPT))["summarize_bao"]
         runtime = dict(type="gobinary", target="/usr/bin/bao", package="stdlib", version="v1.27.4")

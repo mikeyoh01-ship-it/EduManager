@@ -1,6 +1,16 @@
 # OpenBao 2.7.4 소스 검토
 
-2026-12-21 · 12월 18일 검사 이미지 기준 · 배포 보류
+2026-12-22 · 12월 18일 검사 이미지 재검사 · 배포 보류
+
+## 12월 22일 11-A 재검사
+
+[Trivy 0.77.0 검사 요약](../../output/security-v51/1222-openbao/summary.json)의 취약점 DB 갱신 시점은 12월 21일 01:14 UTC다. 동일 이미지 ID에서 [패키지 321행](../../output/security-v51/1222-openbao/packages.csv)(Alpine 28행, bao 293행)과 [탐지 3행](../../output/security-v51/1222-openbao/findings.csv)을 확인했다. 이미지 참조명 열을 제외한 두 CSV의 행과 중복 횟수가 12월 18일 기록과 일치했다. go-jose v3.0.5에서 높음 1행과 중간 2행이 유지됐고 검사 결과에 수정 버전이 기재되지 않았다. Trivy는 Alpine 3.25가 지원 종료 목록에 없다고 경고했다. 지원 기간은 이 검사로 확인할 수 없다.
+
+저장소 루트에서 아래 명령으로 보고서와 패키지 수를 대조한다. 이 보관본의 예상 종료 코드는 1(검토 필요)이다. 2는 자료 오류를 의미한다.
+
+```sh
+python3 -B eduops_v31/ops/github/check-security.py image output/security-v51/1222-openbao sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d 1
+```
 
 ## go-jose
 
