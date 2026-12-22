@@ -65,14 +65,25 @@ export function reconcile(data) {
     groups[name] = { expected: count, ...inventory(data[name]) };
   }
   const courses = data.과정관리;
-  const byCode = new Map(courses.map(c => [text(c.과정코드), c]));
+  const byCode = new Map(), linked = new Set();
+  let incomplete = 0;
+  for (const course of courses) {
+    const code = text(course.과정코드);
+    if (!code || !text(course.과정명) || !text(course.버전)) incomplete++;
+    // An ambiguous code cannot identify a candidate, regardless of input order.
+    byCode.set(code, byCode.has(code) ? null : course);
+  }
   let unlinked = 0, whitespaceOnly = 0;
   for (const r of data.교육현황) {
     const c = byCode.get(text(r.과정코드));
     if (!c || !text(r.과정코드) || !text(r.과정명) || !text(r.과정버전) ||
         text(c.과정명) !== text(r.과정명) || text(c.버전) !== text(r.과정버전)) unlinked++;
-    else if (c.과정명 !== r.과정명) whitespaceOnly++;
+    else {
+      linked.add(c);
+      if (c.과정명 !== r.과정명) whitespaceOnly++;
+    }
   }
+  const unused = courses.length - linked.size;
   const payments = data['강사료 지급현황'];
   const flags = payments.map(paymentFlags);
   const countFlag = name => flags.filter(f => f[name]).length;
@@ -89,7 +100,8 @@ export function reconcile(data) {
   return {
     scope: 'V2.3_REFERENCE_ONLY', count, groups,
     countsMatch: Object.values(groups).every(g => g.count === g.expected) && courses.length === 62,
-    courses: { count: courses.length, duplicateCodes: courses.length - byCode.size, unlinked, whitespaceOnly },
+    courses: { count: courses.length, duplicateCodes: courses.length - byCode.size, incomplete,
+      unlinked, unused, whitespaceOnly, linksMatch: !incomplete && !unlinked && !unused },
     unconfirmedInstructorFees: data.교육현황.filter(r => text(r['강사료 단가 확인'])).length,
     books: { unchecked, mismatch, fractional },
     missingContractPeriods: data['플랫폼 도입현황'].filter(r => !text(r.계약기간)).length,
@@ -108,7 +120,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const input = readFileSync(new URL('../../local-reference/ui_reference_v23.html', import.meta.url));
     const report = reconcile(snapshot(input.toString('utf8')));
     console.log(JSON.stringify({ sha256: createHash('sha256').update(input).digest('hex'), ...report }, null, 2));
-    if (!report.countsMatch) process.exitCode = 1;
+    if (!report.countsMatch || !report.courses.linksMatch) process.exitCode = 1;
   } catch {
     console.error('참조본 파일 및 JSON 구조를 확인하세요. 원문은 출력하지 않습니다.');
     process.exitCode = 2;

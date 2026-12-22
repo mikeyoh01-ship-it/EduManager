@@ -24,6 +24,47 @@ test('reports repeated source and duplicate content independently', () => {
     { count: 4, repeatedContent: 1, repeatedSource: 1, missingSource: 1 });
 });
 
+function reference() {
+  const rows = count => Array.from({ length: count }, (_, i) => ({ 원본: String(i) }));
+  const courses = rows(62).map((_, i) => ({ 과정코드: 'C' + i, 과정명: 'fixture-' + i, 버전: '1' }));
+  return {
+    과정관리: courses,
+    교육현황: rows(173).map((row, i) => ({ ...row, ...courses[i % 62], 과정버전: '1' })),
+    교재현황: rows(101), 강사현황: rows(38), '플랫폼 도입현황': rows(10), '강사료 지급현황': rows(106),
+  };
+}
+
+test('matching totals cannot mask duplicate course codes or ambiguous links', () => {
+  const data = reference();
+  assert.equal(reconcile(data).courses.linksMatch, true);
+  data.과정관리[0].과정코드 = ' C1 ';
+  for (const order of [data.과정관리, [...data.과정관리].reverse()]) {
+    const report = reconcile({ ...data, 과정관리: order });
+    assert.equal(report.countsMatch, true);
+    assert.equal(report.courses.linksMatch, false);
+    assert.equal(report.courses.duplicateCodes, 1);
+    assert.equal(report.courses.unlinked, 6);
+    assert.doesNotMatch(JSON.stringify(report), /fixture-/);
+  }
+});
+
+test('requires complete and referenced candidates even if every education row resolves', () => {
+  const data = reference();
+  for (const row of data.교육현황) {
+    if (row.과정코드 === 'C0') Object.assign(row, data.과정관리[1]);
+  }
+  const report = reconcile(data);
+  assert.equal(report.courses.unlinked, 0);
+  assert.equal(report.courses.unused, 1);
+  assert.equal(report.courses.linksMatch, false);
+  for (const field of ['과정코드', '과정명', '버전']) {
+    const invalid = reference();
+    invalid.과정관리[1][field] = ' ';
+    assert.equal(reconcile(invalid).courses.incomplete, 1);
+    assert.equal(reconcile(invalid).courses.linksMatch, false);
+  }
+});
+
 test('summarizes without row data and separates whitespace, broken links and amount holds', () => {
   const course = { 과정코드: 'private-code', 과정명: 'private-name', 버전: '1' };
   const report = reconcile({
