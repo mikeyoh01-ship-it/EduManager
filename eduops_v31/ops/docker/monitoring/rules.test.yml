@@ -4,6 +4,37 @@ evaluation_interval: 30s
 tests:
   - interval: 30s
     input_series:
+      - series: 'up{job="clamav",instance="clam-metrics:9100"}'
+        values: '1 1 1 1 1 0 0 0 1'
+      - series: 'eduops_clamav_update_failed{job="clamav",instance="clam-metrics:9100"}'
+        values: '0 stale _ _ 0 stale _ _ 0'
+      - series: 'eduops_clamav_update_failed{job="clamav",instance="other:9100"}'
+        values: '0+0x8'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: EduOpsClamAVMetricMissing
+        exp_alerts: []
+      - eval_time: 1m30s
+        alertname: EduOpsClamAVMetricMissing
+        exp_alerts:
+          - exp_labels: {job: clamav, instance: 'clam-metrics:9100', severity: critical}
+            exp_annotations: {summary: 'ClamAV update metric missing on clam-metrics:9100'}
+      - eval_time: 2m
+        alertname: EduOpsClamAVMetricMissing
+        exp_alerts: []
+      - eval_time: 3m30s
+        alertname: EduOpsClamAVMetricMissing
+        exp_alerts: []
+      - eval_time: 3m30s
+        alertname: EduOpsTargetDown
+        exp_alerts:
+          - exp_labels: {job: clamav, instance: 'clam-metrics:9100', severity: critical}
+            exp_annotations: {summary: 'clamav metrics unavailable on clam-metrics:9100'}
+      - eval_time: 4m
+        alertname: EduOpsTargetDown
+        exp_alerts: []
+  - interval: 30s
+    input_series:
       - series: 'eduops_clamav_update_failed{job="clamav",instance="clam-metrics:9100"}'
         values: '0 1 0 1 1 1 0'
     alert_rule_test:

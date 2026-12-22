@@ -8,8 +8,15 @@ groups:
           severity: critical
         annotations:
           summary: 'ClamAV signature update failed on {{ $labels.instance }}'
+      - alert: EduOpsClamAVMetricMissing
+        expr: (up{job="clamav"} == 1) unless on(job, instance) eduops_clamav_update_failed{job="clamav"}
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'ClamAV update metric missing on {{ $labels.instance }}'
       - alert: EduOpsTargetDown
-        expr: up{job=~"eduops|postgres"} == 0
+        expr: up{job=~"eduops|postgres|clamav"} == 0
         for: 1m
         labels:
           severity: critical

@@ -17,7 +17,7 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], encoding="utf8", timeout=120).strip()
 
 
-def notification(receiver, state):
+def notification(receiver, name, state):
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         for line in docker("logs", receiver).splitlines():
@@ -28,13 +28,13 @@ def notification(receiver, state):
                 continue
             for alert in event["alerts"]:
                 labels = alert["labels"]
-                if (alert["status"] == state and labels["alertname"] == "EduOpsClamAVUpdateFailed"
+                if (alert["status"] == state and labels["alertname"] == name
                         and labels["instance"] == "clam-metrics:9100" and labels["job"] == "clamav"
                         and labels["severity"] == "critical" and alert["fingerprint"] and alert["startsAt"]):
-                    print("Webhook:", state, flush=True)
+                    print("Webhook:", name, state, flush=True)
                     return alert["fingerprint"], alert["startsAt"]
         time.sleep(2)
-    raise TimeoutError(f"Missing {state} notification")
+    raise TimeoutError(f"Missing {name} {state} notification")
 
 
 def main():
@@ -62,8 +62,8 @@ def main():
                      "--entrypoint", "sleep", CLAM, "900")
         start("mirror", "-v", db + ":/signatures:ro", "python:3.12-bookworm",
               "python", "-m", "http.server", "8000", "--directory", "/signatures")
-        start("clam-metrics", "-v", metrics + ":/metrics:ro", "prom/node-exporter:v1.13.1",
-              "--collector.disable-defaults", "--collector.textfile", "--collector.textfile.directory=/metrics")
+        exporter = start("clam-metrics", "-v", metrics + ":/metrics:ro", "prom/node-exporter:v1.13.1",
+                         "--collector.disable-defaults", "--collector.textfile", "--collector.textfile.directory=/metrics")
 
         def update(mirror, expected):
             output = docker("exec", clam, "sh", "-ec", """
@@ -97,11 +97,19 @@ echo "status=$status"
         update("mirror:8000", 0)
         start("prometheus", "-v", rules, "-v", f"{tmp / 'prometheus.yml'}:/etc/prometheus/prometheus.yml:ro",
               "-v", f"{HERE / 'targets.json'}:/etc/prometheus/alertmanagers/targets.json:ro", PROM)
+
+        def verify_recovery(alert, restore):
+            incident = notification(receiver, alert, "firing")
+            restore()
+            if notification(receiver, alert, "resolved") != incident:
+                raise RuntimeError(f"{alert} recovery did not match the original incident")
+
         update("127.0.0.1:1", 11)
-        incident = notification(receiver, "firing")
-        update("mirror:8000", 0)
-        if notification(receiver, "resolved") != incident:
-            raise RuntimeError("Recovery did not match the original incident")
+        verify_recovery("EduOpsClamAVUpdateFailed", lambda: update("mirror:8000", 0))
+        docker("exec", clam, "mv", "/metrics/state.prom", "/metrics/state.hidden")
+        verify_recovery("EduOpsClamAVMetricMissing", lambda: update("mirror:8000", 0))
+        docker("stop", "-t", "3", exporter)
+        verify_recovery("EduOpsTargetDown", lambda: docker("start", exporter))
 
 
 if __name__ == "__main__":
