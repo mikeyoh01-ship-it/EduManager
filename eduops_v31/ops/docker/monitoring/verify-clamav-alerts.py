@@ -73,6 +73,7 @@ timeout 45 freshclam --config-file=/tmp/check.conf --stdout --update-db=daily >/
 failed=0
 if [ "$status" -ne 0 ]; then failed=1; fi
 echo "eduops_clamav_update_failed $failed" >/metrics/state.tmp
+echo "eduops_clamav_update_deadline_seconds $(( $(date +%s) + 3600 ))" >>/metrics/state.tmp
 mv /metrics/state.tmp /metrics/state.prom
 cat /tmp/update.log
 echo "status=$status"
@@ -106,6 +107,10 @@ echo "status=$status"
 
         update("127.0.0.1:1", 11)
         verify_recovery("EduOpsClamAVUpdateFailed", lambda: update("mirror:8000", 0))
+        # Keep the successful result visible while simulating a missed run.
+        docker("exec", clam, "sed", "-i", "s/^eduops_clamav_update_deadline_seconds .*/eduops_clamav_update_deadline_seconds 1/",
+               "/metrics/state.prom")
+        verify_recovery("EduOpsClamAVUpdateOverdue", lambda: update("mirror:8000", 0))
         docker("exec", clam, "mv", "/metrics/state.prom", "/metrics/state.hidden")
         verify_recovery("EduOpsClamAVMetricMissing", lambda: update("mirror:8000", 0))
         docker("stop", "-t", "3", exporter)
