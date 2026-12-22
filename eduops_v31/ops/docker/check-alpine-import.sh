@@ -35,6 +35,11 @@ WITH recipient AS (
 )
 INSERT INTO edu.tax_remittance(instructor_payment_id,tax_month,income_tax,local_tax)
 SELECT id,'2026-01-01',300,30 FROM payment;
+WITH batch AS (
+    INSERT INTO edu.payment_batch(business_year,season_code,batch_no,status)
+    VALUES (2026,'UNCLASSIFIED',1,'APPROVED') RETURNING id
+)
+UPDATE edu.instructor_payment SET batch_id=batch.id FROM batch WHERE purpose='V51-test';
 SQL
     pg_dump -Fc -f source.dump
     ;;
@@ -48,6 +53,9 @@ rollback)
 *) exit 2 ;;
 esac
 snapshot() {
+sql -f /checks/reconcile-ledger.sql > "$1.ledger"
+test "$(grep -c '^payment_allocation|' "$1.ledger")" = 2
+test "$(grep -c '^payment_batch|' "$1.ledger")" = 1
 sql -f /checks/reconcile-money.sql > "$1.money"
 test -s "$1.money"
 grep -Fxq 'instructor_payment|"PAID"|actual_paid|1|1|9670' "$1.money"
@@ -100,6 +108,20 @@ echo "$1 sequences: $(wc -l < "$1.sequences"), privilege checks: $(wc -l < "$1.a
 echo "$1 tables: $(wc -l < "$1.rows")"
 }
 snapshot "$1"
+if [[ $1 == source ]]; then
+    # Offsetting allocations and a changed batch number leave financial sums unchanged.
+    sql -c BEGIN -c "UPDATE edu.payment_allocation SET amount=CASE amount WHEN 75 THEN 76 WHEN 50 THEN 49 END" \
+        -c "UPDATE edu.payment_batch SET batch_no=2" \
+        -f /checks/reconcile-ledger.sql -c ROLLBACK > probe.ledger
+    awk -F'|' 'NR==FNR { original[$2]=$3; next }
+        !($2 in original) { exit 1 }
+        original[$2]!=$3 { changed[$1]++; total++ }
+        END { if (total!=3 || changed["payment_allocation"]!=2 || changed["payment_batch"]!=1) exit 1 }
+    ' source.ledger probe.ledger
+    sql -f /checks/reconcile-ledger.sql > restored.ledger
+    diff -q source.ledger restored.ledger
+    echo 'Offsetting allocations and changed batch detected; probe rolled back.'
+fi
 sql > "$1.results" <<'SQL'
 SELECT string_agg(name, ',' ORDER BY name) FROM edu.organization WHERE name ILIKE '%교육%';
 SELECT count(*) FROM edu.organization WHERE name LIKE '서울%';
@@ -121,6 +143,7 @@ if [[ $1 != source ]]; then
     baseline=source
     if [[ $1 == rollback ]]; then baseline=return; fi
     diff -q "$baseline.money" "$1.money"
+    diff -q "$baseline.ledger" "$1.ledger"
     diff -u "$baseline.rows" "$1.rows"
     diff -u "$baseline.sequences" "$1.sequences"
     diff -u "$baseline.access" "$1.access"
