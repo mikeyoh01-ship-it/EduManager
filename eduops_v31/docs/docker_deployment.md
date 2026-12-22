@@ -437,6 +437,9 @@ done
 |---|---|---|---|
 | 신규 기본 | noble | eduops_pgdata_noble | pgbackrest-noble |
 | 역이관 대상 | bookworm | eduops_pgdata_bookworm | pgbackrest-bookworm |
+| 격리 복귀 시험 전용 | resolute-review | eduops_pgdata_resolute-review | pgbackrest-resolute-review |
+
+Ubuntu 26.04 후보를 시험할 때는 분리된 검수 프로젝트와 백업 장치를 사용한다. 검수용 환경 파일에만 `DB_VARIANT=resolute-review`를 설정한다. 셸 변수로 운영 환경 파일을 덮어쓰지 않는다. Compose가 선택하는 이미지는 `eduops-db-resolute-review:${EDUOPS_TAG}`다. 로컬 검수 태그 `eduops-db:resolute-review-1221`와 이름이 다르므로 같은 이미지 ID를 가리키는지 확인한다. 새로 빌드했다면 보안 및 고지 검사를 다시 수행한다. [후보 검수 기록](bookworm_review_v51.md)을 확인하고, 기존 클러스터의 데이터 볼륨과 WAL은 연결하지 않는다.
 
 1. 기존 `eduops_pgdata`와 `pgbackrest` 저장소를 보존한다. 기존 DB에 쓰는 앱과 배치를 중지하고 최종 논리 덤프, 역할, OpenBao 키 및 파일 백업의 기준 시점을 기록한다.
 2. 대상 볼륨과 백업 경로가 새 위치인지 확인한다. 이전 시험 데이터가 있으면 중단한다. 사전 검사 후 승인된 이미지로 DB만 기동한다. 이미지 태그는 `eduops-db-${DB_VARIANT}:${EDUOPS_TAG}`이며 자동으로 가져오지 않는다. 빌드가 필요하면 `docker compose --env-file .env -f compose.yaml -f compose.backup.yaml build db`를 사용하고 배포할 이미지의 다이제스트와 검사 결과를 확인한다.
@@ -523,12 +526,13 @@ DB 관리자, 앱, 마이그레이션 계정의 비밀번호 파일은 서로 �
 
 `BLOCK` 또는 비정상 종료 시 해당 구성을 수정하고 재검사한다. 환경변수로 백업 위치가 덮어써졌다면 실제 마운트와 `.env`가 가리키는 경로를 먼저 대조한다. 정상 종료 후에도 [배포 승인 체크리스트](release_approval_v51.md)에 따라 이미지 내용과 승인 여부, 실행 계정의 파일 접근 권한, 물리적 백업 장치 분리 및 실제 연결을 별도 확인한다.
 
-격리 회귀 시험은 아래와 같이 검토용 이미지와 임시 파일 시스템을 사용한다. 모의 Docker 명령을 실행하기 위해 테스트 컨테이너의 `/tmp`에만 실행을 허용한다.
+Linux에서 `eduops_v31`을 기준으로 `bash ops/github/verify-compose.sh`를 실행하면 Compose 설정을 확인한 뒤 배포 전 점검과 백업 저장소 회귀 시험을 각각 별도의 임시 컨테이너에서 실행한다. 두 시험 모두 모의 Docker 명령을 사용하며 실제 저장소에 백업하지 않는다. 아래 명령은 배포 전 점검 시험만 실행한다.
 
 ```bash
 # ops/docker
 docker run --rm --pull=never --network none --read-only --user 0 \
   --tmpfs /tmp:rw,exec,nosuid,nodev --tmpfs /mounted \
+  -v "$PWD/check-repository.awk:/check-repository.awk:ro" \
   -v "$PWD/preflight.sh:/preflight.sh:ro" \
   -v "$PWD/check-compose-preflight.py:/check-compose-preflight.py:ro" \
   -v "$PWD/recovery/preflight-test.sh:/test.sh:ro" \
@@ -541,7 +545,9 @@ docker run --rm --pull=never --network none --read-only --user 0 \
 
 운영 인수 때 합성 파일을 등록하고 복구한 DB의 `edu.attachment.id`와 파일명을 대조한다. 해당 키 버전도 복구한 뒤 다운로드한 파일의 SHA-256을 원본과 비교한다. 중단 시 남은 파일은 DB 백업과 대조하기 전 삭제하지 않는다. 보존 기한과 파기 절차를 확정하기 전에는 실제 개인정보가 포함된 파일을 등록하지 않는다.
 볼륨 pgdata, baodata, appfiles, grafdata, promdata는 배포와 독립 유지. `docker compose down -v`, `docker volume prune` 운영 금지. 서로 다른 배포 방식 간 DB 데이터 디렉터리를 직접 복사하지 않는다. 백업 마운트가 없으면 작업 중단하고 로컬 디스크에 대체 저장 금지. `compose.backup.yaml`은 pgBackRest overlay로 기본 구성에 추가한다. `BACKUP_DIR`를 실제 독립 마운트로 지정하고 postgres UID 권한 및 SELinux 확인. pgbackrest.conf.example을 secrets/pgbackrest.conf로 복제 후 암호화 패스프레이즈 별도 설정. 최초 기동 전에 overlay를 적용하고 모든 이후 명령에 동일 -f 옵션 사용한다. 새 stanza 초기화 후 WAL 아카이빙 성공 확인 전 운영 데이터 입력 금지.
-최초 기동 전에 `.env`의 `BACKUP_DIR` 아래에 실제 디렉터리 `pgbackrest-noble` 또는 `pgbackrest-bookworm`를 준비한다. 백업 장치가 마운트된 상태에서 PostgreSQL 계정의 쓰기 권한을 확인한다. Compose는 누락된 저장소와 설정 파일을 자동 생성하지 않는다. 아래 예시는 기본 마운트 경로를 사용한다. 예약 실행 시 `backup.sh`는 Linux 호스트와 실행 중인 컨테이너가 가리키는 저장소의 장치 번호와 inode를 대조한다. 불일치하면 마운트 상태와 DB 컨테이너의 연결 경로를 먼저 점검한다.
+최초 기동 전에 `.env`의 `BACKUP_DIR` 아래에 DB 종류에 맞는 실제 디렉터리 `pgbackrest-noble` 또는 `pgbackrest-bookworm`을 준비한다. 복귀 후보 시험에는 `pgbackrest-resolute-review`를 별도로 사용한다. 백업 장치가 마운트된 상태에서 PostgreSQL 계정의 쓰기 권한을 확인한다. Compose는 누락된 저장소와 설정 파일을 자동 생성하지 않는다. 아래 예시는 기본 마운트 경로를 사용한다.
+
+`backup.sh`는 실행 중인 DB 컨테이너의 저장소를 조회하기 전후에 Linux 호스트의 저장소 경로를 확인한다. 세 번 조회한 장치 번호와 inode가 모두 일치하고 호스트 경로가 심볼릭 링크가 아닌 디렉터리일 때만 pgBackRest 검사를 시작한다. 불일치하면 마운트 상태와 DB 컨테이너의 연결 경로를 점검한다. 검사 이후에도 백업이 끝날 때까지 저장소를 교체하거나 마운트를 해제하지 않는다.
 
 ```bash
 # 별도 백업 장치 마운트 및 권한 확인 후
@@ -556,7 +562,7 @@ sudo bash ./backup.sh full
 
 ### 예약 백업 실패와 복구 검증
 
-`backup.sh`는 예제와 같은 형식으로 `[global]`에 `repo1-cipher-type=aes-256-cbc`와 `repo1-cipher-pass`가 각각 한 번 존재하는지 확인한다. 빈 암호와 `REPLACE_` 예시 값은 차단한다. 호스트와 DB 컨테이너의 설정 파일도 장치 번호와 inode가 일치해야 한다. 이 검사는 파일 형식과 연결 상태를 확인하며 실제 복호화는 복구 훈련에서 확인한다.
+`preflight.sh`와 `backup.sh`는 같은 폴더의 `check-repository.awk`를 사용한다. 배포할 때 세 파일을 함께 복사한다. 예제와 같은 형식으로 `[global]`에 `repo1-cipher-type=aes-256-cbc`와 `repo1-cipher-pass`가 각각 한 번 있어야 한다. 중복 설정, 다른 섹션에 지정한 값, 빈 암호와 `REPLACE_` 예시 값은 차단한다. 백업 실행 시 호스트와 DB 컨테이너의 설정 파일도 장치 번호와 inode가 일치해야 한다. 실제 복호화는 복구 훈련에서 확인한다.
 
 | 장애 | 대응 및 재개 조건 |
 |---|---|

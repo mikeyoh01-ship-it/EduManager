@@ -34,7 +34,7 @@ else
     fi
     backup_dir=$(sed -n 's/^BACKUP_DIR=//p' .env | tail -n 1)
     variant=$(sed -n 's/^DB_VARIANT=//p' .env)
-    if [[ "$variant" != noble && "$variant" != bookworm ]] ||
+    if [[ "$variant" != noble && "$variant" != bookworm && "$variant" != resolute-review ]] ||
         [[ ${DB_VARIANT-$variant} != "$variant" ]]; then
         block 'Check DB_VARIANT in .env and shell'
         exit 1
@@ -69,9 +69,7 @@ if ! python3 -IB check-compose-preflight.py credentials; then
     block 'Credential separation or format failed. Check DB and Grafana passwords and OpenBao role and secret IDs'
 fi
 if present secrets/pgbackrest.conf; then
-    if ! grep -Eq '^repo1-cipher-type=aes-256-cbc[[:space:]]*$' secrets/pgbackrest.conf ||
-        ! grep -Eq '^repo1-cipher-pass=[^[:space:]]' secrets/pgbackrest.conf ||
-        grep -q 'REPLACE_IN_PROTECTED_FILE' secrets/pgbackrest.conf; then
+    if ! awk -f check-repository.awk secrets/pgbackrest.conf; then
         block 'Check repository encryption settings'
     fi
 fi

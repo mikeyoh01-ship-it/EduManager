@@ -3,7 +3,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 cd "$work"
-cp /preflight.sh /check-compose-preflight.py .
+cp /preflight.sh /check-repository.awk /check-compose-preflight.py .
 export PATH="$work:$PATH"
 cat >docker <<'MOCK'
 #!/bin/sh
@@ -104,13 +104,25 @@ for f in db_admin grafana_admin monitor_password {app,migrate}/spring.datasource
     app/eduops.bao.{encryption,decryption}-{role,secret}-id; do
     printf 'hidden-fixture-%s' "$f" >"secrets/$f"
 done
-printf 'repo1-cipher-type=aes-256-cbc\nrepo1-cipher-pass=hidden-fixture\n' >secrets/pgbackrest.conf
+printf '[global]\nrepo1-cipher-type=aes-256-cbc\nrepo1-cipher-pass=hidden-fixture\n' >secrets/pgbackrest.conf
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=bao -addext subjectAltName=DNS:bao \
     -keyout secrets/bao-tls/server.key -out secrets/bao-tls/server.crt 2>/dev/null
 cp secrets/bao-tls/server.crt secrets/bao-tls/ca.crt
 cp secrets/bao-tls/server.crt secrets/app/bao-ca.crt
 bash preflight.sh >result 2>&1 || { cat result; exit 1; }
 if grep -q 'hidden-fixture' result; then exit 1; fi
+config=secrets/pgbackrest.conf
+cp "$config" valid.conf
+for invalid in 'repo1-cipher-type=none' 'repo1-cipher-pass=hidden-fixture'; do
+    cp valid.conf "$config"
+    printf '%s\n' "$invalid" >>"$config"
+    reject 'Check repository encryption settings'
+done
+for edit in 's/global/eduops/' 's/hidden-fixture/REPLACE_hidden-fixture/' 's/hidden-fixture//'; do
+    sed "$edit" valid.conf >"$config"
+    reject 'Check repository encryption settings'
+done
+cp valid.conf "$config"
 : >openbao.hcl
 reject 'Missing or unreadable openbao.hcl'
 printf 'fixture\n' >openbao.hcl

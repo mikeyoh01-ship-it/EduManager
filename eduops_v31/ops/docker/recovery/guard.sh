@@ -3,7 +3,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 cd "$work"
-cp /backup.sh .
+cp /backup.sh /check-repository.awk .
 mkdir secrets /mounted/pgbackrest-noble
 config=secrets/pgbackrest.conf
 printf '[global]\nrepo1-cipher-type=aes-256-cbc\nrepo1-cipher-pass=hidden-fixture\n' >"$config"
@@ -16,7 +16,12 @@ set -euo pipefail
 if [[ "$*" == *" stat "*pgbackrest.conf ]]; then
     stat -Lc '%d:%i' "${CONFIG_FILE:-secrets/pgbackrest.conf}"
 elif [[ "$*" == *" stat "* ]]; then
-    stat -Lc '%d:%i' "${REPOSITORY:-/mounted/pgbackrest-noble}"
+    repo=${REPOSITORY:-/mounted/pgbackrest-noble}
+    stat -Lc '%d:%i' "$repo"
+    if [[ ${SWAP_REPO:-} == yes ]]; then
+        mv "$repo" "$repo.old"
+        mkdir "$repo"
+    fi
 else
     echo "$*" >>commands
     if [[ ${FAIL_AT:-} == "${!#}" ]]; then exit 1; fi
@@ -24,7 +29,10 @@ fi
 SCRIPT
 chmod +x docker
 reject() {
-    if bash backup.sh full >result 2>&1; then exit 1; fi
+    if bash backup.sh full >result 2>&1; then
+        echo "Expected backup rejection at line ${BASH_LINENO[0]}" >&2
+        exit 1
+    fi
     if grep -q hidden-fixture result; then exit 1; fi
     test ! -e commands
 }
@@ -56,4 +64,25 @@ done
 BACKUP_DIR=/tmp bash backup.sh diff
 test "$(wc -l <commands)" = 3
 grep -q -- '--type=diff backup' commands
+mv commands noble-commands
+mkdir /mounted/pgbackrest-resolute-review /mounted/pgbackrest-bookworm
+variants=(noble bookworm resolute-review)
+for variant in "${variants[@]}"; do
+    printf 'BACKUP_DIR=/mounted\nDB_VARIANT=%s\n' "$variant" >.env
+    for mounted in "${variants[@]}"; do
+        if [[ $mounted != "$variant" ]]; then
+            REPOSITORY="/mounted/pgbackrest-$mounted" reject
+            grep -q 'not using the mounted backup repository' result
+        fi
+    done
+    repo="/mounted/pgbackrest-$variant"
+    REPOSITORY="$repo" bash backup.sh full
+    test "$(wc -l <commands)" = 3
+    grep -q -- '--type=full backup' commands
+    mv commands "$variant-full-commands"
+    REPOSITORY="$repo" SWAP_REPO=yes reject
+    grep -q 'not using the mounted backup repository' result
+    rmdir "$repo"
+    mv "$repo.old" "$repo"
+done
 echo 'Backup mount and repository checks passed.'

@@ -6,7 +6,7 @@ x-log: &log
     max-file: '5'
 services:
   db:
-    image: eduops-db-${DB_VARIANT:?choose noble or bookworm}:${EDUOPS_TAG:?required}
+    image: eduops-db-${DB_VARIANT:?choose noble, bookworm or resolute-review}:${EDUOPS_TAG:?required}
     pull_policy: never
     build:
       context: ../..

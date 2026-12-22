@@ -55,7 +55,7 @@ def check(config, mode, backup):
     variant = os.environ.get("DB_VARIANT", "noble")
     db = services["db"]
     data = [v for v in db["volumes"] if v["target"] == "/var/lib/postgresql/data"]
-    if (variant not in ("noble", "bookworm")
+    if (variant not in ("noble", "bookworm", "resolute-review")
             or db.get("build", {}).get("dockerfile") != f"ops/docker/Dockerfile.db-{variant}"
             or not db.get("image", "").startswith(f"eduops-db-{variant}:")
             or len(data) != 1 or data[0]["type"] != "volume" or data[0]["source"] != "pgdata"

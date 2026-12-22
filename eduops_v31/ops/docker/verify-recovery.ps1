@@ -43,7 +43,7 @@ try {
         $plan.services.app.volumes.target -notcontains '/var/lib/eduops/files' -or
         !$plan.networks.data.internal) { throw 'Unexpected backup deployment layout.' }
     Invoke-RecoveryDocker @overlay -f compose.migrate.yaml config --quiet
-    Invoke-RecoveryDocker run --rm --pull=never --network none --tmpfs /mounted -v "${PSScriptRoot}/backup.sh:/backup.sh:ro" -v "${checks}:/check:ro" --entrypoint bash $DbImage /check/guard.sh
+    Invoke-RecoveryDocker run --rm --pull=never --network none --tmpfs /mounted -v "${PSScriptRoot}/check-repository.awk:/check-repository.awk:ro" -v "${PSScriptRoot}/backup.sh:/backup.sh:ro" -v "${checks}:/check:ro" --entrypoint bash $DbImage /check/guard.sh
     Invoke-RecoveryDocker volume inspect --format '{{.Name}}' $MavenCache | Out-Null
     $store = Invoke-RecoveryDocker run --rm --pull=never -d --network none -v /drill --entrypoint sleep $ResticImage 1800
     $common = @('--rm','--pull=never','-d','--network',"container:$store",'--volumes-from',$store,'--user','0','-v',"${checks}:/check:ro")

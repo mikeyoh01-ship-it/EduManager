@@ -1,4 +1,5 @@
 *.sh text eol=lf
+*.awk text eol=lf
 backend/mvnw text eol=lf
 backend/pom.xml text eol=lf
 backend/src/main/resources/**/*.sql text eol=lf
