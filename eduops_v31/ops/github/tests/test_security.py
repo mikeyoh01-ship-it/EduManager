@@ -17,6 +17,29 @@ SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
 
 
 class BaoInventory(unittest.TestCase):
+    def test_bao_rejects_misattributed_findings_even_when_counts_match(self):
+        check = runpy.run_path(str(SCRIPT))["check_image"]
+        source = SCRIPT.parents[3] / "output/security-v51/1222-openbao"
+        tag = json.loads((source / "summary.json").read_bytes())[0]["images"][0]["image"]
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for name in ("summary.json", "packages.csv"):
+                shutil.copyfile(source / name, folder / name)
+            with (source / "findings.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            for severity, change in [
+                ("HIGH", {"target": "usr/bin/helper"}),
+                ("MEDIUM", {"installed": "v0.0.0"}),
+            ]:
+                with self.subTest(change=change):
+                    with (folder / "findings.csv").open("w", encoding="utf8", newline="") as stream:
+                        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+                        writer.writeheader()
+                        writer.writerows(dict(row, **change) if row["severity"] == severity else row
+                                         for row in rows)
+                    with self.assertRaisesRegex(ValueError, "OpenBao finding"):
+                        check(folder, tag)
+
     def test_pinned_image_checks_binary_inventory_without_ci_tag(self):
         check = runpy.run_path(str(SCRIPT))["check_image"]
         source = SCRIPT.parents[3] / "output/security-v51/1222-openbao"

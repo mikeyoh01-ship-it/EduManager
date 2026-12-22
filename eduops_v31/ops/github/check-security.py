@@ -144,6 +144,11 @@ def check_image(folder, tag):
         actual = Counter((row.get("type"), row.get("target")) for row in packages)
         expected = {(row["type"], row["target"]): row["packages"] for row in targets}
         require(len(expected) == len(targets) and actual == expected, "OpenBao target counts disagree")
+        inventory = {(row["type"], row["target"], row["package"], row["version"])
+                     for row in packages}
+        require(all((row.get("type"), row.get("target"), row["package"], row["installed"])
+                    in inventory for row in findings),
+                "OpenBao finding does not match target inventory")
         summarize_bao(packages, findings)
     summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
             f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")
