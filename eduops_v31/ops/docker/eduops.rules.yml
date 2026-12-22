@@ -15,3 +15,10 @@ groups:
           severity: critical
         annotations:
           summary: 'PostgreSQL connection failed on {{ $labels.instance }}'
+      - alert: EduOpsPostgresMetricMissing
+        expr: (up{job="postgres"} == 1) unless on(job, instance) pg_up{job="postgres"}
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'PostgreSQL pg_up metric missing on {{ $labels.instance }}'

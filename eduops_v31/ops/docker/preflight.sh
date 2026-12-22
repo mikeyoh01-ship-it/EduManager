@@ -74,6 +74,10 @@ if present secrets/pgbackrest.conf; then
     fi
 fi
 if present secrets/bao-tls/server.crt && present secrets/bao-tls/server.key; then
+    if ! openssl x509 -in secrets/bao-tls/server.crt -noout -ext subjectAltName 2>/dev/null |
+        grep -Eiq '(^|[[:space:],])DNS:bao([[:space:],]|$)'; then
+        block 'OpenBao certificate SAN must include DNS:bao'
+    fi
     for ca in secrets/app/bao-ca.crt secrets/bao-tls/ca.crt; do
         if ! openssl verify -CAfile "$ca" -verify_hostname bao -purpose sslserver secrets/bao-tls/server.crt >/dev/null 2>&1; then
             block "OpenBao certificate validation failed with $ca"

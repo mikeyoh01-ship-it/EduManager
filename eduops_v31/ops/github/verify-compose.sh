@@ -15,6 +15,10 @@ done
 "${base[@]}" -f compose.migrate.yaml config --format json | python3 -IB check-compose-preflight.py migrate "$BACKUP_DIR"
 "${base[@]}" -f compose.alerts.yaml config --format json | python3 -IB check-compose-preflight.py alerts "$BACKUP_DIR"
 "${base[@]}" -f compose.migration-review.yaml config --quiet
+docker run --rm --network none --read-only --tmpfs /tmp \
+    -v "$PWD/eduops.rules.yml:/etc/prometheus/eduops.rules.yml:ro" \
+    -v "$PWD/monitoring/rules.test.yml:/test.yml:ro" \
+    --entrypoint /bin/promtool prom/prometheus:v3.17.0 test rules /test.yml
 isolated=(docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev
     --tmpfs /mounted -v "$PWD/check-repository.awk:/check-repository.awk:ro")
 "${isolated[@]}" \

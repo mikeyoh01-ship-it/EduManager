@@ -205,6 +205,22 @@ grep -q 'Resolve deployment placeholders' result
 printf 'DB_VARIANT=noble\nBACKUP_DIR=/tmp\n' >.env
 reject 'Independent backup mount'
 printf 'DB_VARIANT=noble\nBACKUP_DIR=/mounted\n' >.env
+issue_test_certificate() {
+    openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=bao "$@" \
+        -keyout secrets/bao-tls/server.key -out secrets/bao-tls/server.crt 2>/dev/null
+    cp secrets/bao-tls/server.crt secrets/bao-tls/ca.crt
+}
+issue_test_certificate
+cp secrets/bao-tls/ca.crt secrets/app/bao-ca.crt
+reject 'OpenBao certificate SAN'
+issue_test_certificate -addext subjectAltName=DNS:bao-old
+cp secrets/bao-tls/ca.crt secrets/app/bao-ca.crt
+reject 'OpenBao certificate validation failed'
+issue_test_certificate -addext subjectAltName=DNS:localhost,DNS:bao
+reject 'OpenBao certificate validation failed with secrets/app/bao-ca.crt'
+cp secrets/bao-tls/ca.crt secrets/app/bao-ca.crt
+bash preflight.sh --alerts >result 2>&1 || { cat result; exit 1; }
+echo 'OpenBao certificate rotation checks passed.'
 openssl genrsa -out secrets/bao-tls/server.key 2048 2>/dev/null
 reject 'certificate and server key'
 echo 'Deployment prerequisite negative checks passed.'

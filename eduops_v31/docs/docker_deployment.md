@@ -311,7 +311,13 @@ docker pull prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffc
 
 검수용 내부 네트워크에만 임시 계정과 수신기를 만든다. Grafana에서 Prometheus의 앱·Exporter 수집 상태와 DB 연결 지표를 조회한다. 임시 Exporter를 중지하고 경보가 도착하면 다시 생성한다. 수신한 발생·해제 알림의 업무명, 인스턴스와 시작 시각을 대조한다. 검수에서는 수집·평가 주기를 3초로 단축하며 1분 지속 조건은 유지한다. 실제 담당자에게 발송하지 않는다.
 
-Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 주기로 평가하며 1분간 수집에 실패하면 EduOpsTargetDown이 발생한다. 수집이 정상이고 pg_up이 0이면 EduOpsPostgresUnavailable을 평가한다. 후자는 모니터링 계정의 연결 실패도 포함하므로 DB와 계정 상태를 함께 확인한다. 운영 임계시간은 인수 시 조정한다.
+Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 주기로 평가하며 아래 상태가 1분간 지속되면 해당 경보가 발생한다. 운영 임계시간은 인수 시 조정한다.
+
+| 경보 | 조건 | 점검 대상 |
+|---|---|---|
+| EduOpsTargetDown | 앱 또는 PostgreSQL Exporter 수집 실패 | 대상 프로세스와 내부 네트워크 |
+| EduOpsPostgresUnavailable | Exporter 수집 성공, `pg_up=0` | DB 상태와 모니터링 계정 연결 |
+| EduOpsPostgresMetricMissing | Exporter 수집 성공, 같은 인스턴스의 `pg_up` 누락 | Exporter 설정과 지표 노출 여부 |
 
 ### 관리자 장애 및 복구 알림
 
