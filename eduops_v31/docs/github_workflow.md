@@ -89,7 +89,7 @@ git push -u origin feature/course-master
 | `deployment-checks` | Python·Node 이관 도구, V48~V51 업그레이드, 교재 결제 이관, 기본·백업·DB 변경·이관 검토 Compose 설정, 임시 파일 기반 사전점검 회귀 시험 |
 | `business-api` | 임시 서비스에서 계약 갱신 인계, 강사 지급 검토·신고·납부, Bookworm과 Noble 간 왕복 이관, Noble 복원 후 V53 권한과 기관 조회 API를 검증 |
 | `dependency-security` | 배포 JAR의 Maven 라이브러리와 npm 잠금 파일을 검사하고 실행 의존성 CycloneDX 명세와 내장 고지문 해시 목록 생성 |
-| `image-security` | 앱·웹·DB·OpenBao·ClamAV를 독립적으로 검사하고, 한 이미지에서 실패해도 나머지 검사를 계속 실행 |
+| `image-security` | 앱·웹·Bookworm DB·Noble DB·Ubuntu 26.04 복귀 후보 DB·OpenBao·ClamAV를 각각 검사한다. 복귀 후보의 OS 패키지 결과는 `image-review-db-resolute-review`에서 확인한다. 운영 DB 선택은 변경하지 않는다. |
 
 GitHub Actions에서 대상 커밋과 여섯 종류의 작업 결과를 함께 확인한다. 실패 시 해당 로그로 원인을 수정하고 변경 커밋에서 다시 검증한다. 로컬 검사는 `actionlint .github/workflows/ci.yml`로 저장소 루트에서 시작한다. Linux에서는 `eduops_v31`에서 `bash ops/github/verify-compose.sh`를 실행할 수 있다. 백엔드 스크립트는 임시 서비스 역할과 테스트 DB 주소를 준비한 CI 전용이다. 운영 비밀정보는 입력하지 않는다.
 
