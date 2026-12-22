@@ -6,13 +6,14 @@ param([string]$AppImage='eduops-app:qa-v51', [string]$WebImage='eduops-web:qa-v5
       [switch]$BrowserReview, [switch]$HttpsReview, [switch]$QuickSession, [switch]$RoleReview,
       [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview, [switch]$ApiOnly,
       [switch]$RollbackReview,
+      [ValidateNotNullOrEmpty()][string]$RestoreSourceImage='eduops-db:review-v51-1216',
       [ValidateNotNullOrEmpty()][string]$GrafanaImage='eduops-grafana:review-v51-1215')
 $ErrorActionPreference = 'Stop'
 if ($RollbackReview -and ($Monitoring -or $MigrationReview -or $RestoreReview -or $BrowserReview -or $HttpsReview -or $QuickSession -or $RoleReview -or $BusinessReview -or $PaymentReview -or $TaxReview -or $RenewalReview -or $ApiOnly)) {
     throw 'Run RollbackReview separately.'
 }
-if ($ApiOnly -and !($TaxReview -or $RenewalReview -or $PaymentReview -or $BusinessReview -or $RoleReview)) {
-    throw 'ApiOnly requires a role, business, payment, tax or renewal review.'
+if ($ApiOnly -and !($RestoreReview -or $TaxReview -or $RenewalReview -or $PaymentReview -or $BusinessReview -or $RoleReview)) {
+    throw 'ApiOnly requires a restore, role, business, payment, tax or renewal review.'
 }
 if ($PSBoundParameters.ContainsKey('GrafanaImage') -and !$Monitoring) {
     throw 'GrafanaImage requires Monitoring.'
@@ -38,8 +39,8 @@ if ($QuickSession -and !$HttpsReview) { throw 'QuickSession requires HttpsReview
 if ($HttpsReview) { $BrowserReview = $true }
 if ($BrowserReview) { $MigrationReview = $true }
 if ($RestoreReview) {
-    if ($MigrationReview -or $Monitoring -or $ApiOnly) { throw 'Run RestoreReview separately.' }
-    $MigrationReview = $true
+    if ($MigrationReview -or $Monitoring -or $RoleReview) { throw 'Run RestoreReview separately.' }
+    $MigrationReview = !$ApiOnly
 }
 function Invoke-ImageCheck {
     & docker @args
@@ -95,7 +96,7 @@ try {
         '-e','EDUOPS_BAO_URL=https://127.0.0.1:8200','-e','EDUOPS_CLAMAV_HOST=127.0.0.1')
     $migrationOptions = $common
     if ($RestoreReview) {
-        $sourceDb = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias source-db -v /drill -v /run/eduops-secrets -e POSTGRES_PASSWORD=fixture-only eduops-db:review-v51-1216
+        $sourceDb = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias source-db -v /drill -v /run/eduops-secrets -e POSTGRES_PASSWORD=fixture-only $RestoreSourceImage
         Invoke-ImageCheck exec $sourceDb bash -ec $setup.Replace("`r",'')
         $migrationOptions = $common -replace 'jdbc:postgresql://127\.0\.0\.1:', 'jdbc:postgresql://source-db:'
     }
@@ -110,7 +111,27 @@ try {
         if ($before.Count -ne 27 -or (Compare-Object $before $after -SyncWindow 0 -CaseSensitive)) { throw 'Restored order differs.' }
     }
     $check = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c "SELECT max(version::int),has_schema_privilege('edu_app','edu','CREATE') FROM edu.flyway_schema_history WHERE success AND version IS NOT NULL"
-    if ($check -ne '51|f') { throw 'Unexpected schema version or runtime DDL grant.' }
+    if ($check -ne '53|f') { throw 'Unexpected schema version or runtime DDL grant.' }
+    $permissionSql = [IO.File]::ReadAllText("$PSScriptRoot/check-runtime-grants.sql")
+    $grants = Invoke-ImageCheck exec -e PGPASSWORD=fixture-runtime $db psql -h 127.0.0.1 -U edu_app -d eduops -XAt -v ON_ERROR_STOP=1 -c $permissionSql
+    if ($grants -ne 't') { throw 'Unexpected runtime or migration privileges.' }
+    if ($RestoreReview) {
+        foreach ($privilege in 'NONE','INSERT','UPDATE') {
+            $grant = if ($privilege -ne 'NONE') { "GRANT $privilege (description) ON edu.flyway_schema_history TO edu_app;" }
+            $probe = @"
+BEGIN;
+$grant
+SET LOCAL SESSION AUTHORIZATION edu_app;
+$permissionSql
+ROLLBACK;
+"@
+            $result = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XqAt -v ON_ERROR_STOP=1 -c $probe
+            $expected = if ($privilege -eq 'NONE') { 't' } else { 'f' }
+            if ($result -ne $expected) { throw "Unexpected Flyway column privilege result: $privilege" }
+        }
+        Write-Output 'Flyway column privilege rejection checks passed.'
+    }
+    Write-Output 'V53 database roles and runtime permissions passed.'
     Invoke-ImageCheck exec $db bash -ec 'cd /run/eduops-secrets; printf fixture-runtime >spring.datasource.password; cp /drill/ca.crt bao-ca.crt; cp /drill/credentials/* .; chown 10001:10001 . ./*; chmod 700 .; chmod 600 ./*'
     if ($RollbackReview) {
         python -IB "$PSScriptRoot/recovery/rollback.py" $db $holder $network
@@ -173,7 +194,7 @@ try {
     }
     if (!$ready) { throw 'Readiness failed.' }
     Invoke-ImageCheck exec $app sh -ec 'curl -fs http://web:8080/ | grep -q /assets/; curl -fs http://web:8080/api/auth/csrf | grep -q token'
-    Write-Output 'V51 migration, runtime DDL restriction, readiness, Apache SPA and CSRF proxy passed.'
+    Write-Output 'V53 migration, runtime DDL restriction, readiness, Apache SPA and CSRF proxy passed.'
     if ($MigrationReview -or $ApiOnly) {
         if ($ApiOnly) {
             Invoke-ImageCheck exec $app sh -ec 'test ! -e /srv/eduops-review'
@@ -185,8 +206,12 @@ try {
         $seed = "WITH u AS (INSERT INTO edu.employee_user (id,login_id,display_name,password_hash,active,must_change_password) VALUES (gen_random_uuid(),'reviewqa','Fixture','$hash',true,false) RETURNING id) INSERT INTO edu.user_role(user_id,role_code) SELECT id,'SUPER_ADMIN' FROM u"
         Invoke-ImageCheck exec $db psql -U postgres -d eduops -Xq -v ON_ERROR_STOP=1 -c $seed
         if ($RestoreReview) {
-            $json = Invoke-ImageCheck run @fixture --network $network $AppImage -B /check.py restored
+            $json = Invoke-ImageCheck run @fixture --network $network $clientImage -B /check.py restored
             if (!$json) { throw 'Missing restored API responses.' }
+            if ($ApiOnly) {
+                Write-Output 'Restored organization API pagination, search and ordering passed.'
+                return
+            }
             $previousRows = $env:EDUOPS_RESTORED_ROWS
             $env:EDUOPS_RESTORED_ROWS = $json
             try {

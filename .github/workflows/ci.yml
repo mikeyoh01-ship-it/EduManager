@@ -112,13 +112,22 @@ jobs:
       - name: Check payment review, remittance and ledger
         if: ${{ !cancelled() && steps.images.outcome == 'success' }}
         run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
-      - name: Verify Bookworm to Noble migration and return to a fresh Bookworm database
+      - name: Build disposable Noble database image
+        id: noble
         if: ${{ !cancelled() && steps.images.outcome == 'success' }}
+        run: docker build -f ops/docker/Dockerfile.db-noble -t eduops-db:noble-transfer .
+      - name: Verify Bookworm to Noble migration and return to a fresh Bookworm database
+        if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
         run: |
-          docker build -f ops/docker/Dockerfile.db-noble -t eduops-db:noble-transfer .
           pwsh -NoProfile -File ops/docker/verify-alpine-import.ps1 -RoundTrip \
             -SourceImage eduops-db:qa-v51 -TargetImage eduops-db:noble-transfer -StorageImage python:3.12-bookworm
+      - name: Verify restored V53 privileges and organization API on Noble
+        if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
+        run: |
+          pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RestoreReview \
+            -RestoreSourceImage eduops-db:qa-v51 -DbImage eduops-db:noble-transfer -BaoImage eduops-bao:qa-v51
       - name: Check payment review, remittance and ledger on Noble
+        if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
         run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:noble-transfer -BaoImage eduops-bao:qa-v51
 
   dependency-security:

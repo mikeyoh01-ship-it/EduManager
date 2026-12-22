@@ -10,6 +10,14 @@ wait_state() {
     echo "OpenBao state timeout" >&2
     exit 1
 }
+wait_active() {
+    for i in $(seq 1 60); do
+        if test "$(bao read -field=is_self sys/leader 2>/dev/null)" = true; then return; fi
+        sleep 1
+    done
+    echo "OpenBao leader election timeout" >&2
+    exit 1
+}
 case "$1" in
 serve)
     mkdir /tmp/raft
@@ -28,11 +36,14 @@ prepare|restore)
     bao operator unseal "$(cat /tmp/unseal)" >/dev/null
     export BAO_TOKEN=$(cat /tmp/token)
     wait_state '"sealed": *false'
+    wait_active
     if test "$1" = restore; then
         bao operator raft snapshot restore -force /drill/restored/source/raft.snap
         wait_state '"sealed": *true'
         bao operator unseal "$(cat /drill/transit/unseal)" >/dev/null
         wait_state '"sealed": *false'
+        unset BAO_TOKEN
+        wait_active
         echo 'Raft snapshot restored and unsealed with original fixture key.'
         exit 0
     fi

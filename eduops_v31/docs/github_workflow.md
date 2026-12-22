@@ -87,7 +87,7 @@ git push -u origin feature/course-master
 | `frontend` | Node 24에서 `npm ci` 후 `npm run verify`로 타입, 전체 테스트, 배포 빌드, 번들 및 고지문 확인 |
 | `backend` | PostgreSQL 17 임시 서비스에서 역할 준비, Temurin 21과 러너에 설치된 Maven으로 기본 테스트 및 MigrationBridgeIT 실행. Maven 버전을 로그에 기록한다. 합성 서명 전용 ClamAV는 루프백의 임시 포트로 연결. 필수 연동 결과 누락 또는 건너뛴 시험이 있으면 실패 |
 | `deployment-checks` | Python·Node 이관 도구, V48~V51 업그레이드, 교재 결제 이관, 기본·백업·DB 변경·이관 검토 Compose 설정, 임시 파일 기반 사전점검 회귀 시험 |
-| `business-api` | 일반 앱과 Apache, PostgreSQL, OpenBao, ClamAV를 임시로 실행해 계약 갱신 업무 인계와 강사 지급 검토·신고·납부를 검증 |
+| `business-api` | 임시 서비스에서 계약 갱신 인계, 강사 지급 검토·신고·납부, Bookworm과 Noble 간 왕복 이관, Noble 복원 후 V53 권한과 기관 조회 API를 검증 |
 | `dependency-security` | 배포 JAR의 Maven 라이브러리와 npm 잠금 파일을 검사하고 실행 의존성 CycloneDX 명세와 내장 고지문 해시 목록 생성 |
 | `image-security` | 앱·웹·DB·OpenBao·ClamAV를 독립적으로 검사하고, 한 이미지에서 실패해도 나머지 검사를 계속 실행 |
 
