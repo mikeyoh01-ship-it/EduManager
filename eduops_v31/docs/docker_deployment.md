@@ -372,6 +372,14 @@ docker pull restic/restic:0.18.0
 
 정상 종료 시 임시 컨테이너와 익명 볼륨을 정리한다. 이 훈련에서는 일회용 자격증명, 단일 봉인 해제 키, 가상 데이터만 사용한다. 운영에서는 독립 백업 장치와 키의 별도 보관, 운영 인증서, 다인 봉인 해제, 실제 장애 알림과 RPO/RTO를 인수 환경에서 별도 검증한다. 운영 볼륨에 이 훈련의 복구 명령을 실행하지 않는다.
 
+### 12-B 격리 시험 결과 읽기
+
+`verify-recovery.ps1`은 단계별 `RECOVERY_MS`와 두 회차의 `RECOVERY_OBJECTIVES`를 출력한다. `coordinated`는 DB와 OpenBao 중단 후 파일·키·DB를 복원한 회차다. `databaseRestart`는 WAL 보관과 백업을 재개한 뒤 DB만 다시 복구한 회차다. 두 번째 회차도 최초 파일·키 백업 시점을 사용한다.
+
+- `elapsedMs.database`, `files`, `keys`는 각 복구 지점 생성 작업을 시작하기 직전부터 중단 요청까지의 시간이다. 단일 경과 시간계로 측정하며 실제 지점 생성보다 일찍 측정을 시작해 간격을 보수적으로 계산한다. 두 번째 DB 측정에는 WAL 보관 재개와 전체 백업 시간도 포함된다.
+- `elapsedMs.download`는 중단 요청부터 합성 자료의 복호화와 다운로드 검증이 끝날 때까지다. 사용자 로그인과 운영 서비스 재개 시간은 [운영 인수 기록](acceptance_v51.md#12-b-복구-시점과-서비스-재개)에서 따로 측정한다.
+- 초기 목표는 `targetMs`, 초과한 항목은 `exceeded`에 기록한다. 하나라도 초과하면 시험은 실패한다. `withinTargets`는 격리 시험의 비교 결과이고 `deploymentApproved`는 항상 false다. 두 회차 결과가 모두 없으면 통과로 처리하지 않는다.
+
 ## 1. 배포 형태와 구성도
 직접 설치 방식은 deployment_native.md에 유지한다. Docker 방식은 Docker Engine Community + Compose v2를 사용하며 Docker Desktop은 필요 없다. 호스트 Apache/Certbot/firewalld/SELinux/Fail2ban과 독립 백업 스케줄러는 그대로 유지한다. 호스트 Apache가 HTTPS를 종료하고 컨테이너 Apache가 정적 SPA 및 API 프록시를 수행한다. 기존 Apache를 재활용할 수 있는 하이브리드 구성이다. Kubernetes는 도입하지 않는다.
 

@@ -90,6 +90,8 @@ jobs:
           pwsh -NoProfile -File ops/docker/verify-upgrade.ps1
       - name: Validate deployment configurations and preflight guards
         run: bash ops/github/verify-compose.sh
+      - name: Test recovery objective boundaries and timestamp ordering
+        run: pwsh -NoProfile -File ops/docker/recovery/test-objectives.ps1
 
   business-api:
     runs-on: ubuntu-24.04

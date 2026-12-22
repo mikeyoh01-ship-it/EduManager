@@ -10,6 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path (Join-Path $PSScriptRoot '../../backend')).Path
 $checks = (Resolve-Path (Join-Path $PSScriptRoot 'recovery')).Path
+. "$checks/measure-objectives.ps1"
 $store = $db = $bao = $app = $null
 $times = [ordered]@{}
 $timer = [Diagnostics.Stopwatch]::new()
@@ -58,13 +59,18 @@ try {
     $timer.Start()
     Invoke-RecoveryDocker exec $db bash /check/db.sh backup
     Complete-RecoveryPhase 'dbFullBackup'
+    # Start each interval before capture so the reported age is a conservative bound.
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $keysAt = $clock.Elapsed
     Invoke-RecoveryDocker exec $bao sh /check/bao.sh snapshot
     Complete-RecoveryPhase 'raftSnapshot'
+    $filesAt = $clock.Elapsed
     Invoke-RecoveryDocker @files backup
     Complete-RecoveryPhase 'resticBackupAndCheck'
+    $dbAt = $clock.Elapsed
     Invoke-RecoveryDocker exec $db bash /check/db.sh point
     Complete-RecoveryPhase 'pointAndWalCheck'
-    $recovery = [Diagnostics.Stopwatch]::StartNew()
+    $stopAt = $clock.Elapsed
     Invoke-RecoveryDocker stop -t 3 $db $bao | Out-Null
     $db = $bao = $null
     Complete-RecoveryPhase 'stopOriginals'
@@ -78,19 +84,27 @@ try {
     Invoke-RecoveryDocker exec $bao sh /check/bao.sh restore
     Complete-RecoveryPhase 'raftRestoreAndUnseal'
     Invoke-RecoveryDocker exec $app bash /check/app.sh download
-    $recovery.Stop()
+    $verifiedAt = $clock.Elapsed
     Complete-RecoveryPhase 'appDownloadTest'
-    $times['stopToVerifiedDownload'] = $recovery.ElapsedMilliseconds
+    $first = Measure-RecoveryObjectives $dbAt $filesAt $keysAt $stopAt $verifiedAt
+    $times['stopToVerifiedDownload'] = $first.elapsedMs.download
+    $dbAt = $clock.Elapsed
     Invoke-RecoveryDocker exec $db bash /check/db.sh resume
     Complete-RecoveryPhase 'resumeArchiveAndBackup'
+    $stopAt = $clock.Elapsed
     Invoke-RecoveryDocker stop -t 3 $db | Out-Null
     $db = $null
     $db = Start-RecoveryDatabase
     Invoke-RecoveryDocker exec $db bash /check/db.sh restore-again
     Complete-RecoveryPhase 'secondDbRestoreAndVerify'
     Invoke-RecoveryDocker exec $app bash /check/app.sh download
+    $verifiedAt = $clock.Elapsed
     Complete-RecoveryPhase 'secondAppDownloadTest'
+    $second = Measure-RecoveryObjectives $dbAt $filesAt $keysAt $stopAt $verifiedAt
     Write-Output ('RECOVERY_MS ' + ($times | ConvertTo-Json -Compress))
+    $results = [ordered]@{ coordinated = $first; databaseRestart = $second }
+    Write-Output ('RECOVERY_OBJECTIVES ' + ($results | ConvertTo-Json -Depth 5 -Compress))
+    if (!$first.withinTargets -or !$second.withinTargets) { throw 'Synthetic recovery exceeded an initial target.' }
     Write-Output 'Coordinated database, Raft and attachment recovery passed.'
 } finally {
     foreach ($id in @($app,$bao,$db,$store)) {
