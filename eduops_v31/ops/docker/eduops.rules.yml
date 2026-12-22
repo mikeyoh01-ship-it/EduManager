@@ -1,6 +1,13 @@
 groups:
   - name: eduops-availability
     rules:
+      - alert: EduOpsClamAVUpdateFailed
+        expr: eduops_clamav_update_failed == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'ClamAV signature update failed on {{ $labels.instance }}'
       - alert: EduOpsTargetDown
         expr: up{job=~"eduops|postgres"} == 0
         for: 1m

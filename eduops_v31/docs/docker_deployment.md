@@ -323,6 +323,16 @@ docker pull prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffc
 
 검수용 내부 네트워크에만 임시 계정과 수신기를 만든다. Grafana에서 Prometheus의 앱·Exporter 수집 상태와 DB 연결 지표를 조회한다. 임시 Exporter를 중지하고 경보가 도착하면 다시 생성한다. 수신한 발생·해제 알림의 업무명, 인스턴스와 시작 시각을 대조한다. 검수에서는 수집·평가 주기를 3초로 단축하며 1분 지속 조건은 유지한다. 실제 담당자에게 발송하지 않는다.
 
+#### ClamAV 갱신 경보 검수
+
+eduops_v31에서 `python ops/docker/monitoring/verify-clamav-alerts.py`를 실행한다. 위 Prometheus·Alertmanager·Maven 이미지와 고정 ClamAV 이미지, `prom/node-exporter:v1.13.1`, `python:3.12-bookworm`을 로컬에 준비한다. 외부 통신과 호스트 포트 공개 없이 임시 미러와 수신기를 사용한다.
+
+시험용 실행기는 FreshClam이 성공하면 0, 실패하면 1을 node_exporter의 textfile 수집기에 원자적으로 기록한다. Prometheus는 `eduops_clamav_update_failed`가 1분간 1이면 `EduOpsClamAVUpdateFailed` 경보를 보낸다. 정상 미러로 돌아온 뒤 Alertmanager의 발생·해제 웹훅에서 심각도, 대상, fingerprint와 시작 시각을 대조한다.
+
+내장 daily.cvd를 제공하는 미러로 통신 복구를 검증하므로 최신 서명 여부는 별도 검사한다. 운영 Compose에는 이 시험용 지표 작성기와 수집 대상을 추가하지 않았다. 운영 적용 전 실제 갱신 작업의 결과 지표, 수집 중단 감시 및 담당자 수신을 확인한다.
+
+2026-12-22 검수에서 promtool 규칙 시험을 통과했다. FreshClam 종료 코드는 0 → 11 → 0이었고 임시 수신기가 동일 사건의 firing·resolved 알림을 각각 확인했다. 통합 시험은 종료 코드 0으로 완료됐다.
+
 Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 주기로 평가하며 아래 상태가 1분간 지속되면 해당 경보가 발생한다. 운영 임계시간은 인수 시 조정한다.
 
 | 경보 | 조건 | 점검 대상 |

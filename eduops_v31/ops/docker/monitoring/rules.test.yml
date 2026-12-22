@@ -4,6 +4,25 @@ evaluation_interval: 30s
 tests:
   - interval: 30s
     input_series:
+      - series: 'eduops_clamav_update_failed{job="clamav",instance="clam-metrics:9100"}'
+        values: '0 1 0 1 1 1 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: EduOpsClamAVUpdateFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EduOpsClamAVUpdateFailed
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: EduOpsClamAVUpdateFailed
+        exp_alerts:
+          - exp_labels: {job: clamav, instance: 'clam-metrics:9100', severity: critical}
+            exp_annotations: {summary: 'ClamAV signature update failed on clam-metrics:9100'}
+      - eval_time: 3m
+        alertname: EduOpsClamAVUpdateFailed
+        exp_alerts: []
+  - interval: 30s
+    input_series:
       - series: 'up{job="postgres",instance="postgres-exporter:9187"}'
         values: '1 1 1 1 0 0 0 1'
       - series: 'pg_up{job="postgres",instance="postgres-exporter:9187"}'
