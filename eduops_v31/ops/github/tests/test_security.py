@@ -184,6 +184,39 @@ class SecurityChecks(unittest.TestCase):
                     if severity:
                         writer.writerow(["example:ci", severity, "example-id", "lib", "1", ""])
 
+    def test_debian_package_version(self):
+        export = SCRIPT.parents[1] / "docker" / "export-image-review.py"
+        version = runpy.run_path(str(export))["package_version"]
+        package = dict(Epoch=1, Version="4.17.4", Release="2ubuntu3.2")
+        self.assertEqual(version(package, "ubuntu"), "1:4.17.4-2ubuntu3.2")
+        self.assertEqual(version(dict(package, Epoch=0), "debian"), "4.17.4-2ubuntu3.2")
+        self.assertEqual(version({"Version": "17.12"}, "debian"), "17.12")
+
+    def test_postgres_inventory(self):
+        check = runpy.run_path(str(SCRIPT))["check_image"]
+        tag = "eduops-db-bookworm:ci-test"
+        self.write("summary.json", [{"complete": True, "images": [
+            dict(image=tag, packages=1, severity={"MEDIUM": 1}, withFix={},
+                 os={"Family": "debian"})]}])
+        (self.folder / "packages.csv").write_text(
+            "image,package,version,arch,licenses,type,target\n"
+            f"{tag},postgresql-17,17.12-1,amd64,,debian,root\n", encoding="utf8")
+        for package, version, target in [
+            ("postgresql-17", "17.12-1", "root"),
+            ("postgresql-17", "17.12-2", "root"),
+            ("postgresql-17", "17.12-1", "other"),
+            ("postgresql-16", "17.12-1", "root"),
+        ]:
+            (self.folder / "findings.csv").write_text(
+                "image,severity,advisory,package,installed,fixed,type,target\n"
+                f"{tag},MEDIUM,id,{package},{version},,debian,{target}\n", encoding="utf8")
+            if (package, version, target) == ("postgresql-17", "17.12-1", "root"):
+                self.assertFalse(check(self.folder, tag))
+            else:
+                with self.subTest(package=package, version=version, target=target):
+                    with self.assertRaisesRegex(ValueError, "PostgreSQL"):
+                        check(self.folder, tag)
+
     def test_fix_coverage_is_consistent_and_does_not_unblock(self):
         self.image("HIGH")
         path = self.folder / "summary.json"

@@ -140,15 +140,28 @@ def check_image(folder, tag):
             and not counts.keys() - {"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"},
             "Image inventory or advisory counts disagree")
     targets = item.get("targets", [])
-    if tag.startswith("eduops-bao:ci-") or any(map(bao_binary, targets + packages + findings)):
+    postgres = tag.startswith(("eduops-db-bookworm:", "eduops-db-noble:", "eduops-db-resolute-review:"))
+    bao = tag.startswith("eduops-bao:ci-") or any(map(bao_binary, targets + packages + findings))
+    if postgres:
+        family = "debian" if tag.startswith("eduops-db-bookworm:") else "ubuntu"
+        require(item["os"]["Family"] == family
+                and all(row.get("type") == family and row.get("target", "").strip()
+                        and row["version"].strip() for row in packages)
+                and len({row["target"] for row in packages}) == 1
+                and any(row["package"] == "postgresql-17" for row in packages),
+                "Invalid PostgreSQL 17 OS inventory")
+    if bao:
         actual = Counter((row.get("type"), row.get("target")) for row in packages)
         expected = {(row["type"], row["target"]): row["packages"] for row in targets}
         require(len(expected) == len(targets) and actual == expected, "OpenBao target counts disagree")
+    if bao or postgres:
+        product = "PostgreSQL" if postgres else "OpenBao"
         inventory = {(row["type"], row["target"], row["package"], row["version"])
                      for row in packages}
         require(all((row.get("type"), row.get("target"), row["package"], row["installed"])
                     in inventory for row in findings),
-                "OpenBao finding does not match target inventory")
+                f"{product} finding does not match target inventory")
+    if bao:
         summarize_bao(packages, findings)
     summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
             f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")

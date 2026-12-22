@@ -6,6 +6,16 @@ import json
 from pathlib import Path
 
 
+def package_version(package, ecosystem):
+    version = package.get("Version", "")
+    if ecosystem in ("debian", "ubuntu"):
+        if package.get("Epoch"):
+            version = f"{package['Epoch']}:{version}"
+        if package.get("Release"):
+            version += "-" + package["Release"]
+    return version
+
+
 def collect(folder):
     summary = json.loads((folder / "summary.json").read_bytes())
     if not summary["complete"]:
@@ -31,7 +41,11 @@ def main():
             for result in results:
                 target = [result.get("Type", ""), result["Target"]] if args.targets else []
                 for package in result.get("Packages", []):
-                    inventory.append([image["image"], package["Name"], package.get("Version", ""),
+                    version = package.get("Version", "")
+                    if image["image"].startswith(("eduops-db-bookworm:", "eduops-db-noble:",
+                                                  "eduops-db-resolute-review:")):
+                        version = package_version(package, result.get("Type"))
+                    inventory.append([image["image"], package["Name"], version,
                                       package.get("Arch", ""), " | ".join(package.get("Licenses", []))] + target)
                 for vuln in result.get("Vulnerabilities", []):
                     findings.append([image["image"], vuln["Severity"], vuln["VulnerabilityID"],
