@@ -46,6 +46,9 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -252,15 +255,38 @@ class AuthAndRbacIntegrationTest {
                     """;
             mockMvc.perform(post(account + "/reveal").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(credentials.replace("TestPass!2026#", "incorrect"))).andExpect(status().isUnauthorized());
-            when(transit.decrypt(any(), any(), any(), any())).thenReturn("00000000", "Synthetic");
+            verify(transit, never()).decrypt(any(), any(), any(), any());
+            // A failure on the second field must not expose the first decrypted field.
+            when(transit.decrypt(any(), any(), any(), any())).thenReturn("00000000")
+                    .thenThrow(new kr.co.eduinsoft.eduops.common.integration.OpenBaoTransitClient.OpenBaoUnavailableException())
+                    .thenReturn("00000000", "Synthetic");
+            var unavailable = mockMvc.perform(post(account + "/reveal").session(session).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(credentials))
+                    .andExpect(status().isServiceUnavailable()).andReturn().getResponse().getContentAsString();
+            assertThat(unavailable).contains("CRYPTO_UNAVAILABLE")
+                    .doesNotContain("00000000", "Synthetic", "Demo", "vault:", "TestPass!2026#");
             mockMvc.perform(post(account + "/reveal").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(credentials)).andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                     .andExpect(jsonPath("$.accountNumber").value("00000000"))
                     .andExpect(jsonPath("$.accountHolder").value("Synthetic"));
-            jdbcTemplate.update("DELETE FROM edu.payee_secure_access WHERE payee_id = ?", payee);
+            jdbcTemplate.update("DELETE FROM edu.payee_secure_access WHERE payee_id = ? AND action='REVEAL'", payee);
+            mockMvc.perform(get(path + "/registration").session(session)).andExpect(status().isNoContent());
+            mockMvc.perform(get(path + "/revisions").session(session)).andExpect(status().isForbidden());
             mockMvc.perform(post(account + "/reveal").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(credentials)).andExpect(status().isForbidden());
+            verify(transit, times(4)).decrypt(any(), any(), any(), any());
+            assertThat(jdbcTemplate.queryForList("""
+                    SELECT outcome || ':' || COALESCE(safe_details->>'reason','')
+                    FROM edu.audit_event WHERE actor_id=? AND target_id=? AND action='PAYEE_SECURE_REVEAL'
+                    """, String.class, actor, revision.toString())).containsExactlyInAnyOrder(
+                    "DENIED:REAUTHENTICATION_FAILED", "FAILURE:CRYPTO_UNAVAILABLE",
+                    "SUCCESS:", "DENIED:PAYEE_SCOPE_MISSING");
+            assertThat(jdbcTemplate.queryForList("""
+                    SELECT safe_details::text FROM edu.audit_event WHERE actor_id=? AND target_id=?
+                    """, String.class, actor, revision.toString())).allSatisfy(details ->
+                    assertThat(details).doesNotContain("0000-0000", "00000000", "Synthetic", "Demo",
+                            "vault:", "TestPass!2026#", "incorrect"));
         } finally {
             jdbcTemplate.update("DELETE FROM edu.payee_secure_access WHERE payee_id = ?", payee);
             jdbcTemplate.update("DELETE FROM edu.payee_secure WHERE payee_id = ?", payee);
