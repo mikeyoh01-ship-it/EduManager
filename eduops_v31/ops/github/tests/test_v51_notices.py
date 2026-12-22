@@ -1,3 +1,5 @@
+from collections import Counter
+import csv
 import io
 from hashlib import sha256
 from tempfile import TemporaryDirectory
@@ -17,6 +19,53 @@ current = review["ROOT"] / "1218-notices"
 
 
 class SupplementalNoticesTest(unittest.TestCase):
+    def test_service_indexes_cover_pending_go_targets(self):
+        with (folder / "go-review.csv").open(encoding="utf-8-sig", newline="") as stream:
+            rows = csv.DictReader(stream)
+            fields = rows.fieldnames
+            expected = [row for row in rows if row["service"] != "bao"]
+        actual = []
+        for name in refresh["SERVICE_REVIEWS"]:
+            files = review["checked_files"](review["ROOT"] / name)
+            index = json.loads(files["index.json"])
+            self.assertIs(index["approved"], False)
+            for row in index["rows"]:
+                actual.append({key: row[key] for key in fields})
+                if row["service"] == "eduops-grafana":
+                    self.assertTrue(row["paths"], row["module"])
+                    for path in row["paths"]:
+                        self.assertTrue(files[path], path)
+        self.assertEqual(len(expected), 56)
+        self.assertCountEqual(actual, expected)
+
+    def test_alpine_sources_match_recipes_and_notice_paths(self):
+        files = review["checked_files"](review["ROOT"] / "1221-alpine/apache-alpine-review.zip")
+        index = json.loads(files["index.json"])
+        self.assertIs(index["approved"], False)
+        packages = index["packages"]
+        self.assertEqual(Counter(row["status"] for row in packages),
+                         {"source-notice-review": 56, "pending": 12, "virtual": 1})
+        sources = set()
+        recipes = set()
+        for row in packages:
+            if row["status"] == "virtual":
+                continue
+            recipe = files[row["recipe"]]
+            recipes.add(row["recipe"])
+            has_notice = False
+            for path in row["sources"]:
+                sources.add(path)
+                origin = json.loads(files[path])
+                digest = origin["sha512"]
+                self.assertRegex(digest, r"^[0-9a-f]{128}$")
+                self.assertIn(digest.encode(), recipe, path)
+                for name in origin["files"]:
+                    notice = path.removesuffix("origin.json") + name
+                    self.assertTrue(files[notice], notice)
+                    has_notice = True
+            self.assertEqual(has_notice, row["status"] == "source-notice-review", row["package"])
+        self.assertEqual((len(recipes), len(sources)), (41, 39))
+
     def test_december_21_archives(self):
         self.assertEqual(refresh["supplemental_issues"](review["ROOT"]), [])
 

@@ -12,6 +12,12 @@ Ubuntu 26.04 후보의 패키지 130개를 보관 검사 목록과 대조했다.
 python3 -B -m unittest discover -s eduops_v31/ops/github/tests -p test_resolute_notices.py
 ```
 
+### 12월 22일 추가 고지 원본 대조
+
+로컬에 풀어 둔 파일 295개 중 267개가 검토 ZIP 세 개의 동일 경로 파일과 바이트 단위로 일치했다. ZIP에 없는 28개는 Alpine 버전·설치 DB와 Apache 배포본 정보 5개, Grafana 플러그인 관련 파일 23개다. 웹 41행과 OpenBao 28행의 APK 설치 기록을 ZIP의 패키지명, 버전, 아키텍처, 라이선스, 원본 패키지명, 빌드 커밋과 대조해 일치를 확인했다. 이 원본 대조에는 로컬 자료가 필요하다.
+
+CI의 `SupplementalNoticesTest`는 저장소에 있는 자료로 OpenBao를 제외한 Go 실행 파일별 검토 목록 56행과 서비스 색인을 대조한다. Grafana 근거 파일 경로 및 Alpine 소스 39개의 SHA-512 기록과 APKBUILD 41개의 연결, 고지 파일 존재 여부와 검토 상태도 확인한다. 소스 압축본을 다시 내려받아 해시를 계산하는 단계는 포함하지 않는다.
+
 ## 12월 21일 미수집 고지 및 승인 차단 항목 통합 점검
 
 12월 22일부터 `--check-blockers` 실행 시 Apache·Alpine, Grafana, Prometheus·restic ZIP 3개의 SHA-256과 내부 파일 목록 및 체크섬을 검사한다. 결과는 `checks.supplemental`에, 실패한 파일명과 사유는 `blockers`에 기록한다. 이전 보고서에는 이 항목이 없어 현재 CI 요약을 생성하려면 검사를 다시 실행해야 한다. 검토본의 무결성 확인으로 배포 조건 검토를 대체할 수 없다.
