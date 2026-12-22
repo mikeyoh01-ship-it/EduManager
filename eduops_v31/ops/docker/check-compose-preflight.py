@@ -52,6 +52,12 @@ def check(config, mode, backup):
     app = services["app"]
     env = app["environment"]
     errors = network_errors(config)
+    versions = env.get("EDUOPS_PAYMENT_TAX_APPROVED_VERSIONS", "")
+    if not isinstance(versions, str) or any(
+            version == "fixture-v27" or version.startswith("REPLACE_")
+            or len(version.encode("utf-16-le")) > 200 or not version.isprintable()
+            for version in map(str.strip, versions.split(","))):
+        errors.append("Check approved tax versions: remove test values, placeholders or invalid identifiers")
     variant = os.environ.get("DB_VARIANT", "noble")
     db = services["db"]
     data = [v for v in db["volumes"] if v["target"] == "/var/lib/postgresql/data"]

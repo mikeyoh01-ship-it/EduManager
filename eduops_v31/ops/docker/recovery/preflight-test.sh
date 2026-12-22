@@ -20,6 +20,7 @@ db = dict(image="eduops-db-noble:test", build=dict(dockerfile="ops/docker/Docker
     mount("secrets/pgbackrest.conf", "/etc/pgbackrest/pgbackrest.conf", fault != "config"),
 ])
 env = dict(SPRING_DATASOURCE_USERNAME="edu_migrate", SPRING_FLYWAY_INIT_SQLS="SET ROLE edu_owner") if migrate else {}
+env["EDUOPS_PAYMENT_TAX_APPROVED_VERSIONS"] = os.getenv("TEST_VERSIONS", "")
 if fault == "role" and not migrate:
     env["SPRING_DATASOURCE_USERNAME"] = "edu_migrate"
 if fault == "review":
@@ -160,6 +161,10 @@ FAULT=config reject 'Check pgBackRest configuration mount'
 FAULT=credentials reject 'migrate: Check database credential'
 FAULT=rw reject 'runtime: Check database credential'
 FAULT=role reject 'runtime: Check database role'
+for invalid in 'fixture-v27' 'hidden-fixture, fixture-v27 ' 'REPLACE_hidden-fixture' "$(printf '%101s' '' | tr ' ' x)"; do
+    TEST_VERSIONS="$invalid" reject 'Check approved tax versions'
+done
+TEST_VERSIONS='example-1, example-2' bash preflight.sh >result 2>&1
 FAULT=review reject 'standard app'
 FAULT=write reject 'runtime restrictions'
 FAULT=database-port reject 'migrate: Check published ports'

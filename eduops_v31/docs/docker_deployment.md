@@ -539,6 +539,10 @@ docker run --rm --pull=never --network none --read-only --user 0 \
   --entrypoint bash eduops-app-review:runtime-qa-v51 /test.sh
 ```
 
+### 지급 정책 버전 확인
+
+`.env`의 `EDUOPS_PAYMENT_TAX_APPROVED_VERSIONS`는 [01-B 승인 기록](acceptance_v51.md#01-b-세무-정책-승인-기록)을 확인한 뒤 설정한다. 빈 목록으로도 기동할 수 있으며 지급 승인은 차단된다. `preflight.sh`는 Compose가 해석한 목록에서 시험용 `fixture-v27`, `REPLACE_`로 시작하는 값, 제어문자 또는 API 길이 제한을 초과하는 식별자를 차단한다. 이 검사는 회계 승인 여부를 확인하지 않는다.
+
 ## 6. 영속성, 백업, 복구
 
 교육 증빙은 V47 적용 후 `appfiles` 볼륨의 `course-evidence` 디렉터리에 암호문으로 저장한다. 기존 볼륨은 UID 10001의 읽기·쓰기 권한을 확인한다. 웹 컨테이너에는 이 볼륨을 연결하지 않는다. OpenBao에 `attachment-dek` 키를 `aes256-gcm96`으로 생성하고 암호화 역할에는 `transit/encrypt/attachment-dek`, 복호화 역할에는 `transit/decrypt/attachment-dek`에 대한 update 권한만 각각 추가한다.
