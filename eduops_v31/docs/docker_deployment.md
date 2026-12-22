@@ -13,6 +13,12 @@
 
 2026-12-22 검수에서 내장 daily 28210(12월 13일)은 7일 초과로 차단됐다. 갱신한 daily 28218(12월 21일 UTC, 서명 355,843개)은 DB 검증과 7일 검사를 통과했다. 두 경우 모두 정상 파일은 OK, 합성 파일은 EduOps.Test.UNOFFICIAL FOUND였다. clamd를 실행하지 않아 FreshClam의 데몬 알림은 전달되지 않았다.
 
+`./ops/docker/verify-clamav-reload.ps1`은 별도 임시 컨테이너에서 clamd를 실행하고 공식 서버에서 서명을 갱신한다. 주기적 자체 점검을 1시간으로 설정하고 직접 재시작이나 RELOAD 명령 없이 이미지의 FreshClam NotifyClamd 설정으로 갱신 전후 VERSION 응답을 비교한다. 더 새 버전이 없으면 재적용을 입증할 수 없어 실패로 끝난다.
+
+이후 시험용 FreshClam 설정에서 로컬 미러 연결 실패를 유도한다. OnErrorExecute가 루프백 TCP 수신기에 `ClamAVUpdateFailed`를 전달하고 기존 데몬이 마지막 정상 버전으로 파일을 검사해야 한다. 이 수신기와 오류 처리 설정은 시험 전용이다. 운영 승인 전 별도로 실제 경보 경로와 담당자 수신을 확인한다.
+
+2026-12-22 통합 시험에서 clamd의 daily 버전이 28210에서 28218로 바뀌었다. 미러 연결 실패 시 FreshClam 종료 코드 11과 로컬 경보 수신을 확인했다. 이후에도 clamd는 28218을 유지했고 clamdscan으로 정상 파일을 검사한 결과는 OK였다. 전체 시험은 종료 코드 0으로 완료됐다.
+
 ```powershell
 $clam = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd'
 docker pull $clam
