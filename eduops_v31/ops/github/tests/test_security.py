@@ -184,6 +184,41 @@ class SecurityChecks(unittest.TestCase):
                     if severity:
                         writer.writerow(["example:ci", severity, "example-id", "lib", "1", ""])
 
+    def test_clamav_os_inventory(self):
+        check = runpy.run_path(str(SCRIPT))["check_image"]
+        source = SCRIPT.parents[3] / "output/security-v51/1216-local/clamav"
+        report = json.loads((source / "summary.json").read_bytes())
+        image = report[0]["images"][0]
+        tag = image["image"] + "@" + image["id"]
+        original = image["image"]
+        image["image"] = tag
+        self.write("summary.json", report)
+        for name in ("packages.csv", "findings.csv"):
+            data = (source / name).read_text(encoding="utf-8-sig")
+            (self.folder / name).write_text(data.replace(original, tag), encoding="utf8")
+        self.assertFalse(check(self.folder, tag))
+        for name, field, value in [
+            ("findings.csv", "installed", "0-r0"),
+            ("findings.csv", "package", "missing-package"),
+            ("findings.csv", "target", "other"),
+            ("findings.csv", "type", "debian"),
+            ("packages.csv", "target", ""),
+            ("packages.csv", "version", ""),
+        ]:
+            path = self.folder / name
+            before = path.read_bytes()
+            with self.subTest(name=name, field=field):
+                with path.open(encoding="utf8", newline="") as stream:
+                    rows = list(csv.DictReader(stream))
+                rows[0][field] = value
+                with path.open("w", encoding="utf8", newline="") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+                    writer.writeheader()
+                    writer.writerows(rows)
+                with self.assertRaisesRegex(ValueError, "ClamAV"):
+                    check(self.folder, tag)
+            path.write_bytes(before)
+
     def test_debian_package_version(self):
         export = SCRIPT.parents[1] / "docker" / "export-image-review.py"
         version = runpy.run_path(str(export))["package_version"]

@@ -141,21 +141,26 @@ def check_image(folder, tag):
             "Image inventory or advisory counts disagree")
     targets = item.get("targets", [])
     postgres = tag.startswith(("eduops-db-bookworm:", "eduops-db-noble:", "eduops-db-resolute-review:"))
+    clamav = tag.startswith("clamav/clamav:")
     bao = tag.startswith("eduops-bao:ci-") or any(map(bao_binary, targets + packages + findings))
-    if postgres:
-        family = "debian" if tag.startswith("eduops-db-bookworm:") else "ubuntu"
+    product = "ClamAV" if clamav else "PostgreSQL" if postgres else "OpenBao"
+    if postgres or clamav:
+        family = "alpine" if clamav else "ubuntu"
+        if tag.startswith("eduops-db-bookworm:"):
+            family = "debian"
         require(item["os"]["Family"] == family
                 and all(row.get("type") == family and row.get("target", "").strip()
                         and row["version"].strip() for row in packages)
-                and len({row["target"] for row in packages}) == 1
-                and any(row["package"] == "postgresql-17" for row in packages),
-                "Invalid PostgreSQL 17 OS inventory")
+                and len({row["target"] for row in packages}) == 1,
+                f"Invalid {product} OS inventory")
+    if postgres:
+        require(any(row["package"] == "postgresql-17" for row in packages),
+                "Missing PostgreSQL 17 package")
     if bao:
         actual = Counter((row.get("type"), row.get("target")) for row in packages)
         expected = {(row["type"], row["target"]): row["packages"] for row in targets}
         require(len(expected) == len(targets) and actual == expected, "OpenBao target counts disagree")
-    if bao or postgres:
-        product = "PostgreSQL" if postgres else "OpenBao"
+    if bao or postgres or clamav:
         inventory = {(row["type"], row["target"], row["package"], row["version"])
                      for row in packages}
         require(all((row.get("type"), row.get("target"), row["package"], row["installed"])
@@ -163,6 +168,8 @@ def check_image(folder, tag):
                 f"{product} finding does not match target inventory")
     if bao:
         summarize_bao(packages, findings)
+    if clamav:
+        summary("ClamAV: Alpine OS packages only. Engine and signature freshness not verified.")
     summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
             f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")
     blocking = {row["advisory"] for row in findings if row["severity"] in ("CRITICAL", "HIGH")}
