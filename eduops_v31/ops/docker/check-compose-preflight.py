@@ -9,10 +9,12 @@ from urllib.parse import urlsplit
 
 def webhook_valid(path):
     try:
-        value = path.read_text(encoding="utf-8").rstrip("\r\n")
+        value = path.read_bytes().decode("utf-8")
+        value = re.sub(r"\r?\n\Z", "", value)
         url = urlsplit(value)
         return (value.startswith("https://") and bool(url.hostname) and url.username is None
-                and url.port != 0 and not url.fragment and "REPLACE_" not in value
+                and not url.netloc.endswith(":") and url.port != 0
+                and not url.fragment and "REPLACE_" not in value
                 and not any(c.isspace() or not c.isprintable() or c == "\\" for c in value))
     except (ValueError, OSError):
         return False
@@ -45,6 +47,25 @@ def network_errors(config):
             or set(services["db"]["networks"]) != {"data"}):
         errors.append("Check internal network isolation")
     return errors
+
+
+def extra_webhook_mount(config):
+    webhook = Path("secrets/alert_webhook").resolve()
+    for service in config["services"].values():
+        for kind in ("secrets", "configs"):
+            for entry in service.get(kind, []):
+                # The caller checks the owner, target and count of the standard secret.
+                if kind == "secrets" and entry["source"] == "alert_webhook":
+                    continue
+                source = config[kind][entry["source"]].get("file")
+                if source and Path(source).resolve() == webhook:
+                    return True
+        for volume in service.get("volumes", []):
+            if volume["type"] == "bind":
+                source = Path(volume["source"]).resolve()
+                if source == webhook or source in webhook.parents:
+                    return True
+    return False
 
 
 def check(config, mode, backup):
@@ -86,13 +107,19 @@ def check(config, mode, backup):
 
     if mode == "alerts":
         manager = services["alertmanager"]
+        notification_members = {name for name, service in services.items()
+                                if "notifications" in service.get("networks", {})}
+        webhook_mounts = [(name, secret["target"]) for name, service in services.items()
+                          for secret in service.get("secrets", []) if secret["source"] == "alert_webhook"]
         if (set(manager["networks"]) != {"metrics", "notifications"}
+                or notification_members != {"alertmanager"}
+                or extra_webhook_mount(config)
                 or not bind(manager, "/etc/alertmanager/alertmanager.yml", "monitoring/alertmanager.yml", True)
                 or not bind(services["prometheus"], "/etc/prometheus/alertmanagers/targets.json",
                             "monitoring/targets.json", True)
                 or Path(config["secrets"]["alert_webhook"]["file"]) != Path("secrets/alert_webhook").absolute()
-                or not any(s["source"] == "alert_webhook" and s["target"] in
-                           ("alert_webhook", "/run/secrets/alert_webhook") for s in manager["secrets"])):
+                or webhook_mounts not in ([("alertmanager", "alert_webhook")],
+                                          [("alertmanager", "/run/secrets/alert_webhook")])):
             errors.append("Check Alertmanager networks, configuration and webhook mount")
     bao = services["bao"]
     bao_env = bao["environment"]

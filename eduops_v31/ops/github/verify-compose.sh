@@ -15,6 +15,8 @@ done
 "${base[@]}" -f compose.migrate.yaml config --format json | python3 -IB check-compose-preflight.py migrate "$BACKUP_DIR"
 "${base[@]}" -f compose.alerts.yaml config --format json | python3 -IB check-compose-preflight.py alerts "$BACKUP_DIR"
 "${base[@]}" -f compose.migration-review.yaml config --quiet
+# Exercise the isolated DB variant matrix, including duplicate webhook rejection.
+python3 -IB recovery/test-compose-templates.py
 docker run --rm --network none --read-only --tmpfs /tmp \
     -v "$PWD/eduops.rules.yml:/etc/prometheus/eduops.rules.yml:ro" \
     -v "$PWD/monitoring/rules.test.yml:/test.yml:ro" \

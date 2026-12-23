@@ -85,6 +85,23 @@ if "compose.alerts.yaml" in sys.argv:
         secrets=[dict(source="alert_webhook", target="/run/secrets/alert_webhook")])
     services["prometheus"] = dict(volumes=[
         mount("monitoring/targets.json", "/etc/prometheus/alertmanagers/targets.json", fault != "alert-mount")])
+    webhook = services["alertmanager"]["secrets"][0]
+    if fault == "alert-shared-network":
+        services["prometheus"]["networks"] = {"notifications": None}
+    if fault == "alert-shared-secret":
+        services["prometheus"]["secrets"] = [dict(webhook, target="other")]
+    if fault == "alert-duplicate":
+        services["alertmanager"]["secrets"].append(dict(webhook, target="other"))
+    if fault == "alert-short-target":
+        webhook["target"] = "alert_webhook"
+    if fault in ("alert-alias", "alert-config", "alert-unrelated"):
+        kind = "configs" if fault == "alert-config" else "secrets"
+        path = "secrets/monitor_password" if fault == "alert-unrelated" else "secrets/alert_webhook"
+        config.setdefault(kind, {})["other"] = dict(file=os.path.abspath(path))
+        services["prometheus"][kind] = [dict(source="other", target="/other")]
+    if fault in ("alert-bind", "alert-directory"):
+        path = "secrets" if fault == "alert-directory" else "secrets/alert_webhook"
+        services["prometheus"]["volumes"].append(mount(path, "/other"))
 print("hidden-fixture" if fault == "json" else json.dumps(config))
 PY
 exit ${MOCK_COMPOSE_RESULT:-0}
@@ -188,12 +205,23 @@ printf 'fixture\n' >monitoring/targets.json
 printf 'fixture\n' >monitoring/alertmanager.yml
 reject 'Missing or unreadable secrets/alert_webhook' --alerts
 for url in 'http://example.invalid/hidden-fixture' 'https://hidden-fixture@example.invalid/' \
-    'https://example.invalid:bad/hidden-fixture' 'https://example.invalid/REPLACE_hidden-fixture'; do
+    'https://example.invalid:bad/hidden-fixture' 'https://example.invalid/REPLACE_hidden-fixture' \
+    $'https://example.invalid/hidden-fixture\n' 'https://example.invalid:/hidden-fixture'; do
     printf '%s\n' "$url" >secrets/alert_webhook
     reject 'Check protected HTTPS webhook' --alerts
 done
-printf 'https://example.invalid/hidden-fixture\n' >secrets/alert_webhook
+printf 'https://example.invalid:443/hidden-fixture\r\n' >secrets/alert_webhook
 FAULT=alert-mount reject 'Check Alertmanager networks' --alerts
+FAULT=alert-shared-network reject 'Check Alertmanager networks' --alerts
+FAULT=alert-shared-secret reject 'Check Alertmanager networks' --alerts
+FAULT=alert-duplicate reject 'Check Alertmanager networks' --alerts
+for fault in alert-alias alert-config alert-bind alert-directory; do
+    FAULT="$fault" reject 'Check Alertmanager networks' --alerts
+done
+FAULT=alert-unrelated bash preflight.sh --alerts >result 2>&1 || { cat result; exit 1; }
+if grep -q 'hidden-fixture' result; then exit 1; fi
+FAULT=alert-short-target bash preflight.sh --alerts >result 2>&1 || { cat result; exit 1; }
+if grep -q 'hidden-fixture' result; then exit 1; fi
 bash preflight.sh --alerts >result 2>&1 || { cat result; exit 1; }
 if grep -q 'hidden-fixture' result; then exit 1; fi
 printf 'export DB_PASSWORD = hidden-fixture\n' >>.env

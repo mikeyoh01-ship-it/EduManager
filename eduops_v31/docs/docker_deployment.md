@@ -3,6 +3,8 @@
 
 ## 배포 전 회귀 검사
 
+`eduops_v31`에서 `python ops/docker/recovery/test-compose-templates.py`를 실행하면 Docker Compose가 임시 디렉터리에서 실제 템플릿과 시험용 변수로 구성 JSON을 생성한다. 세 DB 변형별로 기본 실행, 마이그레이션, 알림 구성의 사전 검사 통과와 웹훅 중복 마운트 거부를 확인한다. 운영 .env와 비밀 파일을 복사하지 않으며 컨테이너를 시작하지 않는다.
+
 프로젝트 루트에서 PowerShell로 실행한다. 아래 검사는 운영 DB에 연결하지 않는다. 로컬에 `postgres:17-bookworm` 이미지가 있어야 한다.
 
 검수용 OpenBao와 ClamAV를 먼저 준비한다. OpenBao는 공식 2.7.4 이미지에 Alpine 패키지 갱신을 적용한다. ClamAV의 로컬 기본 검사는 공식 1.5.5 고정 이미지를 사용한다. CI는 같은 이미지를 기반으로 Alpine 패키지를 갱신한다. 운영 Compose의 이미지 선택은 별도다.
@@ -371,6 +373,8 @@ Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 �
 ### 관리자 장애 및 복구 알림
 
 기본 구성은 외부 수신처를 등록하지 않는다. 승인된 수신처가 준비되면 [알림 추가 구성](../ops/docker/compose.alerts.yaml)을 사용한다. Alertmanager는 내부 metrics 망에서 알림을 받고 notifications 망으로 웹훅을 보낸다. 호스트에 관리 포트를 게시하지 않는다. 수신처는 Alertmanager 웹훅 JSON을 처리하고 성공 시 2xx로 응답해야 한다. 리디렉션을 따르지 않는다.
+
+`notifications` 네트워크와 `alert_webhook` 시크릿은 Alertmanager만 사용한다. 시크릿은 한 번만 연결한다. 사전 검사는 같은 파일을 다른 시크릿이나 Compose 설정 파일로 연결하거나 해당 파일 또는 상위 디렉터리를 직접 바인드 마운트한 구성도 거부한다.
 
 1. 운영 담당자가 승인한 HTTPS 주소 한 줄을 `ops/docker/secrets/alert_webhook`에 보관한다. Alertmanager 실행 계정이 파일을 읽을 수 있는지 확인한다. 주소를 Git, 명령행, .env 또는 검수 기록에 남기지 않는다. 실제 수신처와 통신 허용 범위를 별도 확인한다.
 2. `ops/docker`에서 `sudo bash preflight.sh --alerts`를 실행한다. 이 검사는 URL 형식과 Compose 연결 설정을 확인하며 발송하지 않는다. 승인 다이제스트와 기존 Prometheus 이미지의 일치 여부를 확인한다.
