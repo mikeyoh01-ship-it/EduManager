@@ -111,6 +111,10 @@ echo "status=$status"
         docker("exec", clam, "sed", "-i", "s/^eduops_clamav_update_deadline_seconds .*/eduops_clamav_update_deadline_seconds 1/",
                "/metrics/state.prom")
         verify_recovery("EduOpsClamAVUpdateOverdue", lambda: update("mirror:8000", 0))
+        # Simulate a writer emitting a raw exit code instead of a binary flag.
+        docker("exec", clam, "sed", "-i", "s/^eduops_clamav_update_failed 0$/eduops_clamav_update_failed 11/",
+               "/metrics/state.prom")
+        verify_recovery("EduOpsClamAVUpdateResultInvalid", lambda: update("mirror:8000", 0))
         docker("exec", clam, "mv", "/metrics/state.prom", "/metrics/state.hidden")
         verify_recovery("EduOpsClamAVMetricMissing", lambda: update("mirror:8000", 0))
         docker("stop", "-t", "3", exporter)

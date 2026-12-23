@@ -18,6 +18,16 @@ groups:
           severity: critical
         annotations:
           summary: 'ClamAV update check overdue on {{ $labels.instance }}'
+      - alert: EduOpsClamAVUpdateResultInvalid
+        expr: |
+          (eduops_clamav_update_failed{job="clamav"} != 0)
+          and on(job, instance) (eduops_clamav_update_failed{job="clamav"} != 1)
+          and on(job, instance) (up{job="clamav"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Invalid ClamAV update result on {{ $labels.instance }}'
       - alert: EduOpsClamAVMetricMissing
         expr: |
           (up{job="clamav"} == 1) unless on(job, instance)

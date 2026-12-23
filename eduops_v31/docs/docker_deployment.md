@@ -334,6 +334,7 @@ eduops_v31에서 `python ops/docker/monitoring/verify-clamav-alerts.py`를 실�
 | 1분간 지속된 상태 | 경보 | 복구 시험 |
 |---|---|---|
 | 수집 성공, 마지막 결과는 정상이나 다음 확인 기한 경과 | `EduOpsClamAVUpdateOverdue` | FreshClam 재실행 후 기한 갱신 |
+| 수집 성공, 갱신 결과가 0(성공)과 1(실패) 이외의 값 | `EduOpsClamAVUpdateResultInvalid` | 지표 작성기의 종료 코드 변환을 확인하고 지표 재생성 |
 | 수집 성공, 해당 인스턴스의 갱신 결과 또는 기한 지표 누락 | `EduOpsClamAVMetricMissing` | FreshClam 실행으로 지표 파일 다시 생성 |
 | 수집기 중단으로 수집 실패 | `EduOpsTargetDown` | 동일한 node_exporter 재시작 |
 
@@ -341,7 +342,7 @@ eduops_v31에서 `python ops/docker/monitoring/verify-clamav-alerts.py`를 실�
 
 내장 daily.cvd를 제공하는 미러로 통신 복구를 검증하므로 최신 서명 여부는 별도 검사한다. 운영 Compose에는 이 시험용 지표 작성기와 수집 대상을 추가하지 않았다. 운영 적용 전 실제 갱신 작업의 결과 지표, 수집 중단 감시 및 담당자 수신을 확인한다.
 
-2026-12-22 검수에서 promtool 규칙 시험을 통과했다. 갱신 실패 시험의 FreshClam 종료 코드는 0 → 11 → 0이었다. 임시 수신기에서 갱신 실패, 정상 결과의 기한 경과, 지표 누락, 수집기 중단에 대한 firing·resolved 알림 4쌍을 확인했다. 각 쌍의 fingerprint와 시작 시각이 일치했고 통합 시험은 종료 코드 0으로 완료됐다.
+2026-12-23 검수에서 promtool 규칙 시험과 통합 시험이 통과했다. 갱신 실패 시험에서 FreshClam 종료 코드는 0 → 11 → 0이었다. 별도로 시험용 갱신 결과 지표에 11을 직접 기록해 잘못된 값에 대한 경보를 확인하고 FreshClam을 다시 실행해 정상 값을 복원했다. 임시 수신기에서 갱신 실패, 기한 경과, 잘못된 결과 값, 지표 누락, 수집기 중단에 대한 firing·resolved 알림 5쌍을 확인했다. 각 쌍의 fingerprint와 시작 시각이 일치했다.
 
 Compose에서 prometheus.yml과 eduops.rules.yml을 함께 배치한다. 30초 주기로 평가하며 아래 상태가 1분간 지속되면 해당 경보가 발생한다. 운영 임계시간은 인수 시 조정한다.
 

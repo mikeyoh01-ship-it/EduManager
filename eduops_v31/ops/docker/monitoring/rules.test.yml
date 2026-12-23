@@ -5,6 +5,32 @@ tests:
   - interval: 30s
     input_series:
       - series: 'up{job="clamav",instance="clam-metrics:9100"}'
+        values: '1 1 1 1 1 1 1 0 0 0'
+      - series: 'eduops_clamav_update_failed{job="clamav",instance="clam-metrics:9100"}'
+        values: '2 2 2 0 1 1 1 2 2 2'
+      - series: 'eduops_clamav_update_deadline_seconds{job="clamav",instance="clam-metrics:9100"}'
+        values: '600+0x9'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: EduOpsClamAVUpdateResultInvalid
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: EduOpsClamAVUpdateResultInvalid
+        exp_alerts:
+          - exp_labels: {job: clamav, instance: 'clam-metrics:9100', severity: critical}
+            exp_annotations: {summary: 'Invalid ClamAV update result on clam-metrics:9100'}
+      - eval_time: 1m30s
+        alertname: EduOpsClamAVUpdateResultInvalid
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EduOpsClamAVUpdateResultInvalid
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: EduOpsClamAVUpdateResultInvalid
+        exp_alerts: []
+  - interval: 30s
+    input_series:
+      - series: 'up{job="clamav",instance="clam-metrics:9100"}'
         values: '1+0x10'
       - series: 'eduops_clamav_update_failed{job="clamav",instance="clam-metrics:9100"}'
         values: '0 0 0 0 0 1 1 1 0 0 0'
