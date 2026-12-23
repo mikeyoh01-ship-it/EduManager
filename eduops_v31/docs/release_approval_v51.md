@@ -1,6 +1,17 @@
 # V51 운영 배포 승인 체크리스트
 
-2026-12-21 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+2026-12-23 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+
+## 12월 23일 애플리케이션 의존성 및 회귀 시험
+
+로컬 작업본으로 빌드한 JAR에서 Tomcat core·el·websocket 모두 11.0.29를 확인했다. 의존성 검사에 `pom.xml`의 Tomcat 지정 버전과 내장 모듈의 버전을 대조하고 core 누락·중복을 차단하는 검사를 추가했다.
+
+- [SBOM](../../output/security-v51/1223-application/application.cdx.json)에 Maven 90개와 npm 런타임 80개를 기록했다. [OSV](../../output/security-v51/1223-application/osv.json)에서 Maven 영향 항목은 0개, [npm audit](../../output/security-v51/1223-application/npm-audit.json)에서 개발 의존성 포함 275개 중 보고된 취약점은 0건이었다.
+- 앱 고지 ZIP의 파일 148개를 검증했다. 내장 고지가 없는 Maven 19개는 별도 출처 기록과 대조했다. [검사 자료 및 체크섬](../../output/security-v51/1223-application/SHA256SUMS)을 보관했다.
+- Ubuntu DB와 12월 23일 ClamAV 후보로 백엔드 70건이 통과했다. 별도 폴더에 잠금 파일대로 설치한 jsdom 27.1.0 환경에서 프런트엔드 221건, 타입 검사, 빌드, 번들 크기 검사가 통과했다.
+- 운영 도구 시험은 Windows에서 69건이 통과했다. Linux 전용 1건은 격리된 Linux 컨테이너에서 배포 전환 시험 7건에 포함해 통과했다.
+
+이번 로컬 검증에는 마이그레이션 연계 시험(`MigrationBridgeIT`)과 운영 배포가 포함되지 않았다. Bookworm·OpenBao 차단과 11-A 승인 보류는 유지한다.
 
 ## 12월 22일 11-A 복귀 후보 OS 재검사
 

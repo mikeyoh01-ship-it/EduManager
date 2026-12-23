@@ -71,6 +71,19 @@ def inventory(jar, repo, lock):
                    licenses=[{"license": {"name": package["license"]}}] if package.get("license") else [])
 
 
+def verify_tomcat(components, pom):
+    """Check the packaged runtime against an explicit Tomcat override, when present."""
+    override = ET.parse(pom).find("./{*}properties/{*}tomcat.version")
+    if override is None:
+        return
+    version = (override.text or "").strip()
+    embedded = [c for c in components if c.get("group") == "org.apache.tomcat.embed"]
+    if (not version or sum(c["name"] == "tomcat-embed-core" for c in embedded) != 1
+            or any(c["version"] != version for c in embedded)):
+        raise ValueError("Packaged Tomcat libraries disagree with pom.xml tomcat.version")
+    print("Verified embedded Tomcat", version, "libraries", len(embedded))
+
+
 def notice_index(jar, components):
     """Index embedded notices without extracting files or guessing license terms."""
     libraries = {c["hashes"][0]["content"]: c for c in components if c["purl"].startswith("pkg:maven/")}
@@ -133,6 +146,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     lock = Path(__file__).resolve().parents[1] / "frontend/package-lock.json"
     components = list(inventory(args.jar, args.repo, lock))
+    verify_tomcat(components, lock.parents[1] / "backend/pom.xml")
     if not any(c["purl"].startswith("pkg:maven/") for c in components):
         raise ValueError("No nested Maven libraries")
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1, "components": components}
