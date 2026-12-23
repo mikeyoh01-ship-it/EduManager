@@ -1,4 +1,5 @@
 """Exercise FreshClam, node_exporter, Prometheus and Alertmanager on an internal Docker network."""
+import argparse
 import json
 import subprocess
 import tempfile
@@ -38,6 +39,9 @@ def notification(receiver, name, state):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", default=CLAM, help="Local ClamAV image (default: pinned official image)")
+    args = parser.parse_args()
     rules = f"{HERE.parent / 'eduops.rules.yml'}:/etc/prometheus/eduops.rules.yml:ro"
     print(docker("run", "--rm", "--pull=never", "--network", "none", "-v", rules,
                  "-v", f"{HERE / 'rules.test.yml'}:/test.yml:ro", "--entrypoint", "/bin/promtool",
@@ -59,7 +63,7 @@ def main():
             return cid
 
         clam = start("clam", "-v", db + ":/var/lib/clamav", "-v", metrics + ":/metrics",
-                     "--entrypoint", "sleep", CLAM, "900")
+                     "--entrypoint", "sleep", args.image, "900")
         start("mirror", "-v", db + ":/signatures:ro", "python:3.12-bookworm",
               "python", "-m", "http.server", "8000", "--directory", "/signatures")
         exporter = start("clam-metrics", "-v", metrics + ":/metrics:ro", "prom/node-exporter:v1.13.1",

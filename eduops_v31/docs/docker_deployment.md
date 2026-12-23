@@ -12,6 +12,7 @@ CI와 같은 방식으로 후보를 검증하려면 `eduops_v31`에서 다음 �
 ```powershell
 docker build --pull --no-cache -f ops/docker/Dockerfile.clamav -t eduops-clamav:qa-v51 .
 ./ops/docker/verify-clamav.ps1 -Image eduops-clamav:qa-v51 -Refresh
+./ops/docker/verify-clamav-reload.ps1 -Image eduops-clamav:qa-v51
 ```
 
 2026-12-23 로컬 검수에서 libcurl 8.24.0-r0과 busybox, busybox-binsh, ssl_client 1.38.0-r13을 확인했다. Trivy 0.77.0은 Alpine 패키지 39개에서 공지 0건을 보고했다. Alpine 3.25 지원 종료 정보는 인식하지 못했다. 임시 컨테이너에서 daily 서명은 28210에서 28219로 갱신됐고 합성 서명 탐지, 정상 파일 검사, 공식 DB의 7일 기준을 통과했다. 이 갱신은 이미지에 저장되지 않는다.
@@ -25,6 +26,8 @@ docker build --pull --no-cache -f ops/docker/Dockerfile.clamav -t eduops-clamav:
 `./ops/docker/verify-clamav-reload.ps1`은 별도 임시 컨테이너에서 clamd를 실행하고 공식 서버에서 서명을 갱신한다. 주기적 자체 점검을 1시간으로 설정하고 직접 재시작이나 RELOAD 명령 없이 이미지의 FreshClam NotifyClamd 설정으로 갱신 전후 VERSION 응답을 비교한다. 더 새 버전이 없으면 재적용을 입증할 수 없어 실패로 끝난다.
 
 이후 시험용 FreshClam 설정에서 로컬 미러 연결 실패를 유도한다. OnErrorExecute가 루프백 TCP 수신기에 `ClamAVUpdateFailed`를 전달하고 기존 데몬이 마지막 정상 버전으로 파일을 검사해야 한다. 이 수신기와 오류 처리 설정은 시험 전용이다. 운영 승인 전 별도로 실제 경보 경로와 담당자 수신을 확인한다.
+
+2026-12-23 후보 이미지 `eduops-clamav:review-1223` 통합 시험에서 clamd는 재시작 없이 daily 28210에서 28219로 전환했다. 미러 연결 실패를 모의하자 FreshClam이 코드 11로 종료했고 로컬 수신기가 `ClamAVUpdateFailed`를 받았다. 이후 clamd는 28219를 유지했고 정상 파일 검사를 통과했다.
 
 2026-12-22 통합 시험에서 clamd의 daily 버전이 28210에서 28218로 바뀌었다. 미러 연결 실패 시 FreshClam 종료 코드 11과 로컬 경보 수신을 확인했다. 이후에도 clamd는 28218을 유지했고 clamdscan으로 정상 파일을 검사한 결과는 OK였다. 전체 시험은 종료 코드 0으로 완료됐다.
 
@@ -336,7 +339,11 @@ docker pull prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffc
 
 eduops_v31에서 `python ops/docker/monitoring/verify-clamav-alerts.py`를 실행한다. 위 Prometheus·Alertmanager·Maven 이미지와 고정 ClamAV 이미지, `prom/node-exporter:v1.13.1`, `python:3.12-bookworm`을 로컬에 준비한다. 외부 통신과 호스트 포트 공개 없이 임시 미러와 수신기를 사용한다.
 
+앞에서 빌드한 CI 후보 이미지로 시험하려면 `python ops/docker/monitoring/verify-clamav-alerts.py --image eduops-clamav:qa-v51`을 실행한다. 이미지 지정 시에도 로컬 이미지만 사용한다. 임시 미러는 이미지에 포함된 서명을 제공하므로 최신성은 별도로 `verify-clamav.ps1 -Refresh`로 확인한다.
+
 시험용 실행기는 FreshClam이 성공하면 0, 실패하면 1을 node_exporter의 textfile 수집기에 원자적으로 기록한다. Prometheus는 `eduops_clamav_update_failed`가 1분간 1이면 `EduOpsClamAVUpdateFailed` 경보를 보낸다. 정상 미러로 돌아온 뒤 Alertmanager의 발생·해제 웹훅에서 심각도, 대상, fingerprint와 시작 시각을 대조한다.
+
+2026-12-23 `eduops-clamav:review-1223`으로 규칙 시험과 내부 웹훅 연동 시험을 통과했다. 갱신 실패, 기한 초과, 잘못된 결과 값, 지표 누락, 수집기 중단의 다섯 경우 모두 발생과 해제 알림의 fingerprint와 시작 시각이 일치했다. 운영 수신처에는 발송하지 않았다.
 
 시험용 실행기는 같은 파일에 다음 확인 기한을 Unix 초 단위로 나타낸 `eduops_clamav_update_deadline_seconds`도 기록한다. 시험에서는 실행 후 1시간을 사용한다. 운영 적용 시 실제 실행 주기와 허용 지연에 맞춰 기한을 정하고 결과와 기한을 함께 기록해야 한다. Prometheus 작업 이름은 `clamav`로 지정한다.
 

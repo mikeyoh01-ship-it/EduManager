@@ -1,8 +1,7 @@
 # Disposable integration test. No host mounts, published ports or real alert recipients.
 [CmdletBinding()]
-param()
+param([string]$Image='clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd')
 $ErrorActionPreference = 'Stop'
-$image = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd'
 $check = @'
 set -eu
 cat >/etc/clamav/clamd.conf <<'CONF'
