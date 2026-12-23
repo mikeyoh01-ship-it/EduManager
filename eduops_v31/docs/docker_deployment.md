@@ -5,7 +5,16 @@
 
 프로젝트 루트에서 PowerShell로 실행한다. 아래 검사는 운영 DB에 연결하지 않는다. 로컬에 `postgres:17-bookworm` 이미지가 있어야 한다.
 
-검수용 OpenBao와 ClamAV를 먼저 준비한다. OpenBao는 공식 2.7.4 이미지에 Alpine 패키지 갱신을 적용하고 ClamAV는 공식 1.5.5 이미지의 다이제스트를 사용한다. 운영 Compose의 이미지 선택은 별도다.
+검수용 OpenBao와 ClamAV를 먼저 준비한다. OpenBao는 공식 2.7.4 이미지에 Alpine 패키지 갱신을 적용한다. ClamAV의 로컬 기본 검사는 공식 1.5.5 고정 이미지를 사용한다. CI는 같은 이미지를 기반으로 Alpine 패키지를 갱신한다. 운영 Compose의 이미지 선택은 별도다.
+
+CI와 같은 방식으로 후보를 검증하려면 `eduops_v31`에서 다음 명령을 실행한다.
+
+```powershell
+docker build --pull --no-cache -f ops/docker/Dockerfile.clamav -t eduops-clamav:qa-v51 .
+./ops/docker/verify-clamav.ps1 -Image eduops-clamav:qa-v51 -Refresh
+```
+
+2026-12-23 로컬 검수에서 libcurl 8.24.0-r0과 busybox, busybox-binsh, ssl_client 1.38.0-r13을 확인했다. Trivy 0.77.0은 Alpine 패키지 39개에서 공지 0건을 보고했다. Alpine 3.25 지원 종료 정보는 인식하지 못했다. 임시 컨테이너에서 daily 서명은 28210에서 28219로 갱신됐고 합성 서명 탐지, 정상 파일 검사, 공식 DB의 7일 기준을 통과했다. 이 갱신은 이미지에 저장되지 않는다.
 
 `./ops/docker/verify-clamav.ps1`은 로컬에 준비된 고정 이미지를 네트워크 없이 실행한다. 엔진 1.5.5와 daily DB 정보를 확인하고 공식 DB와 시험용 서명을 함께 로드해 정상 파일 통과와 합성 문자열 탐지를 확인한다. 마지막으로 공식 DB만 사용해 7일 초과 시 실패하도록 검사한다. 7일은 ClamAV 경고에 맞춘 검수 기준이며 운영 허용 기간은 별도 승인한다.
 

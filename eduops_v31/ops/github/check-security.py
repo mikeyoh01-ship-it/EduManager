@@ -141,7 +141,7 @@ def check_image(folder, tag):
             "Image inventory or advisory counts disagree")
     targets = item.get("targets", [])
     postgres = tag.startswith(("eduops-db-bookworm:", "eduops-db-noble:", "eduops-db-resolute-review:"))
-    clamav = tag.startswith("clamav/clamav:")
+    clamav = tag.startswith(("clamav/clamav:", "eduops-clamav:"))
     bao = tag.startswith("eduops-bao:ci-") or any(map(bao_binary, targets + packages + findings))
     product = "ClamAV" if clamav else "PostgreSQL" if postgres else "OpenBao"
     if postgres or clamav:

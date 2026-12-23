@@ -9,15 +9,10 @@ case "$service" in
   app) file=backend ;;
   web|db-bookworm|db-noble|db-resolute-review) file=$service ;;
   bao) file=services; options+=(--go-tools --require-bao) ;;
-  clamav)
-    tag=clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
-    docker pull "$tag"
-    ;;
+  clamav) file=clamav ;;
   *) echo 'Unknown image selection' >&2; exit 2 ;;
 esac
-if [[ $service != clamav ]]; then
-    docker build --pull -f "ops/docker/Dockerfile.$file" -t "$tag" .
-fi
+docker build --pull -f "ops/docker/Dockerfile.$file" -t "$tag" .
 work=$(mktemp -d)
 status=0
 python3 ops/docker/scan-images.py --refresh-db "${options[@]}" \

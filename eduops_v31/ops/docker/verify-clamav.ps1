@@ -1,8 +1,7 @@
 # Check the pinned review image without mounting host files or persistent volumes.
 [CmdletBinding()]
-param([switch]$Refresh)
+param([switch]$Refresh, [string]$Image='clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd')
 $ErrorActionPreference = 'Stop'
-$image = 'clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd'
 $network = if ($Refresh) { 'bridge' } else { 'none' }
 $check = @'
 set -eu

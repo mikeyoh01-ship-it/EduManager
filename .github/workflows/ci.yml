@@ -108,12 +108,12 @@ jobs:
           docker build -f ops/docker/Dockerfile.db-bookworm -t eduops-db:qa-v51 .
           docker build -f ops/docker/Dockerfile.services -t eduops-bao:qa-v51 .
           docker pull python:3.12-bookworm
-          docker pull clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+          docker build -f ops/docker/Dockerfile.clamav -t eduops-clamav:qa-v51 .
       - name: Check renewal delivery, handover and audit
-        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RenewalReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
+        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -ClamImage eduops-clamav:qa-v51 -RenewalReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
       - name: Check payment review, remittance and ledger
         if: ${{ !cancelled() && steps.images.outcome == 'success' }}
-        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
+        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -ClamImage eduops-clamav:qa-v51 -TaxReview -DbImage eduops-db:qa-v51 -BaoImage eduops-bao:qa-v51
       - name: Build disposable Noble database image
         id: noble
         if: ${{ !cancelled() && steps.images.outcome == 'success' }}
@@ -126,11 +126,11 @@ jobs:
       - name: Verify restored V53 privileges and organization API on Noble
         if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
         run: |
-          pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RestoreReview \
+          pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -ClamImage eduops-clamav:qa-v51 -RestoreReview \
             -RestoreSourceImage eduops-db:qa-v51 -DbImage eduops-db:noble-transfer -BaoImage eduops-bao:qa-v51
       - name: Check payment review, remittance and ledger on Noble
         if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
-        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview -DbImage eduops-db:noble-transfer -BaoImage eduops-bao:qa-v51
+        run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -ClamImage eduops-clamav:qa-v51 -TaxReview -DbImage eduops-db:noble-transfer -BaoImage eduops-bao:qa-v51
 
   dependency-security:
     # Let setup-java save the backend cache first, even on the first run for a new POM.

@@ -185,11 +185,17 @@ class SecurityChecks(unittest.TestCase):
                         writer.writerow(["example:ci", severity, "example-id", "lib", "1", ""])
 
     def test_clamav_os_inventory(self):
+        self.check_clamav_inventory()
+
+    def test_clamav_candidate_inventory(self):
+        self.check_clamav_inventory("eduops-clamav:ci-test")
+
+    def check_clamav_inventory(self, candidate=None):
         check = runpy.run_path(str(SCRIPT))["check_image"]
         source = SCRIPT.parents[3] / "output/security-v51/1216-local/clamav"
         report = json.loads((source / "summary.json").read_bytes())
         image = report[0]["images"][0]
-        tag = image["image"] + "@" + image["id"]
+        tag = candidate or image["image"] + "@" + image["id"]
         original = image["image"]
         image["image"] = tag
         self.write("summary.json", report)

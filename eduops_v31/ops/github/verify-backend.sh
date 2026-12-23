@@ -3,9 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../backend"
 [[ ${EDUOPS_TEST_DB_URL:-} =~ ^jdbc:postgresql://127\.0\.0\.1:[0-9]+/eduops_test\?currentSchema=edu$ ]] || exit 2
+docker build -f ../ops/docker/Dockerfile.clamav -t eduops-clamav:qa-v51 ..
 marker=$(printf %s EDUOPS_CLAMAV_FIXTURE_SIGNATURE_V1 | od -An -tx1 | tr -d ' \n')
 scanner=$(docker run --rm -d -p 127.0.0.1::3310 --entrypoint sh -e "MARKER_HEX=$marker" \
-    clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd -ec '
+    eduops-clamav:qa-v51 -ec '
     mkdir /tmp/fixture
     echo "EduOps.Test:0:*:$MARKER_HEX" >/tmp/fixture/eduops.ndb
     printf "%s\n" "TCPSocket 3310" "TCPAddr 0.0.0.0" "DatabaseDirectory /tmp/fixture" "Foreground yes" >/tmp/clamd.conf
