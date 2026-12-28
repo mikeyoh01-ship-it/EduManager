@@ -1,6 +1,18 @@
 # Bookworm 복귀 DB 패키지 대조
 
-2026-12-24 · 운영 전환 보류
+2026-12-28 · 운영 전환 보류
+
+## 12월 28일 PostgreSQL 17.12 후보 재빌드와 논리 복원
+
+`eduops-db-noble:review-1228`과 `eduops-db-bookworm:review-1228`을 별도로 빌드했다. [패키지 변경](../../output/security-v51/1228-db/versions.json)은 Noble 12개, Bookworm 1개다. 두 이미지에서 pgBackRest가 2.60.1에서 2.60.2로 변경됐다. Noble은 glibc, Kerberos, Perl 계열 11개 패키지의 최소 버전을 빌드에서 검사한다.
+
+[Noble 검사](../../output/security-v51/1228-db/noble-report/summary.json)는 140개 패키지에서 Medium 54건, Low 10건으로 통과했다. [Bookworm 검사](../../output/security-v51/1228-db/bookworm-report/summary.json)는 152개 패키지에서 Critical 2건, High 95건, Medium 252건, Low 186건, 미분류 14건으로 차단됐다. [Critical·High 97행](../../output/security-v51/1228-db/bookworm-report/findings.csv)은 고유 공지 34개이며 Trivy가 수정 버전을 제시하지 않았다. 이전 스캔과 같은 DB를 사용했다.
+
+격리한 테스트 환경에서 아래 명령으로 V53 Bookworm → Noble → Bookworm 양방향 논리 복원을 통과했다. 중간에 추가한 지급 건을 포함해 테이블 67개, 금액 그룹 18개, 시퀀스 3개, 열 권한 720개, 권한 검사 1,476개와 한글 정렬·검색을 비교했다. 기존 데이터 디렉터리를 공유하지 않았다.
+
+```powershell
+& ./eduops_v31/ops/docker/verify-alpine-import.ps1 -SourceImage eduops-db-bookworm:review-1228 -TargetImage eduops-db-noble:review-1228 -SchemaVersion 53 -RoundTrip
+```
 
 ## 12월 24일 DB 이미지 보관 보고서 재검증
 

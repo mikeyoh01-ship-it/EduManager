@@ -2,6 +2,12 @@
 
 2026-12-28 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 28일 DB 재빌드와 복구 검증
+
+[새 Noble 후보](../../output/security-v51/1228-db/noble-report/summary.json)는 Critical·High·미분류 각 0건, Medium 54건, Low 10건이다. 직전 결과와 비교해 수정 버전이 표시된 57행이 모두 해소됐다. [새 Bookworm 후보](../../output/security-v51/1228-db/bookworm-report/summary.json)는 Critical 2건, High 95건, 미분류 14건이 남아 있다. 두 후보 모두 pgBackRest 2.60.2로 변경돼 [OS·JRE 고지 ZIP](../../output/security-v51/1228-db/runtime/os-notices-v51.zip)을 갱신했다.
+
+[V53 논리 복원](bookworm_review_v51.md)과 [격리된 통합 복구](../../output/security-v51/1228-db/recovery.json)가 통과했다. Noble DB, OpenBao 2.7.4, restic 0.20.0을 사용했다. 중단부터 앱의 첨부파일 다운로드 검증까지 최초 73.858초, 백업 재개 후 두 번째 DB 복구에서 49.580초가 걸렸다. 합성 데이터로 측정했으며 운영 복구 시간은 미검증이다. OpenBao와 Bookworm 보안 검토 및 배포 조건 검토가 남아 있다.
+
 ## 12월 28일 모니터링 설정 반영과 서비스 재검사
 
 등록된 API 137개에서 중복을 제외한 경로는 113개였다. Spring Boot 기본 URI 태그 한도 100개를 초과해 서버 한도를 160개로 조정했다. 격리된 백엔드 테스트 70개가 모두 통과했고 같은 요청에서 태그 한도 경고가 재발하지 않았다. 운영 Prometheus 수집은 미검증이다.

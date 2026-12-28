@@ -15,6 +15,15 @@ RUN set -eux; \
     for pkg in login passwd; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '1:4.13+dfsg1-4ubuntu3.4'; done; \
     apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17 pgbackrest gosu locales openssl ca-certificates tzdata; \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libxml2)" ge 2.9.14+dfsg-1.3ubuntu3.8; \
+    for pkg in libc6 libc-bin locales; do \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge 2.39-0ubuntu8.14; \
+    done; \
+    for pkg in libgssapi-krb5-2 libk5crypto3 libkrb5-3 libkrb5support0; do \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge 1.20.1-6ubuntu2.13; \
+    done; \
+    for pkg in libperl5.38t64 perl perl-base perl-modules-5.38; do \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge 5.38.2-3.2ubuntu0.9; \
+    done; \
     localedef -i en_US -f UTF-8 en_US.UTF-8; \
     sed -ri "s/^#?(listen_addresses[[:space:]]*=[[:space:]]*)\\S+.*/\\1'*'/" /usr/share/postgresql/17/postgresql.conf.sample; \
     install -d -o postgres -g postgres -m 0700 "$PGDATA"; \
