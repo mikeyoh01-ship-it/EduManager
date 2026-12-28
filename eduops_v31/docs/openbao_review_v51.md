@@ -2,6 +2,33 @@
 
 2026-12-28 · 소스·고지·바이너리 목록 대조 · 배포 보류
 
+## 12월 28일 변경 파일의 Git 이력 대조
+
+[파일별 Git 이력](../../output/security-v51/1228-bao/history.json)에 [2.7.3부터 2.7.4까지](https://github.com/openbao/openbao/compare/0439ef5812538733afb277b4445a54706edc1db7...d4c90227aed1b223f313500d5aaccef7c39fdc3f)의 첫 번째 부모 기준 커밋 19개를 대조했다. 114개 파일 모두 양쪽 소스 ZIP의 내용과 해당 버전 Git 파일 객체가 일치했다. 최상위 LICENSE의 객체 ID도 두 버전에서 동일했다.
+
+| 변경 파일 | 2.7.4 변경 커밋 | internal 이전 경로의 추가 커밋 |
+|---|---|---|
+| SSH fields.go, path_config_issuers.go, path_issuers.go | [6cb8b27](https://github.com/openbao/openbao/commit/6cb8b272f32f85aa71b8af6e22aea5ffb5964c66) | [0df2956](https://github.com/openbao/openbao/commit/0df29560f291107f6274e32a3fa45b0956f3929c) |
+| Transit path_certificates.go | [6cb8b27](https://github.com/openbao/openbao/commit/6cb8b272f32f85aa71b8af6e22aea5ffb5964c66) | [50f3a9a](https://github.com/openbao/openbao/commit/50f3a9ab89a85cab996fd02c59f9f68b38842129) |
+| Vault workflow_store.go | [529947a](https://github.com/openbao/openbao/commit/529947acabaca4f1d77ded993886dd77b6e3afb8) | [b0430f5](https://github.com/openbao/openbao/commit/b0430f508f7058431225a75a013e295b97ef83ea) |
+| 테스트 namespace_store_test.go | [582e1af](https://github.com/openbao/openbao/commit/582e1aff0b6f8d46416e56ad203d995d965709f4) | [4078e2c](https://github.com/openbao/openbao/commit/4078e2c169b3bd63eb65dbca3f19d48d9dafe1e5) |
+
+세 커밋에 Signed-off-by 문구가 있다. Git 서명 헤더는 582e1af에서만 확인했고 서명 자체를 검증하지 않았다. 변경된 6개 파일은 두 버전 모두 SPDX, copyright, license/licence, permission is hereby, redistribution 검색에 일치하는 문구가 없었다. 이력과 문구 검색만으로 원저작자와 재배포 조건은 확정할 수 없다.
+
+[경로 재편 커밋](https://github.com/openbao/openbao/commit/bdb251a5d97eb2efc227eda9bdfa4a79ff76ed87)에서 internal/ 접두어를 제외한 이전 경로가 같은 커밋에서 삭제된 사례는 83개였다. 61개는 내용이 일치했다. 변경된 22개는 지정한 고지 문구가 있는 줄이 전후 일치했다. 19개는 모듈 경로와 import 순서를 맞추면 일치했고, 테스트 1개는 상대 경로도 달랐다. 나머지 2개는 자동 생성된 .pb.go 파일이다. 경로 추가일은 해당 경로의 최근 추가 시점이며 최초 작성일을 의미하지 않는다.
+
+### Git 이력 재검증
+
+아래 114개 파일 분류 절차에서 사용한 두 소스 ZIP이 필요하다. 처음에는 저장소 루트의 PowerShell에서 검토용 Git 이력을 준비한다. 마지막 명령은 준비된 객체로 오프라인 실행할 수 있다.
+
+```powershell
+$repo = 'output/security-v51/1218-artifact-check/notice-inputs/openbao-history.git'
+git clone --bare --filter=blob:none --single-branch --branch v2.7.4 --no-tags https://github.com/openbao/openbao.git $repo
+$rows = (Get-Content -Raw output/security-v51/1228-bao/history.json | ConvertFrom-Json).paths | Where-Object priorBlobComparison -eq 'different'
+git -C $repo diff-tree -r -M --no-commit-id --name-status bdb251a5d^ bdb251a5d -- $rows.priorPath $rows.path
+python -B eduops_v31/ops/openbao-history.py
+```
+
 ## 12월 28일 MPL 표기 미확인 파일 114개 분류
 
 [파일별 검토 목록](../../output/security-v51/1228-bao/header-review.csv)은 바이너리 경로가 확인된 파일을 먼저 배치하고, 각 그룹에서 [직전 정식판 2.7.3](https://github.com/openbao/openbao/tree/0439ef5812538733afb277b4445a54706edc1db7)과 달라진 파일을 앞에 배치했다. 같은 상대 경로의 파일을 SHA-256과 원문으로 대조했다. 108개는 내용이 같았고 6개가 변경됐다. 이 비교로 라이선스 적용 여부나 실행 여부를 확정하지 않는다.
