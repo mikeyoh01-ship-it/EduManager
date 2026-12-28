@@ -1,5 +1,9 @@
 """Smoke-test the psql export with V28 review constraints and a synthetic ledger."""
+import csv
+import hashlib
+import json
 from pathlib import Path
+import runpy
 import sys
 import subprocess
 import tempfile
@@ -46,8 +50,6 @@ SELECT id,2,md5('actor')::uuid,'hidden',tax_rule_version,tax_mode,withholding_ba
 FROM edu.instructor_payment WHERE NOT :drift OR id<>md5('T05')::uuid;
 INSERT INTO edu.instructor_payment_tax_review VALUES
     (md5('T01')::uuid,1,md5('actor')::uuid,'hidden','synthetic','PERSON_33',100,1,1,NULL,0,101,99,now());
-SELECT json_agg(json_build_object('code',code,'payment',md5(code)::uuid)) AS cases FROM samples
-\gset
 """
 DRIFT = """
 UPDATE edu.instructor_payment SET other_amount=0 WHERE id=md5('T01')::uuid;
@@ -59,6 +61,15 @@ FROM edu.instructor_payment_tax_review WHERE payment_id=md5('T02')::uuid;
 
 
 def main():
+    # Match the deterministic synthetic payment IDs created by the SQL fixture.
+    with EXPECTED.open(encoding="utf-8-sig", newline="") as stream:
+        codes = [row["case"] for row in csv.DictReader(stream)]
+    cases = [{"code": code, "payment": hashlib.md5(code.encode(), usedforsecurity=False).hexdigest()}
+             for code in codes]
+    with tempfile.TemporaryDirectory() as folder:
+        mapping = Path(folder) / "cases.json"
+        mapping.write_text(json.dumps(cases), encoding="utf-8")
+        statement = runpy.run_path(str(OPS / "verify-payment-snapshot.py"))["export_input"](mapping)
     # No host mounts, ports or persistent data. Only the two CSV outputs leave the container.
     script = r"""
     set -eu
@@ -76,7 +87,7 @@ def main():
         "T01: ledger differs in otherAmount", "T02: review differs in incomeTax",
         "T02: review differs in netExpected", "T05: missing review"])]:
         data = subprocess.check_output([*command, "fixture", "true" if changes else "false"],
-                                       input=(SETUP + changes + EXPORT).encode(), timeout=90)
+                                       input=(SETUP + changes).encode() + statement, timeout=90)
         with tempfile.TemporaryDirectory() as folder:
             review, ledger = Path(folder) / "review.csv", Path(folder) / "ledger.csv"
             history, payments = data.split(b"\0")
