@@ -1,0 +1,14 @@
+# Local review only. Start from the 13.4.1 metrics candidate without Tempo.
+FROM eduops-grafana:metrics-1341
+USER root
+RUN set -eu; \
+    cd /usr/share/grafana/data/plugins-bundled; \
+    for plugin in cloudwatch elasticsearch grafana-azure-monitor-datasource \
+        grafana-postgresql-datasource grafana-pyroscope-datasource influxdb \
+        jaeger loki mssql mysql opentsdb stackdriver zipkin; do \
+        test -f "$plugin/plugin.json"; \
+        rm -rf "$plugin"; \
+    done; \
+    test "$(ls -1 | xargs)" = "canvas prometheus"
+USER 472
+RUN test -r data/plugins-bundled/prometheus/plugin.json && grafana --version

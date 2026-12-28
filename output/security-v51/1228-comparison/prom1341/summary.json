@@ -1,0 +1,48 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-27 19:05:59.730111224 +0000 UTC\n  NextUpdate: 2026-12-28 19:05:59.730110723 +0000 UTC\n  DownloadedAt: 2026-12-28 00:40:02.90439403 +0000 UTC",
+    "started": "2026-12-28T03:40:39.526450+00:00",
+    "scope": "OS and application libraries",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-grafana:prometheus-1341",
+        "id": "sha256:653eb18a8431f007819345565ede9c8970c13ed6416e18a8e356a81f831750c1",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 650,
+        "severity": {
+          "HIGH": 6,
+          "MEDIUM": 3
+        },
+        "withFix": {
+          "HIGH": 6,
+          "MEDIUM": 3
+        },
+        "report": "653eb18a8431f007819345565ede9c8970c13ed6416e18a8e356a81f831750c1.json",
+        "sha256": "6ed8ec968982df0c5586730b0647dc30d472cf04f27c75991229744cf07c52d1",
+        "targets": [
+          {
+            "target": "/input.tar (alpine 3.24.4)",
+            "type": "alpine",
+            "packages": 29
+          },
+          {
+            "target": "usr/share/grafana/bin/grafana",
+            "type": "gobinary",
+            "packages": 515
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 106
+          }
+        ]
+      }
+    ]
+  }
+]

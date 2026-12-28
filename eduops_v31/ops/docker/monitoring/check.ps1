@@ -67,6 +67,12 @@ try {
     $grafana = Invoke-ImageCheck run @base --network-alias grafana -e GF_SECURITY_ADMIN_USER=fixture -e GF_SECURITY_ADMIN_PASSWORD=fixture-grafana -e GF_PLUGINS_PREINSTALL_DISABLED=true -e GF_ANALYTICS_REPORTING_ENABLED=false -e GF_ANALYTICS_CHECK_FOR_UPDATES=false -v "${PSScriptRoot}/datasource.yml:/etc/grafana/provisioning/datasources/test.yml:ro" $GrafanaImage
     Wait-TestMetrics
     Write-Output 'Grafana read both up metrics and pg_up from Prometheus.'
+    # A successful proxy request alone does not exercise the datasource backend.
+    $health = Invoke-ImageCheck exec $Client curl -fsS --max-time 15 -u fixture:fixture-grafana http://grafana:3000/api/datasources/uid/eduops-test/health
+    if ((($health -join "`n") | ConvertFrom-Json).status -ne 'OK') {
+        throw 'Grafana Prometheus datasource backend health check failed.'
+    }
+    Write-Output 'Grafana Prometheus datasource backend health verified.'
     Invoke-ImageCheck stop -t 3 $exporter | Out-Null
     $exporter = $null
     $started = Wait-TestNotification firing EduOpsTargetDown postgres postgres-exporter:9187

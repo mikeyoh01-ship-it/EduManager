@@ -35,6 +35,21 @@ docker build --build-arg GRAFANA_BASE=grafana/grafana:13.4.1@sha256:5733544633c2
 docker build --build-arg GRAFANA_IMAGE=eduops-grafana:full-1341 -f eduops_v31/ops/docker/Dockerfile.grafana-metrics-review -t eduops-grafana:metrics-1341 eduops_v31/ops/docker
 ```
 
+### Grafana 13.4.1 Prometheus 전용 시험 (기존 집계에 미반영)
+
+위 13.4.1 후보에서 번들 데이터 소스 13개를 추가로 제외하고 Prometheus와 Canvas를 유지했다. [시험 설정](../ops/docker/monitoring/datasource.yml)은 Prometheus만 사용한다. Loki, PostgreSQL 직접 조회 등 다른 데이터 소스가 필요한 환경에는 이 후보를 적용할 수 없다. 운영 대시보드의 의존성은 확인하지 않았다.
+
+[동일 DB 검사](../../output/security-v51/1228-comparison/prom1341/summary.json)에서 패키지 650행, Critical 0행, High 6행, Medium 3행을 확인했다. [검출 9행](../../output/security-v51/1228-comparison/prom1341/findings.csv)은 모두 Prometheus 플러그인에 남아 보안 검사 종료 코드는 1이다. 기존 11개 후보 중 Grafana만 이 구성으로 바꾸면 High는 135→51행, 고유 ID는 7개로 동일하다.
+
+13.4.1의 High 77→6행 감소분은 실행 환경에서 플러그인을 제외한 결과다. [대조 테스트](../ops/github/tests/test_v51_comparison.py)에서 제외한 경로 외의 패키지와 공지 행이 모두 일치했다. 하위 이미지 계층에 원본 파일이 남으므로 배포 파일에서 완전히 제거되거나 재배포 고지 의무가 해소된 것으로 판단하지 않는다.
+
+격리 시험망에서 Grafana의 Prometheus 데이터 소스 상태, 앱·DB 지표 조회, 시험 웹훅 장애·복구 3쌍을 확인했다. 운영 수신처는 미검증이다. 위 빌드 후 로컬 시험 이미지를 만들고 다음과 같이 검증한다.
+
+```powershell
+docker build -f eduops_v31/ops/docker/Dockerfile.grafana-prometheus-review -t eduops-grafana:prometheus-1341 eduops_v31/ops/docker
+./eduops_v31/ops/docker/verify-images.ps1 -Monitoring -AppImage eduops-backend:metrics-1228 -DbImage eduops-db-noble:review-1228 -WebImage eduops-web:candidate-619d2ed-busybox -ClamImage eduops-clamav:review-1223 -BaoImage 02d3c47ff969 -GrafanaImage eduops-grafana:prometheus-1341
+```
+
 ### 실행 파일별 갱신 검토
 
 [구성 요소별 재검사 목록](../../output/security-v51/1228-comparison/candidate/component-review.csv)은 설치 버전, 공지와 수정 버전이 같은 실행 파일을 이미지별로 묶었다. 12월 28일 보관 결과를 집계했으며 아래 버전은 검사기가 제시한 값이다.

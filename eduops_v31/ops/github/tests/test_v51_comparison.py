@@ -15,6 +15,31 @@ def finding(image, severity, advisory="CVE-test", package="lib"):
 
 
 class V51Comparison(unittest.TestCase):
+    def test_prometheus_only_grafana_keeps_all_retained_packages_and_findings(self):
+        root = compare["ROOT"] / "1228-comparison"
+        selection = {"grafana1341": ["eduops-grafana:metrics-1341"],
+                     "prom1341": ["eduops-grafana:prometheus-1341"]}
+        report, _ = compare["review"]["summarize"](root, selection)
+        compare["validate_targets"](root, selection)
+        for image in report["images"].values():
+            self.assertEqual(image["scope"], "OS and application libraries")
+        prefix = "usr/share/grafana/data/plugins-bundled/"
+        removed = set()
+        for filename in ("packages.csv", "findings.csv"):
+            expected = []
+            for row in compare["review"]["read_rows"](root / "grafana1341" / filename):
+                target = row["target"]
+                if target.startswith(prefix) and not target.startswith(prefix + "prometheus/"):
+                    removed.add(target[len(prefix):].split("/")[0])
+                    continue
+                expected.append(dict(row, image="eduops-grafana:prometheus-1341"))
+            actual = compare["review"]["read_rows"](root / "prom1341" / filename)
+            self.assertEqual(actual, expected)
+        self.assertEqual(removed, set("""
+            cloudwatch elasticsearch grafana-azure-monitor-datasource grafana-postgresql-datasource
+            grafana-pyroscope-datasource influxdb jaeger loki mssql mysql opentsdb stackdriver zipkin
+        """.split()))
+
     def test_grafana_patch_scan_coverage(self):
         root = compare["ROOT"] / "1228-comparison"
         selection = {"grafana": ["eduops-grafana:metrics-1228"],

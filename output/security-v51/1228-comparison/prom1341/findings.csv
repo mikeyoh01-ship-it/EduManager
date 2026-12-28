@@ -1,0 +1,10 @@
+﻿image,severity,advisory,package,installed,fixed,type,target
+eduops-grafana:prometheus-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:prometheus-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
