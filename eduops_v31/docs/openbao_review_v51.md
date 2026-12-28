@@ -2,6 +2,35 @@
 
 2026-12-28 · 소스·고지·바이너리 목록 대조 · 배포 보류
 
+## 12월 28일 MPL 표기 미확인 파일 114개 분류
+
+[파일별 검토 목록](../../output/security-v51/1228-bao/header-review.csv)은 바이너리 경로가 확인된 파일을 먼저 배치하고, 각 그룹에서 [직전 정식판 2.7.3](https://github.com/openbao/openbao/tree/0439ef5812538733afb277b4445a54706edc1db7)과 달라진 파일을 앞에 배치했다. 같은 상대 경로의 파일을 SHA-256과 원문으로 대조했다. 108개는 내용이 같았고 6개가 변경됐다. 이 비교로 라이선스 적용 여부나 실행 여부를 확정하지 않는다.
+
+| 확인한 근거 | 전체 | 바이너리 경로 확인 |
+|---|---:|---:|
+| 파일 내 고지 원문 | 6 | 3 |
+| 같은 디렉터리의 LICENSE | 4 | 2 |
+| Snowflake 저작권 표기 | 1 | 0 |
+| 자동 생성 파일과 원본 .proto 경로 및 해시 | 2 | 2 |
+| 개별 근거 추가 검토 | 101 | 44 |
+
+우선 검토할 5개는 SSH의 fields.go, path_config_issuers.go, path_issuers.go, Transit의 path_certificates.go, Vault의 workflow_store.go다. 나머지 변경 파일은 namespace_store_test.go다. 개별 근거 추가 검토 101개 중 바이너리 경로를 찾지 못한 57개는 테스트 파일 44개와 그 밖의 파일 13개다. 이 중 어느 항목도 자동으로 배포 검토에서 제외하지 않는다.
+
+### 외부 고지 원문 대조
+
+- [SCRAM 원문](https://github.com/supercaracal/scram-sha-256/blob/d3c05cd927770a11c6e12de3e3a99c3446a1f78d/LICENSE), [pq v1.10.4](https://github.com/lib/pq/blob/v1.10.4/LICENSE.md), [pq v1.10.6](https://github.com/lib/pq/blob/v1.10.6/LICENSE.md)은 공백을 정규화하면 보관본과 일치했다.
+- [gopsutil 고지](https://github.com/shirou/gopsutil/blob/b49f37e9f30f49530cf2ad6038a4dac1b746c8f7/LICENSE)의 첫 번째 저작권 및 조건 부분만 hostutil과 공백 정규화 후 일치했다. 뒤의 Go Authors 고지는 별도 파일을 언급하므로 전체 문서 일치로 기록하지 않았다.
+- Go 모듈 체크섬을 재검증한 뒤 GoGo protobuf v1.3.2의 io/io.go와 io/varint.go에서 첫 주석을 추출했다. 두 원문은 GoGo.txt와 바이트 단위로 일치했다. go-homedir v1.1.0 LICENSE도 homedir-MIT.txt와 일치했다. 이 대조만으로 OpenBao가 가져온 정확한 버전을 확정하지 않는다.
+
+### 재검증
+
+저장소 루트에서 아래 외부 모듈 검사로 고정 소스 ZIP과 모듈 캐시를 준비한다. 첫 명령은 누락된 비교 자료 5개를 지정 URL에서 받아 SHA-256을 확인한다. 이후에는 두 번째 명령으로 네트워크 없이 같은 CSV를 재생성해 보관본과 대조할 수 있다. 원본 압축 파일과 비교 자료는 Git에서 제외한다.
+
+```sh
+python -B eduops_v31/ops/review-openbao-headers.py --download
+python -B eduops_v31/ops/review-openbao-headers.py
+```
+
 ## 12월 28일 내부 소스의 추가 고지 대조
 
 [추가 고지 검토 ZIP](../../output/security-v51/1228-bao/attributions.zip)에 고지 원문 8개와 출처를 담았다. 기존 고지 ZIP은 유지했다. 검토 자료의 `index.json`은 원문별 소스 경로와 SHA-256, 모듈별 Go 파일 수, MPL 표기가 확인되지 않은 파일과 바이너리 경로 검색 결과를 담고 있다.
