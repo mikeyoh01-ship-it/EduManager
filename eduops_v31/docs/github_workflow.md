@@ -87,7 +87,7 @@ git push -u origin feature/course-master
 | `frontend` | Node 24에서 `npm ci` 후 `npm run verify`로 타입, 전체 테스트, 배포 빌드, 번들 및 고지문 확인 |
 | `backend` | PostgreSQL 17 임시 서비스에서 역할 준비, Temurin 21과 러너에 설치된 Maven으로 기본 테스트 및 MigrationBridgeIT 실행. Maven 버전을 로그에 기록한다. 합성 서명 전용 ClamAV는 루프백의 임시 포트로 연결. 필수 연동 결과 누락 또는 건너뛴 시험이 있으면 실패 |
 | `deployment-checks` | Python·Node 이관 도구, V48~V51 업그레이드, 교재 결제 이관, 갱신 알림 배정 대조, 지급 자료 추출·불일치 검출·실패 후 재시도, 기본·백업·DB 변경·이관 검토 Compose 설정, DB 3종별 실행·이관·알림 설정과 웹훅 중복 마운트 거부, 임시 파일 기반 사전점검 회귀 시험 |
-| `business-api` | 임시 서비스에서 계약 갱신 인계, 강사 지급 검토·신고·납부, Bookworm과 Noble 간 왕복 이관, Noble 복원 후 V53 권한과 기관 조회 API를 검증한다. Noble에서 Resolute로 별도 복원한 두 DB에서 [갱신 인계와 지급 원장 검사](bookworm_review_v51.md#noble에서-resolute로-복원한-후-업무-api-검증)를 실행한다. |
+| `business-api` | 임시 서비스에서 계약 갱신 인계, 강사 지급 검토·신고·납부, Bookworm과 Noble 간 왕복 이관, Noble 복원 후 V53 권한과 기관 조회 API를 검증한다. Noble에서 Resolute로 기존 업무 이력을 복원하고, 별도 시험에서 [Resolute에서 처리한 업무를 새 Noble로 복원](bookworm_review_v51.md#noble에서-resolute로-복원한-후-업무-api-검증)해 이력과 권한을 대조한다. |
 | `dependency-security` | 배포 JAR의 Maven 라이브러리와 npm 잠금 파일을 검사하고 실행 의존성 CycloneDX 명세와 내장 고지문 해시 목록 생성 |
 | `image-security` | 앱·웹·Bookworm DB·Noble DB·Ubuntu 26.04 복귀 후보 DB·OpenBao·ClamAV를 각각 검사한다. 복귀 후보의 OS 패키지 결과는 `image-review-db-resolute-review`에서 확인한다. 운영 DB 선택은 변경하지 않는다. 차단 시 오류 주석에 Critical·High 행 수, 중복을 뺀 공지 수, 수정 버전이 명시된 행 수를 표시한다. CVE·GO·GHSA 형식의 공지 번호를 최대 10개까지 표시하며 나머지는 해당 이미지 보고서의 `findings.csv`에서 확인한다. |
 

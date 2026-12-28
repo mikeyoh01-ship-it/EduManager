@@ -36,6 +36,7 @@ python -B eduops_v31/ops/resolute-notices.py output/security-v51/1228-resolute/r
 $images = @{
     RestoreSourceImage = 'eduops-db-noble:review-1228'
     DbImage = 'eduops-db-resolute-review:review-1228'
+    AfterWorkloadDbImage = 'eduops-db-noble:review-1228'
     AppImage = 'eduops-backend:metrics-1228'
     WebImage = 'eduops-web:candidate-619d2ed-busybox'
     ClamImage = 'eduops-clamav:review-1223'
@@ -45,7 +46,9 @@ $images = @{
 ./eduops_v31/ops/docker/verify-images.ps1 @images -ApiOnly -RestoreReview -TaxReview
 ```
 
-위 시험은 복원 후 업무 처리 능력을 검증했다. 운영 DB와 Bookworm 복귀 설정은 유지한다.
+두 명령 모두 Resolute에서 업무를 처리한 뒤 앱을 중지하고 별도 신규 Noble 클러스터에 논리 복원한다. 최초 Noble 클러스터는 덮어쓰지 않는다. 최종 Noble에서 V53과 실행 계정 권한을 확인하고 업무별 검증 SQL을 다시 실행했다. Resolute에서 업무 처리를 마친 시점과 최종 Noble 간에 아래 표의 업무 테이블과 기관 테이블의 행 수 및 SHA-256이 모두 일치했다. 갱신은 5개, 지급은 10개 테이블이다.
+
+최종 Noble에서는 DB와 이력만 검증했다. 복귀 후 앱 재연결 및 운영 트래픽 전환은 미검증이다. 운영 DB와 Bookworm 복귀 설정은 유지한다.
 
 ### Noble에서 생성한 업무 이력의 Resolute 복원 검증
 

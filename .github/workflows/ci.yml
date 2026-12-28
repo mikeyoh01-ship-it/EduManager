@@ -156,17 +156,19 @@ jobs:
           pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview \
             -DbImage eduops-db:noble-transfer -AfterWorkloadDbImage eduops-db:resolute-restore \
             -ClamImage eduops-clamav:qa-v51 -BaoImage eduops-bao:qa-v51
-      - name: Check renewal handover after Noble to Resolute restore
+      - name: Verify renewal handover on Resolute and return to fresh Noble
         if: ${{ !cancelled() && steps.resolute.outcome == 'success' }}
         run: |
           pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RestoreReview -RenewalReview \
             -RestoreSourceImage eduops-db:noble-transfer -DbImage eduops-db:resolute-restore \
+            -AfterWorkloadDbImage eduops-db:noble-transfer \
             -ClamImage eduops-clamav:qa-v51 -BaoImage eduops-bao:qa-v51
-      - name: Check tax ledger after Noble to Resolute restore
+      - name: Verify tax ledger on Resolute and return to fresh Noble
         if: ${{ !cancelled() && steps.resolute.outcome == 'success' }}
         run: |
           pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RestoreReview -TaxReview \
             -RestoreSourceImage eduops-db:noble-transfer -DbImage eduops-db:resolute-restore \
+            -AfterWorkloadDbImage eduops-db:noble-transfer \
             -ClamImage eduops-clamav:qa-v51 -BaoImage eduops-bao:qa-v51
 
   dependency-security:

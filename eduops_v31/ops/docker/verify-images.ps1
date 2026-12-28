@@ -80,7 +80,14 @@ echo 'EduOps.Test:0:*:4544554f50535f46495854555245' >/tmp/fixture/eduops.ndb
 printf '%s\n' 'TCPSocket 3310' 'TCPAddr 127.0.0.1' 'DatabaseDirectory /tmp/fixture' 'Foreground yes' >/tmp/clamd.conf
 exec clamd --config-file=/tmp/clamd.conf
 '@
+function Test-DatabaseAccess([string]$Container) {
+    $check = Invoke-ImageCheck exec $Container psql -U postgres -d eduops -XAt -c "SELECT max(version::int),has_schema_privilege('edu_app','edu','CREATE') FROM edu.flyway_schema_history WHERE success AND version IS NOT NULL"
+    if ($check -ne '53|f') { throw 'Unexpected schema version or runtime DDL grant.' }
+    $grants = Invoke-ImageCheck exec -e PGPASSWORD=fixture-runtime $Container psql -h 127.0.0.1 -U edu_app -d eduops -XAt -v ON_ERROR_STOP=1 -c $permissionSql
+    if ($grants -ne 't') { throw 'Unexpected runtime or migration privileges.' }
+}
 function Test-WorkloadRestore([string]$CheckSql, [string[]]$Tables) {
+    if ($RestoreReview) { $Tables += 'organization' }
     # Only compare counts and digests outside the isolated databases.
     $parts = foreach ($table in $Tables) {
         @"
@@ -98,6 +105,7 @@ FROM (SELECT to_jsonb(t)::text AS row_data FROM edu.$table t) rows_for_digest
         Invoke-ImageCheck exec $target bash -ec $setup.Replace("`r",'')
         $before = @(Invoke-ImageCheck exec $db @psqlArgs $query)
         Invoke-ImageCheck exec $target bash -ec 'set -o pipefail; PGPASSWORD=fixture-only pg_dump -U postgres -h app -Fc eduops | pg_restore -U postgres --exit-on-error --single-transaction -d eduops'
+        Test-DatabaseAccess $target
         $after = @(Invoke-ImageCheck exec $target @psqlArgs $query)
         if ($before.Count -ne $Tables.Count -or (Compare-Object $before $after -CaseSensitive)) {
             throw 'Workload table counts or row digests changed after logical restore.'
@@ -147,11 +155,8 @@ try {
         $after = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c $names
         if ($before.Count -ne 27 -or (Compare-Object $before $after -SyncWindow 0 -CaseSensitive)) { throw 'Restored order differs.' }
     }
-    $check = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -c "SELECT max(version::int),has_schema_privilege('edu_app','edu','CREATE') FROM edu.flyway_schema_history WHERE success AND version IS NOT NULL"
-    if ($check -ne '53|f') { throw 'Unexpected schema version or runtime DDL grant.' }
     $permissionSql = [IO.File]::ReadAllText("$PSScriptRoot/check-runtime-grants.sql")
-    $grants = Invoke-ImageCheck exec -e PGPASSWORD=fixture-runtime $db psql -h 127.0.0.1 -U edu_app -d eduops -XAt -v ON_ERROR_STOP=1 -c $permissionSql
-    if ($grants -ne 't') { throw 'Unexpected runtime or migration privileges.' }
+    Test-DatabaseAccess $db
     if ($RestoreReview) {
         foreach ($privilege in 'NONE','INSERT','UPDATE') {
             $grant = if ($privilege -ne 'NONE') { "GRANT $privilege (description) ON edu.flyway_schema_history TO edu_app;" }
