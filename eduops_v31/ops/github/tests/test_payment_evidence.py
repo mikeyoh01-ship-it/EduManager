@@ -24,10 +24,10 @@ class PaymentEvidence(unittest.TestCase):
         for path in self.paths:
             self.write(path, self.rows)
 
-    def write(self, path, rows):
+    def write(self, path, rows, header=tool["HEADER"]):
         with path.open("w", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
-            writer.writerow(tool["HEADER"])
+            writer.writerow(header)
             writer.writerows(rows)
 
     def review(self, status, paths=None):
@@ -37,12 +37,46 @@ class PaymentEvidence(unittest.TestCase):
         self.assertNotIn("synthetic", result.stdout + result.stderr)
         return result.stdout
 
+    def test_published_template_matches_full_layout(self):
+        template = SCRIPT.parents[1] / "docs/payment_evidence_template.csv"
+        with template.open(encoding="utf-8-sig", newline="") as stream:
+            header, *rows = csv.reader(stream)
+        self.assertEqual(tuple(header), tool["FULL_HEADER"])
+        self.assertEqual(tuple(row[0] for row in rows), tool["REQUIRED"])
+        for row in rows:
+            self.assertEqual(len(row), len(header))
+            self.assertEqual(row[1], tool["CASES"].get(row[0], ""))
+            self.assertFalse(any(row[2:]))
+
+    def test_contract_fees_distinguish_vat_modes_and_preserve_blank_values(self):
+        header = (*tool["HEADER"], "baseFee", "materialFee", "otherAmount")
+        rows = [row + [80 if row[1] == "VAT_EXTRA" else 90, 10, ""] for row in self.rows]
+        self.write(self.paths[0], rows, header)
+        self.review(2)
+        for path in self.paths:
+            self.write(path, rows, header)
+        self.assertNotIn("skipped", self.review(0))
+        rows[0][-1] = 0
+        rows[1][-3] -= 1
+        rows[1][-2] += 1
+        self.write(self.paths[2], rows, header)
+        output = self.review(1)
+        for field in ("baseFee", "materialFee", "otherAmount"):
+            self.assertIn("ledger differs in " + field, output)
+        rows[2][-3], rows[3][-3] = rows[3][-3], rows[2][-3]
+        rows[4][-3] += 1
+        for path in self.paths:
+            self.write(path, rows, header)
+        output = self.review(1)
+        for case in ("T03", "T04", "T05"):
+            self.assertIn(case + ": inconsistent contract fees", output)
+
     def test_order_independent_exact_integer_matching(self):
         self.rows[0][-2:] = [999999999999999999, 999999999999999996]
         for path in self.paths:
             self.write(path, self.rows)
         self.write(self.paths[1], reversed(self.rows))
-        self.review(0)
+        self.assertIn("contract fee checks skipped", self.review(0))
         self.rows[0][-1] -= 1
         self.write(self.paths[2], self.rows)
         self.assertIn("ledger differs in netExpected", self.review(1))
