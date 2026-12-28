@@ -50,6 +50,12 @@ docker build -f eduops_v31/ops/docker/Dockerfile.grafana-prometheus-review -t ed
 ./eduops_v31/ops/docker/verify-images.ps1 -Monitoring -AppImage eduops-backend:metrics-1228 -DbImage eduops-db-noble:review-1228 -WebImage eduops-web:candidate-619d2ed-busybox -ClamImage eduops-clamav:review-1223 -BaoImage 02d3c47ff969 -GrafanaImage eduops-grafana:prometheus-1341
 ```
 
+#### Grafana 13.4.1 내보내기 통합 시험
+
+위 Prometheus 전용 이미지를 준비한 뒤 저장소 루트에서 `python -B eduops_v31/ops/docker/monitoring/verify-grafana-exports.py`를 실행한다. [시험 스크립트](../ops/docker/monitoring/verify-grafana-exports.py)는 외부 네트워크와 포트 공개 없이 임시 컨테이너를 띄운다. [합성 알림](../ops/docker/monitoring/export-alert.yml)은 일시 중지 상태다. 내보낸 JSON은 임시 디렉터리에서만 사용한다.
+
+데이터 소스 1개와 평면 알림 규칙 1개를 Grafana API에서 읽어 Prometheus 및 수식 참조를 확인했다. 클래식 대시보드 2개를 저장한 뒤 각각 다시 내보냈다. 정상 UID는 검사 종료 코드 0, 존재하지 않는 UID는 해당 대시보드 진단과 코드 1로 확인했다. 이 시험에서는 실제 쿼리 실행, 알림 발송, 운영 자료 및 그룹 형식 내보내기를 검증하지 않는다.
+
 #### 운영 데이터 소스 의존성 확인
 
 데이터 소스, 대시보드와 메타데이터, 알림 그룹과 규칙에 명시된 `orgId` 또는 `orgID`가 서로 다르면 같은 UID가 있어도 종료 코드 1로 검토를 요청한다. 조직 ID가 없는 자료의 소속은 내보낼 때 따로 확인한다. 명시한 조직 ID가 양의 정수가 아니거나 한 JSON 객체에 같은 키가 반복되면 종료 코드 2로 입력을 거부한다. 진단에는 조직 ID 값을 출력하지 않는다.
