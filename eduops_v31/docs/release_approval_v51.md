@@ -2,6 +2,17 @@
 
 2026-12-28 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 28일 GitHub CI의 이미지 차단 결과
+
+[3831fdf 실행](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/52243294698)은 12개 작업 중 10개가 통과했다. [1e177db 실행](https://github.com/mikeyoh01-ship-it/EduManager/actions/runs/52244379647)의 이미지 검사 주석에서 아래 두 작업이 종료 코드 1로 차단된 원인을 확인했다.
+
+| 검사 대상 | Critical 행 | High 행 | 고유 차단 공지 | 수정 버전 표시 행 |
+|---|---:|---:|---:|---:|
+| 논리 복귀용 Bookworm DB | 2 | 95 | 34 | 0/97 |
+| OpenBao 2.7.4 | 0 | 1 | 1 (CVE-2026-116587) | 0/1 |
+
+Bookworm은 아래 로컬 11개 후보 집계에서 제외한 복귀용 이미지다. 기본 DB 후보인 Noble의 결과와 구분한다. 검사기가 수정 버전을 표시하지 않은 항목은 상위 배포판·제품의 대응 확인이 필요하다. DB 복귀 대상 변경 전에는 해당 이미지에서 논리 복원과 복원 후 업무 검증을 다시 수행한다. 이번 확인에서 이미지 선택과 배포 승인 상태는 변경하지 않았다.
+
 ## 12월 28일 11개 로컬 후보의 우선 공지 대조
 
 [후보별 이미지 ID와 검사 범위](../../output/security-v51/1228-comparison/candidate/comparison.json) · [서비스별 공지 변화](../../output/security-v51/1228-comparison/candidate/priority-changes.csv) · [12월 15일 기준 목록](../../output/security-v51/1215/candidate/priority.csv)
