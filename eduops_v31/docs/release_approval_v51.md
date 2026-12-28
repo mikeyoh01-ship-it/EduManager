@@ -50,6 +50,18 @@ docker build -f eduops_v31/ops/docker/Dockerfile.grafana-prometheus-review -t ed
 ./eduops_v31/ops/docker/verify-images.ps1 -Monitoring -AppImage eduops-backend:metrics-1228 -DbImage eduops-db-noble:review-1228 -WebImage eduops-web:candidate-619d2ed-busybox -ClamImage eduops-clamav:review-1223 -BaoImage 02d3c47ff969 -GrafanaImage eduops-grafana:prometheus-1341
 ```
 
+#### 운영 데이터 소스 의존성 확인
+
+[Compose](../ops/docker/compose.yaml)는 Grafana 상태를 `grafdata` 볼륨에 보관한다. 저장소의 시험용 YAML만으로 운영 대시보드 사용 현황을 확인할 수 없다. 운영 볼륨과 실제 내보내기 자료는 이번 시험에서 조회하지 않았다.
+
+조직별로 동일 시점에 내보낸 로컬 JSON을 [오프라인 검사 도구](../ops/docker/check-grafana-sources.py)에 전달한다. 자료는 저장소 밖에 보관한다. 데이터 소스는 `uid`, `name`, `type`을 가진 객체 배열, 알림은 각 규칙의 `data` 배열에 `datasourceUid`가 있는 규칙 배열을 사용한다. 알림이 없음을 확인한 경우만 빈 배열을 쓴다. 대시보드는 `panels`가 있는 클래식 모델 또는 이를 `dashboard`로 감싼 JSON 파일을 모두 나열한다.
+
+```powershell
+python -B eduops_v31/ops/docker/check-grafana-sources.py --sources D:/review/sources.json --alerts D:/review/alerts.json D:/review/app.json D:/review/db.json
+```
+
+종료 코드 1은 다른 데이터 소스, 미해결 변수, 외부 라이브러리 패널 등 수동 검토 항목을 뜻한다. 0부터 시작하는 번호로 입력 순서를 확인한다. 2는 입력 오류다. 0은 전달한 자료의 정적 검사에서 지적 사항이 없다는 의미다. 누락된 대시보드나 조직, 실행 중 결정되는 쿼리, 패널 플러그인 호환성은 별도로 확인한다. 운영 전환 전 복제 환경에서 대시보드와 알림을 실제로 실행해야 한다.
+
 ### 실행 파일별 갱신 검토
 
 [구성 요소별 재검사 목록](../../output/security-v51/1228-comparison/candidate/component-review.csv)은 설치 버전, 공지와 수정 버전이 같은 실행 파일을 이미지별로 묶었다. 12월 28일 보관 결과를 집계했으며 아래 버전은 검사기가 제시한 값이다.

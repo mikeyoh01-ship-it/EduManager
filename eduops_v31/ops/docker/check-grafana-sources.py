@@ -1,0 +1,105 @@
+"""Inspect local Grafana datasource, classic dashboard and alert exports without logging values."""
+import argparse
+import json
+from pathlib import Path
+
+
+def records(value):
+    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+        raise ValueError
+    return value
+
+
+def check(sources, dashboards, alerts):
+    uids = {}
+    names = {}
+    issues = []
+    for index, source in enumerate(records(sources)):
+        for key, mapping in (("uid", uids), ("name", names)):
+            value = source.get(key)
+            if not isinstance(value, str) or not value.strip() or value in mapping:
+                raise ValueError
+            mapping[value] = source.get("type")
+        if source.get("type") != "prometheus":
+            issues.append(f"source[{index}]: non-Prometheus or missing type")
+    if "prometheus" not in uids.values():
+        issues.append("No Prometheus datasource")
+
+    def supported(ref, uid_only):
+        if isinstance(ref, dict):
+            kind, uid = ref.get("type"), ref.get("uid")
+            if (kind, uid) in (("grafana", "-- Grafana --"), ("__expr__", "__expr__")):
+                return True
+            return kind in (None, "prometheus") and uids.get(uid) == "prometheus"
+        if not isinstance(ref, str) or ref.startswith("$"):
+            return False
+        if uid_only and ref == "__expr__":
+            return True
+        return (uids if uid_only else names).get(ref) == "prometheus"
+
+    def inspect(node, location):
+        if isinstance(node, list):
+            for child in node:
+                inspect(child, location)
+        elif isinstance(node, dict):
+            if "libraryPanel" in node:
+                issues.append(f"{location}: review external library panel")
+            for key, value in node.items():
+                if key in ("datasource", "datasourceUid"):
+                    if not supported(value, key == "datasourceUid"):
+                        issues.append(f"{location}: unsupported or unresolved {key}")
+                elif key in ("__inputs", "__requires"):
+                    for entry in records(value):
+                        if (str(entry.get("type")).lower() == "datasource"
+                                and entry.get("pluginId", entry.get("id")) != "prometheus"):
+                            issues.append(f"{location}: unsupported datasource dependency")
+                else:
+                    inspect(value, location)
+            if node.get("type") == "datasource" and node.get("query") != "prometheus":
+                issues.append(f"{location}: review datasource variable")
+            if node.get("targets") and "datasource" not in node:
+                if any("datasource" not in target for target in records(node["targets"])):
+                    issues.append(f"{location}: implicit datasource")
+
+    for index, document in enumerate(dashboards):
+        if not isinstance(document, dict):
+            raise ValueError
+        model = document.get("dashboard", document)
+        if not isinstance(model, dict) or not isinstance(model.get("panels"), list):
+            raise ValueError
+        records(model["panels"])
+        inspect(model, f"dashboard[{index}]")
+    for index, rule in enumerate(records(alerts)):
+        if not records(rule.get("data")):
+            raise ValueError
+        for query in rule["data"]:
+            if not isinstance(query.get("datasourceUid"), str):
+                raise ValueError
+        inspect(rule, f"alert[{index}]")
+    return issues
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sources", type=Path, required=True)
+    parser.add_argument("--alerts", type=Path, required=True)
+    parser.add_argument("dashboards", nargs="+", type=Path)
+    args = parser.parse_args()
+
+    def load(path):
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+
+    try:
+        sources = load(args.sources)
+        alerts = load(args.alerts)
+        issues = check(sources, [load(p) for p in args.dashboards], alerts)
+    except (OSError, ValueError, TypeError, RecursionError):
+        parser.error("Unreadable or unsupported export. Check JSON format and unique datasource IDs.")
+    print(f"Sources: {len(sources)}, dashboards: {len(args.dashboards)}, alerts: {len(alerts)}")
+    for issue in sorted(set(issues)):
+        print(issue)
+    return 1 if issues else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
