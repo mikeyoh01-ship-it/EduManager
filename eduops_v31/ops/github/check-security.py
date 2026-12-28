@@ -114,7 +114,29 @@ def summarize_bao(packages, findings):
                 f"blocking rows {len(rows)}, with a listed fix {fixed}.")
 
 
+def image_annotation(findings):
+    rows = [r for r in findings if r["severity"] in ("CRITICAL", "HIGH")]
+    if not rows:
+        return ""
+    ids = {r["advisory"] for r in rows}
+    # Do not interpolate raw scanner fields into GitHub workflow commands.
+    safe = sorted(key for key in ids if re.fullmatch(
+        r"(?:CVE|GO)-[0-9]{4}-[0-9]{4,12}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}", key))
+    shown = safe[:10]
+    if len(shown) < len(ids):
+        shown.append(f"{len(ids) - len(shown)} more in findings.csv")
+    counts = Counter(r["severity"] for r in rows)
+    fixed = sum(bool(r["fixed"].strip()) for r in rows)
+    return (f"{counts['CRITICAL']} critical, {counts['HIGH']} high, "
+            f"{len(ids)} unique blocking advisories, {fixed} of {len(rows)} rows with a listed fix. "
+            + ", ".join(shown))
+
+
 def check_image(folder, tag, candidate=None):
+    return bool(review_image(folder, tag, candidate))
+
+
+def review_image(folder, tag, candidate=None):
     report, = json.loads((folder / "summary.json").read_bytes())
     item, = report["images"]
     require(report["complete"] is True and item["image"] == tag and item["packages"] > 0,
@@ -194,20 +216,21 @@ def check_image(folder, tag, candidate=None):
         summary("ClamAV: Alpine OS packages only. Engine and signature freshness not verified.")
     summary(f"Image: {len(packages)} package rows, {counts['CRITICAL']} critical, "
             f"{counts['HIGH']} high, {counts['UNKNOWN']} unclassified.")
-    blocking = {row["advisory"] for row in findings if row["severity"] in ("CRITICAL", "HIGH")}
-    if blocking:
-        summary(f"{len(blocking)} unique blocking advisories, "
-                f"{fixes['CRITICAL'] + fixes['HIGH']} of {counts['CRITICAL'] + counts['HIGH']} rows with a listed fix.")
-    return bool(blocking)
+    details = image_annotation(findings)
+    if details:
+        summary(details)
+    return details
 
 
 def main(args):
     kind, path, *extra, status = args
     folder = Path(path)
+    details = ""
     if kind == "image":
         tag, *candidate = extra
         require(len(candidate) <= 1, "Unexpected image arguments")
-        blocked = check_image(folder, tag, *candidate)
+        details = review_image(folder, tag, *candidate)
+        blocked = bool(details)
     elif kind == "npm":
         blocked = check_npm(json.loads((folder / "npm-audit.json").read_bytes()))
     elif kind == "maven":
@@ -216,7 +239,7 @@ def main(args):
         raise ValueError("Unknown check")
     require(int(status) == int(blocked), "Scanner exit status disagrees with evidence")
     if blocked:
-        print(f"::error::{kind} findings require review")
+        print(f"::error::{kind} findings require review" + (f". {details}" if details else ""))
     return int(blocked)
 
 

@@ -17,6 +17,36 @@ from unittest.mock import patch
 SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
 
 
+class ImageAnnotations(unittest.TestCase):
+    def test_only_bounded_public_advisories_reach_commands(self):
+        annotate = runpy.run_path(str(SCRIPT))["image_annotation"]
+        rows = [dict(advisory=f"CVE-2026-{i}", severity="HIGH", fixed="") for i in range(1000, 1012)]
+        rows.extend([dict(rows[0], severity="CRITICAL", fixed="private"),
+                     dict(rows[0], advisory="private%0A\n::error::hidden"),
+                     dict(rows[0], severity="MEDIUM", advisory="CVE-2026-0001")])
+        text = annotate(rows)
+        self.assertIn("1 critical, 13 high, 13 unique blocking advisories, 1 of 14", text)
+        self.assertEqual(text.count("CVE-"), 10)
+        self.assertIn("3 more in findings.csv", text)
+        self.assertNotRegex(text, r"private|%|\n|::|0001")
+        self.assertEqual(annotate(rows[-1:]), "")
+
+    def test_cli_publishes_details_only_for_confirmed_blockers(self):
+        folder = SCRIPT.parents[3] / "output/security-v51/1228-bao/report"
+        tag = json.loads((folder / "summary.json").read_bytes())[0]["images"][0]["image"]
+        for status, expected in [("1", 1), ("0", 2)]:
+            result = subprocess.run([sys.executable, "-B", SCRIPT, "image", folder, tag, status],
+                                    capture_output=True, text=True, env={**os.environ, "GITHUB_STEP_SUMMARY": ""})
+            self.assertEqual(result.returncode, expected)
+            errors = [line for line in result.stdout.splitlines() if line.startswith("::error::")]
+            if expected == 1:
+                self.assertEqual(len(errors), 1)
+                self.assertIn("CVE-2026-116587", errors[0])
+                self.assertIn("0 of 1 rows with a listed fix", errors[0])
+            else:
+                self.assertFalse(errors)
+
+
 class BaoInventory(unittest.TestCase):
     def test_binary_only_report_rejected_even_when_counts_match(self):
         check = runpy.run_path(str(SCRIPT))["check_image"]
