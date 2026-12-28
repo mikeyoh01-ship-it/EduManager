@@ -18,6 +18,43 @@ $prom = $am = $receiver = $exporter = $grafana = $null
 function Start-TestExporter {
     Invoke-ImageCheck run @base --network-alias postgres-exporter -e DATA_SOURCE_URI=app:5432/eduops?sslmode=disable -e DATA_SOURCE_USER=edu_monitor -e DATA_SOURCE_PASS_FILE=/run/secrets/monitor_password -v "$($tmp.FullName)/password:/run/secrets/monitor_password:ro" prometheuscommunity/postgres-exporter:v0.21.1
 }
+function Test-GrafanaQueries {
+    $expressions = [ordered]@{
+        A = 'up{job="eduops"}'
+        B = 'up{job="postgres"}'
+        C = 'pg_up{job="postgres"}'
+    }
+    $queries = foreach ($ref in $expressions.Keys) {
+        @{
+            refId = $ref
+            datasource = @{ type = 'prometheus'; uid = 'eduops-test' }
+            expr = $expressions[$ref]
+            instant = $true
+            range = $false
+            format = 'time_series'
+            intervalMs = 1000
+            maxDataPoints = 300
+        }
+    }
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $body = @{ queries = $queries; from = [string]($now - 300000); to = [string]$now } |
+        ConvertTo-Json -Depth 6 -Compress
+    $reply = $body | docker exec -i $Client curl -fsS --max-time 20 -u fixture:fixture-grafana -H 'Content-Type: application/json' --data-binary '@-' http://grafana:3000/api/ds/query
+    if ($LASTEXITCODE -ne 0) { throw 'Grafana datasource query request failed.' }
+    $results = (($reply -join "`n") | ConvertFrom-Json).results
+    foreach ($ref in $expressions.Keys) {
+        $result = $results.$ref
+        if (!$result -or $result.error -or @($result.frames).Count -ne 1) {
+            throw "Expected one Grafana result frame for $ref."
+        }
+        $frame = $result.frames[0]
+        if ($frame.schema.refId -ne $ref -or $frame.schema.fields[1].type -ne 'number' -or
+            $frame.data.values[1].Count -ne 1 -or $frame.data.values[1][0] -ne 1) {
+            throw "Expected one healthy Grafana sample for $ref."
+        }
+    }
+    Write-Output 'Grafana plugin returned healthy app, exporter and database samples.'
+}
 function Wait-TestMetrics {
     $url = 'http://grafana:3000/api/datasources/proxy/uid/eduops-test/api/v1/query?query='
     # A PromQL union drops series sharing job/instance even if the metric names differ.
@@ -73,6 +110,7 @@ try {
         throw 'Grafana Prometheus datasource backend health check failed.'
     }
     Write-Output 'Grafana Prometheus datasource backend health verified.'
+    Test-GrafanaQueries
     Invoke-ImageCheck stop -t 3 $exporter | Out-Null
     $exporter = $null
     $started = Wait-TestNotification firing EduOpsTargetDown postgres postgres-exporter:9187
@@ -98,6 +136,7 @@ try {
         throw 'Recovery notifications do not match the original incidents.'
     }
     Write-Output 'Three matching critical firing/resolved pairs verified.'
+    Test-GrafanaQueries
 } finally {
     foreach ($id in @($grafana,$prom,$exporter,$am,$receiver)) {
         if ($id) { docker stop -t 3 $id | Out-Null }

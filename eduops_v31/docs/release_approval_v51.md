@@ -50,6 +50,18 @@ docker build -f eduops_v31/ops/docker/Dockerfile.grafana-prometheus-review -t ed
 ./eduops_v31/ops/docker/verify-images.ps1 -Monitoring -AppImage eduops-backend:metrics-1228 -DbImage eduops-db-noble:review-1228 -WebImage eduops-web:candidate-619d2ed-busybox -ClamImage eduops-clamav:review-1223 -BaoImage 02d3c47ff969 -GrafanaImage eduops-grafana:prometheus-1341
 ```
 
+#### Grafana 13.4.1 장애 전후 데이터 소스 쿼리
+
+위 `-Monitoring` 명령으로 [모니터링 시험](../ops/docker/monitoring/check.ps1)을 실행했다. Grafana의 `/api/ds/query`로 시험 데이터 소스 `eduops-test`에 세 개의 PromQL 즉시 쿼리를 보냈다. 장애 주입 전과 시험용 웹훅에서 장애·복구 알림 3쌍을 확인한 후 각각 실행했다.
+
+| 확인 대상 | 쿼리 | 장애 전 | 복구 후 |
+|---|---|---:|---:|
+| 앱 수집 상태 | `up{job="eduops"}` | 1 | 1 |
+| PostgreSQL exporter 수집 상태 | `up{job="postgres"}` | 1 | 1 |
+| exporter의 DB 연결 상태 | `pg_up{job="postgres"}` | 1 | 1 |
+
+시험망은 작업별 수집 대상이 하나이므로 각 쿼리 ID에 결과 프레임 하나와 값 1인 숫자 표본 하나를 요구한다. 운영 대시보드의 렌더링과 실제 수신처는 검증하지 않았다.
+
 #### Grafana 13.4.1 내보내기 통합 시험
 
 위 Prometheus 전용 이미지를 준비한 뒤 저장소 루트에서 `python -B eduops_v31/ops/docker/monitoring/verify-grafana-exports.py`를 실행한다. [시험 스크립트](../ops/docker/monitoring/verify-grafana-exports.py)는 외부 네트워크와 포트 공개 없이 임시 컨테이너를 띄운다. [합성 알림](../ops/docker/monitoring/export-alert.yml)은 일시 중지 상태다. 내보낸 JSON은 임시 디렉터리에서만 사용한다.
