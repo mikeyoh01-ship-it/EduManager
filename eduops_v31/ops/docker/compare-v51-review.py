@@ -115,6 +115,31 @@ def validate_targets(root):
             raise ValueError(f"Finding does not match installed package: {source}")
 
 
+def component_review(findings):
+    """Group only targets with identical advisory and fix information."""
+    by_target = defaultdict(dict)
+    for row in findings:
+        if row["severity"] not in (*PRIORITY, "UNKNOWN"):
+            continue
+        key = tuple(row[k] for k in ("image", "severity", "type", "package", "installed", "target"))
+        entries = by_target[key]
+        if row["advisory"] in entries:
+            raise ValueError(f"Duplicate advisory for {key}")
+        entries[row["advisory"]] = row["fixed"]
+    groups = defaultdict(list)
+    for (*component, target), entries in by_target.items():
+        groups[(*component, tuple(sorted(entries.items())))].append(target)
+    output = StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["image", "severity", "type", "package", "installed", "targetCount",
+                     "findingCount", "advisoryAndScannerFix", "targets"])
+    for (*component, entries), targets in sorted(groups.items()):
+        fixes = " | ".join(f"{name}: {fix or 'not listed'}" for name, fix in entries)
+        writer.writerow([*component, len(targets), len(entries) * len(targets),
+                         fixes, " | ".join(sorted(targets))])
+    return output.getvalue().encode()
+
+
 def generate(root):
     base, old = review["summarize"](root / "1215")
     archived = root / "1215/candidate"
@@ -147,7 +172,8 @@ def generate(root):
     writer.writeheader()
     writer.writerows(rows)
     return {"comparison.json": (json.dumps(report, indent=2) + "\n").encode(),
-            "priority-changes.csv": output.getvalue().encode()}
+            "priority-changes.csv": output.getvalue().encode(),
+            "component-review.csv": component_review(new)}
 
 
 if __name__ == "__main__":

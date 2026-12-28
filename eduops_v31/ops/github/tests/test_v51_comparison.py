@@ -1,3 +1,5 @@
+import csv
+from io import StringIO
 import json
 from pathlib import Path
 import runpy
@@ -13,6 +15,18 @@ def finding(image, severity, advisory="CVE-test", package="lib"):
 
 
 class V51Comparison(unittest.TestCase):
+    def test_component_groups_preserve_target_specific_fixes(self):
+        row = dict(finding("a", "HIGH"), type="gobinary", installed="v1", target="bin/a")
+        other = dict(row, target="bin/b", fixed="2, 3")
+        data = compare["component_review"]([row, other, dict(other, target="bin/c")])
+        rows = list(csv.DictReader(StringIO(data.decode())))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["advisoryAndScannerFix"], "CVE-test: not listed")
+        self.assertEqual(rows[1]["advisoryAndScannerFix"], "CVE-test: 2, 3")
+        self.assertEqual(rows[1]["targets"], "bin/b | bin/c")
+        with self.assertRaisesRegex(ValueError, "Duplicate advisory"):
+            compare["component_review"]([row, row])
+
     def test_shared_advisory_and_multiple_packages(self):
         old = [finding("db", "HIGH"), finding("web", "HIGH")]
         new = [finding("db2", "HIGH"), finding("db2", "HIGH", package="lib2")]
@@ -38,6 +52,10 @@ class V51Comparison(unittest.TestCase):
         for name, data in files.items():
             self.assertEqual(data, (root / "1228-comparison/candidate" / name).read_bytes())
         summary = json.loads(files["comparison.json"])
+        components = list(csv.DictReader(StringIO(files["component-review.csv"].decode())))
+        for severity, count in [("HIGH", 135), ("UNKNOWN", 6)]:
+            self.assertEqual(sum(int(r["findingCount"]) for r in components
+                                 if r["severity"] == severity), count)
         self.assertFalse(summary["distributionApproved"])
         self.assertEqual(len(summary["images"]), 11)
         self.assertEqual(len(summary["retainedIds"]) + len(summary["noLongerPriorityIds"]), 44)
