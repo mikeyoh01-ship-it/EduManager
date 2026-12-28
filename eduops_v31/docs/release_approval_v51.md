@@ -2,11 +2,21 @@
 
 2026-12-28 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
-## 12월 28일 기본 앱 이미지 OS 재검사
+## 12월 28일 패치 이미지와 백엔드 검증
+
+`eduops-backend:review-1228`을 로컬에서 빌드했다. Ubuntu 26.04 빌드에 libexpat1 최소 버전 검사를 추가하고 앱 패키지 CSV에 Ubuntu 릴리스 번호가 포함되도록 수정했다. 기존 검사 원본에서도 CSV를 다시 생성했다. [버전 비교](../../output/security-v51/1228-app/patched-report/versions.json)에서 140개 중 libexpat1만 2.7.4-1ubuntu0.5에서 2.7.4-1ubuntu0.6으로 변경됐다.
+
+동일한 Trivy DB로 [다시 검사](../../output/security-v51/1228-app/patched-report/summary.json)한 결과 Critical·High 각 0건, Medium 66건, Low 11건이다. [공지와 패키지 조합](../../output/security-v51/1228-app/patched-report/findings.csv)에서 CVE-2026-154165 한 건이 사라졌다. 실행 UID·GID는 10001이며 Python 3, 이관 디렉터리, usermod가 없다. 앱 JAR SHA-256은 [12월 24일 기록](../../output/security-v51/1224-application/inputs.json)과 일치한다. 새 이미지 고지 자료 갱신과 소스 제공 조건 검토가 남았다.
+
+격리한 PostgreSQL과 ClamAV로 백엔드 테스트 70개를 모두 통과했다. HTTP 요청 지표의 URI 태그 한도 경고가 발생해 일부 경로의 지표 누락 여부를 확인해야 한다. GitHub 검증 스크립트 테스트는 Windows에서 77개 통과, Linux 전용 1개 제외다.
+
+별도 GridPerformanceIT는 힙 512 MiB, 20세션에서 통과했다. 목록 200회와 병렬 CSV 20회 모두 오류가 없었고 p95는 각각 1,334.00 ms와 546.03 ms였다. 단일 10,001행 CSV는 300,140바이트, 3,433.87 ms, 측정 힙 최대 83.48 MiB였다. 로컬 단일 실행 결과이며 운영 성능은 미검증이다.
+
+## 12월 28일 기존 기본 앱 이미지 OS 재검사
 
 Trivy DB 갱신 후 12월 24일과 동일한 `eduops-backend:review-1224`의 [OS 패키지 140개](../../output/security-v51/1228-app/report/packages.csv)를 검사했다. [검사 요약](../../output/security-v51/1228-app/report/summary.json) 기준 Critical·High 각 0건, Medium 67건, Low 11건이다. 건수는 공지와 패키지 조합으로 집계했다.
 
-[상세 결과](../../output/security-v51/1228-app/report/findings.csv)에서 수정 버전이 표시된 항목은 libexpat1(CVE-2026-154165) 1건이다. 다음 빌드에서 2.7.4-1ubuntu0.5를 2.7.4-1ubuntu0.6 이상으로 갱신하고 재검사한다. 이번 검사 범위에서 CVE-2026-150246은 검출되지 않았다. DB 이미지와 앱 라이브러리는 검사 범위에서 제외했다. 소스 제공 조건 검토는 남아 있다.
+[상세 결과](../../output/security-v51/1228-app/report/findings.csv)에서 수정 버전이 표시된 항목은 libexpat1(CVE-2026-154165) 1건이며 위 패치 이미지에 반영했다. 이번 검사 범위에서 CVE-2026-150246은 검출되지 않았다. DB 이미지와 앱 라이브러리는 검사 범위에서 제외했다.
 
 ## 12월 24일 기본 앱 이미지 재빌드와 OS·JRE 고지 검증
 

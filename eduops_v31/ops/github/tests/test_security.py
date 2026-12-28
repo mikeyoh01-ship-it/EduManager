@@ -292,6 +292,18 @@ class SecurityChecks(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "PostgreSQL"):
                             check(self.folder, tag)
 
+    def test_backend_export_preserves_ubuntu_patch_release(self):
+        export = SCRIPT.parents[1] / "docker" / "export-image-review.py"
+        report = self.folder / "report"
+        package = dict(Name="libexpat1", Version="2.7.4", Release="1ubuntu0.6")
+        self.write("raw.json", {"Results": [dict(Type="ubuntu", Target="root", Packages=[package])]})
+        image = dict(image="eduops-backend:review", report="raw.json",
+                     sha256=hashlib.sha256((self.folder / "raw.json").read_bytes()).hexdigest())
+        self.write("summary.json", {"complete": True, "images": [image]})
+        subprocess.run([sys.executable, str(export), str(report), str(self.folder)],
+                       check=True, capture_output=True)
+        self.assertIn(",libexpat1,2.7.4-1ubuntu0.6,", (report / "packages.csv").read_text(encoding="utf-8-sig"))
+
     def test_pinned_postgres_export_and_check_cli(self):
         export = SCRIPT.parents[1] / "docker" / "export-image-review.py"
         report = self.folder / "report"

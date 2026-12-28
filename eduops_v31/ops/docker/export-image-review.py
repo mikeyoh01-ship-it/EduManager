@@ -44,7 +44,7 @@ def main():
                 target = [result.get("Type", ""), result["Target"]] if args.targets else []
                 for package in result.get("Packages", []):
                     version = package.get("Version", "")
-                    if pinned_db or image["image"].startswith(("eduops-db-bookworm:", "eduops-db-noble:",
+                    if pinned_db or image["image"].startswith(("eduops-backend:", "eduops-db-bookworm:", "eduops-db-noble:",
                                                   "eduops-db-resolute-review:", "eduops-db:resolute-review-")):
                         version = package_version(package, result.get("Type"))
                     inventory.append([image["image"], package["Name"], version,
