@@ -1,0 +1,26 @@
+{
+  "image": "sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d",
+  "commit": "d4c90227aed1b223f313500d5aaccef7c39fdc3f",
+  "sourceSha256": "272bfac13dabe784fd27c4fb037275d9e0baef67502ff60220e1c2087a12bae7",
+  "noticeSha256": "33aa4e7df494bab67ed65c1e99182f1ce4af7888375584324f9dd605e7aa18aa",
+  "findingsSha256": "139206fe988ed407c4a777a2cf002904a5635b27a807e142fb0619fa0d827c06",
+  "binaryModules": 293,
+  "externalRequirementsWithSum": 287,
+  "localModules": {
+    "./api": "github.com/openbao/openbao/api/v2",
+    "./api/auth/kubernetes": "github.com/openbao/openbao/api/auth/kubernetes/v2",
+    "./internal/helper/stubbolt": "github.com/boltdb/bolt",
+    "./sdk": "github.com/openbao/openbao/sdk/v2"
+  },
+  "runtime": "v1.27.5",
+  "main": "v2.7.4",
+  "pendingNotices": {
+    "./api": "manual",
+    "./api/auth/kubernetes": "manual",
+    "./internal/helper/stubbolt": "manual",
+    "./sdk": "manual",
+    "github.com/yeqown/reedsolomon": "no_root_notice"
+  },
+  "securityBlocked": true,
+  "distributionApproved": false
+}

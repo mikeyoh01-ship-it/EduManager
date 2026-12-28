@@ -12,6 +12,10 @@ python -B eduops_v31/ops/review-v51-notices.py output/security-v51/1228-metrics 
 
 실제 빌드 산출물까지 검사하려면 위 명령에 `--jar <app.jar 경로>`를 추가한다. 로컬 이미지 `sha256:f308254376be45b337201787d461de42ce8ea31a2933aee4f238d77e09a0e92e`에서 추출한 JAR이 통과했다. 이 검사는 앱 자료의 일치 여부만 확인한다. OS·서비스 고지, 소스 제공 의무와 배포 승인은 별도 검토 대상이다.
 
+## 12월 28일 OpenBao 소스 및 고지 대조
+
+[OpenBao 2.7.4 검증](openbao_review_v51.md)에서 바이너리의 Go 항목 293개가 고지 목록과 일치했다. go-jose v3.0.5의 High 1건과 내부 모듈 4개 및 reedsolomon의 고지 검토가 남아 있어 배포 보류를 유지한다. [대조 결과](../../output/security-v51/1228-bao/source-review.json)에 보안 차단과 미승인 상태를 기록했다.
+
 ## 12월 28일 대체 복구 후보 검증
 
 [Resolute 후보](bookworm_review_v51.md)는 OS 패키지 검사에서 Critical·High·미분류 각 0건, Medium 54건, Low 7건이었다. Noble과 V53 양방향 논리 복원 및 복원 후 권한·기관 목록 API 시험을 통과했다.

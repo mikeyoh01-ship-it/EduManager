@@ -1,6 +1,24 @@
 # OpenBao 2.7.4 소스 검토
 
-2026-12-24 · 보관 검사 자료 재검증 · 배포 보류
+2026-12-28 · 소스·고지·바이너리 목록 대조 · 배포 보류
+
+## 12월 28일 OpenBao 2.7.4 대조
+
+[검사 이미지](../../output/security-v51/1228-bao/report/summary.json)의 Go 항목 293개가 [기존 고지 ZIP](../../output/security-v51/1218-notices/openbao-notices-v51.zip)의 모듈 이름과 버전에 모두 일치했다. [소스 대조 보고서](../../output/security-v51/1228-bao/source-review.json)에 이미지 ID와 입력 자료 해시를 기록했다.
+
+- 외부 모듈 287개는 고정 커밋의 go.mod에 같은 버전이 선언돼 있고 go.sum에 해당 모듈 ZIP의 체크섬 항목이 있다. 외부 모듈 ZIP 287개를 내려받아 직접 해시를 계산하지는 않았다.
+- 내부 모듈 4개는 replace 경로와 각 하위 go.mod의 모듈 이름을 대조했다. 나머지 두 항목은 OpenBao v2.7.4와 Go 런타임 v1.27.5다.
+- 내부 모듈 4개의 고지 범위와 reedsolomon v1.0.0의 재배포 근거 검토가 남았다. 소스 ZIP과 빌드 바이너리의 재현성은 미검증이다.
+
+[최신 정식판](https://github.com/openbao/openbao/releases/latest)은 확인 당시 2.7.4다. [보안 권고문](https://github.com/advisories/GHSA-mgcc-cww5-fp2q)에 go-jose v3 수정 버전은 없다. [12월 28일 검사](../../output/security-v51/1228-bao/report/findings.csv)에서 v3.0.5의 High 1건과 Medium 2건이 유지됐다. 후속 정식판에서 v3 제거 또는 수정 근거를 확인한 뒤 바이너리를 다시 검사한다.
+
+저장소 루트에서 [고정 커밋 ZIP](https://codeload.github.com/openbao/openbao/zip/d4c90227aed1b223f313500d5aaccef7c39fdc3f)을 지정한다. 소스 ZIP은 Git에 포함하지 않았다. 검증기는 보관 당시 ZIP의 SHA-256을 요구하므로 공급자가 ZIP을 다시 압축한 경우에도 자료가 달라진 것으로 처리한다.
+
+```sh
+python -B eduops_v31/ops/check-openbao-source.py output/security-v51/1218-artifact-check/openbao-source.zip
+```
+
+이 보관본의 예상 종료 코드는 1이다. 1은 대조 완료 후 보안 또는 고지 검토가 남은 경우이며 2는 자료 누락이나 불일치다. 출력 파일이 필요하면 `--output <경로>`를 추가한다.
 
 ## 12월 24일 OS 패키지 누락 검사
 
