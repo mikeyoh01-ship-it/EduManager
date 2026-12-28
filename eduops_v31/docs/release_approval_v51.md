@@ -14,6 +14,8 @@ python -B eduops_v31/ops/review-v51-notices.py output/security-v51/1228-metrics 
 
 ## 12월 28일 OpenBao 소스 및 고지 대조
 
+[추가 고지 검토 ZIP](../../output/security-v51/1228-bao/attributions.zip)에 PostgreSQL SCRAM의 MIT 원문 등 8개 고지와 출처를 보관했다. 상위 모듈 및 내부 모듈 4개의 Go 파일 1,534개 중 MPL 표기가 확인되지 않은 114개를 목록화했다. 이 중 51개는 바이너리에 경로가 있어 우선 검토한다. 최종 배포 묶음에는 아직 반영하지 않았다.
+
 [외부 모듈 ZIP 검사](../../output/security-v51/1228-bao/module-checks.json)에서 287개 소스 체크섬이 go.sum과 일치했다. 286개 모듈의 고지 파일 311개가 보관 자료와 일치했다. reedsolomon v1.0.0은 최상위 고지 파일이 없었다.
 
 [OpenBao 2.7.4 검증](openbao_review_v51.md)에서 바이너리의 Go 항목 293개가 고지 목록과 일치했다. go-jose v3.0.5의 High 1건과 내부 모듈 4개 및 reedsolomon의 고지 검토가 남아 있어 배포 보류를 유지한다. [대조 결과](../../output/security-v51/1228-bao/source-review.json)에 보안 차단과 미승인 상태를 기록했다.

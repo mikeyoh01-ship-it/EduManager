@@ -2,6 +2,33 @@
 
 2026-12-28 · 소스·고지·바이너리 목록 대조 · 배포 보류
 
+## 12월 28일 내부 소스의 추가 고지 대조
+
+[추가 고지 검토 ZIP](../../output/security-v51/1228-bao/attributions.zip)에 고지 원문 8개와 출처를 담았다. 기존 고지 ZIP은 유지했다. 검토 자료의 `index.json`은 원문별 소스 경로와 SHA-256, 모듈별 Go 파일 수, MPL 표기가 확인되지 않은 파일과 바이너리 경로 검색 결과를 담고 있다.
+
+| 범위 | Go 파일 | 패키지 선언 앞 MPL-2.0 표기 미확인 | 이 중 바이너리 경로 확인 |
+|---|---:|---:|---:|
+| 상위 모듈 | 1,218 | 88 | 42 |
+| api | 58 | 3 | 1 |
+| api/auth/kubernetes | 1 | 0 | 0 |
+| internal/helper/stubbolt | 1 | 0 | 0 |
+| sdk | 256 | 23 | 8 |
+
+가장 가까운 go.mod를 기준으로 분류했다. 고정된 실행 파일에서 빌드 루트 아래의 전체 경로 문자열을 검색했다. 경로 존재만으로 해당 코드 실행을 판단할 수 없고, 경로 미검출이나 표기 누락만으로 라이선스 적용 범위를 결정할 수 없다.
+
+- OpenBao 최상위 LICENSE와 PostgreSQL SCRAM 및 homedir의 개별 MIT 파일을 수집했다. SCRAM의 MIT 원문과 같은 해시는 12월 18일 OpenBao 고지 ZIP의 texts 목록에 없었다. scram.go와 homedir.go 경로가 바이너리에서 확인됐다.
+- Raft의 io.go와 varint.go에서 동일한 GoGo 원문을 확인했다. varint.go 경로가 바이너리에 있었다. hostutil 및 CloudFlare 원문도 검토 대상으로 포함했다.
+- pq와 Snowflake 원문을 소스에서 추출해 보관 해시와 대조했다. Snowflake 귀속 설명 초안과 reedsolomon 후속 커밋의 MIT 파일은 pending 폴더로 분리했다. [소유자의 답변](https://github.com/yeqown/reedsolomon/issues/2#issuecomment-4018829361)에는 v1.0.0 적용 범위가 명시되지 않았다.
+
+저장소 루트에서 첫 명령으로 보관본의 내부 체크섬과 고정 목록을 확인한다. 두 번째 명령은 Git에서 제외된 기존 소스 ZIP과 실행 파일이 있을 때 원문 및 경로를 다시 대조한다. 실행 파일을 구동하지 않는다.
+
+```sh
+python -B eduops_v31/ops/openbao-attributions.py output/security-v51/1228-bao/attributions.zip
+python -B eduops_v31/ops/openbao-attributions.py output/security-v51/1228-bao/attributions.zip --inputs output/security-v51/1218-artifact-check/openbao-source.zip output/security-v51/1218-artifact-check/bao
+```
+
+이 ZIP은 검토용이다. 내부 모듈별 적용 범위와 최종 배포 묶음에 포함할 고지는 미승인 상태다.
+
 ## 12월 28일 외부 모듈 ZIP 대조
 
 공개 Go 프록시에서 외부 모듈 287개의 고정 버전 ZIP을 받았다. 압축을 디스크에 풀거나 모듈 코드를 실행하지 않았다. ZIP 내부 경로를 정렬하고 파일별 SHA-256과 경로로 Go 모듈 체크섬(`h1:`)을 계산했다. [검사 결과](../../output/security-v51/1228-bao/module-checks.json) 287개 모두 고정 커밋의 go.sum과 일치했다. 다운로드 후 네트워크 없이 다시 검사해 같은 결과를 확인했다.
