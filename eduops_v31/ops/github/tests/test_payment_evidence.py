@@ -48,6 +48,16 @@ class PaymentEvidence(unittest.TestCase):
             self.assertEqual(row[1], tool["CASES"].get(row[0], ""))
             self.assertFalse(any(row[2:]))
 
+    def test_docker_fixture_covers_all_cases_without_approved_versions(self):
+        header, rows = tool["read_table"](SCRIPT.parent / "docker/payment-evidence-synthetic.csv")
+        self.assertEqual(header, tool["FULL_HEADER"])
+        self.assertEqual(set(rows), set(tool["REQUIRED"]))
+        self.assertEqual({row["taxRuleVersion"] for row in rows.values()}, {"synthetic"})
+        self.assertEqual([rows[key]["withholdingBase"] for key in tool["BOUNDARY"]], [99, 100, 101])
+        self.assertEqual(rows["T06-included"]["grossAmount"], rows["T06-excluded"]["grossAmount"])
+        self.assertEqual(rows["T06-included"]["withholdingBase"] - rows["T06-excluded"]["withholdingBase"],
+                         rows["T06-included"]["reimbursedAmount"])
+
     def test_contract_fees_distinguish_vat_modes_and_preserve_blank_values(self):
         header = (*tool["HEADER"], "baseFee", "materialFee", "otherAmount")
         rows = [row + [80 if row[1] == "VAT_EXTRA" else 90, 10, ""] for row in self.rows]

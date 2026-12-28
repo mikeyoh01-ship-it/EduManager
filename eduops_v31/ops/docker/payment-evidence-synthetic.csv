@@ -1,0 +1,11 @@
+case,taxMode,taxRuleVersion,withholdingBase,incomeTax,localTax,reimbursedAmount,supplyAmount,vatAmount,grossAmount,netExpected,baseFee,materialFee,otherAmount
+T01,PERSON_33,synthetic,100,2,1,1,,0,101,98,90,10,
+T02,PERSON_88,synthetic,100,7,2,0,,0,100,91,90,10,0
+T03,VAT_EXTRA,synthetic,0,0,0,3,90,10,103,103,80,10,0
+T04,VAT_INCLUDED,synthetic,0,0,0,3,90,10,103,103,90,10,0
+T05,EXEMPT,synthetic,0,0,0,0,,0,100,100,100,,0
+T06-before,PERSON_33,synthetic,99,1,1,0,,0,99,97,99,0,0
+T06-at,PERSON_33,synthetic,100,2,1,0,,0,100,97,100,0,0
+T06-after,PERSON_33,synthetic,101,2,1,0,,0,101,98,101,0,0
+T06-included,PERSON_33,synthetic,110,3,1,10,,0,110,106,100,0,0
+T06-excluded,PERSON_33,synthetic,100,2,1,10,,0,110,107,100,0,0

@@ -301,6 +301,18 @@ python -B "$ops/check-payment-evidence.py" --review-history expected.csv review.
 
 `expected.csv`는 아래 새 양식에 독립 계산표를 옮긴 파일이다. `--review-history`를 지정하면 지급 유형·정책 버전·기준액·소득세·지방소득세·공급가액·VAT·총액·실지급 예정액을 세 자료에서 대조한다. [V28 검토 이력](../backend/src/main/resources/db/migration/V28__instructor_payment_review_links.sql)에 없는 기본 강사료·교안비·기타 금액·실비는 계산표와 원장만 비교한다. 검토 당시의 네 항목까지 입증하려면 별도 증빙이 필요하다. [격리 SQL 시험](../ops/docker/verify-payment-evidence.py)은 V28 검토 이력 테이블과 합성 원장을 사용한다.
 
+#### 06-A 합성 자료 추출부터 대조까지 재현
+
+로컬에 `eduops-db-noble:review-1228` 이미지가 있는 환경에서 저장소 루트 기준으로 `python -B eduops_v31/ops/docker/verify-payment-evidence.py`를 실행한다. 외부 네트워크와 호스트 볼륨을 연결하지 않은 임시 PostgreSQL에서 추출한 검토 이력과 원장 CSV를 변환 없이 대조 도구에 전달한다. [고정 기대값 10건](../ops/docker/payment-evidence-synthetic.csv)은 지급 유형 5종, 가상 경계 직전·일치·직후 3건, 실비 포함·제외 2건이다.
+
+| 시험 | 확인 결과 |
+|---|---|
+| 정상 자료 | 10건 모두 일치. T01은 최신 검토 이력 선택 |
+| 오류 자료 | T01 원장 기타 금액의 빈칸이 0으로 변경, T02 최신 검토 소득세 1원 증가와 실지급액 1원 감소, T05 검토 누락으로 총 4개 차이 검출 |
+| 동일 지급 건에 두 사례 연결 | 추출 단계에서 거부 |
+
+이 시험의 기준액 99·100·101과 세액은 자료 전달 및 불일치 검출을 위한 합성 값이다. 승인 정책에 따른 절사 계산, 실제 지급 및 신고는 시험하지 않았다.
+
 #### 06-A 로컬 금액 대조
 
 [빈 CSV 양식](payment_evidence_template.csv)을 사용해 정책 버전별로 독립 계산표, 검토 결과, 지급 원장을 각각 별도 파일로 준비한다. 각 자료의 값을 해당 원천에서 독립적으로 옮긴다. 저장소 밖에서 UTF-8로 보관하고 인명·계좌·증빙 원문은 넣지 않는다. 원본 금액을 반올림하거나 덮어쓰지 않는다.
