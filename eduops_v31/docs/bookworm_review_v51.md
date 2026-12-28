@@ -2,6 +2,25 @@
 
 2026-12-28 · 운영 전환 보류
 
+## 12월 28일 대체 복구 후보 Ubuntu 26.04
+
+기본 DB는 Noble로 유지하고 [Resolute 검토용 Dockerfile](../ops/docker/Dockerfile.db-resolute-review)로 PostgreSQL 17.12와 pgBackRest 2.60.2를 새로 빌드했다. [검사한 이미지](../../output/security-v51/1228-resolute/report/summary.json)는 `sha256:b52f11846d738df2217b099de6a5b89e919e21f859bc1fc1f7bed77b2714a384`다. 같은 Trivy DB로 OS 패키지를 검사한 결과이며, 배포판별 공지와 등급 기준은 다를 수 있다.
+
+| 복구 후보 | 패키지 | Critical | High | Medium | Low | 미분류 |
+|---|---:|---:|---:|---:|---:|---:|
+| [Bookworm](../../output/security-v51/1228-db/bookworm-report/findings.csv) | 152 | 2 | 95 | 252 | 186 | 14 |
+| [Resolute](../../output/security-v51/1228-resolute/report/findings.csv) | 130 | 0 | 0 | 54 | 7 | 0 |
+
+V53 합성 데이터로 Noble → Resolute → Noble 논리 복원을 시험했다. 중간에 추가한 지급 건을 포함해 금액 그룹 18개, 테이블 67개, 열 권한 720개, 시퀀스 3개, 권한 검사 1,476개와 한글 정렬·검색이 양방향에서 일치했다. 별도 내부망 시험에서는 복원된 기관 목록 API의 검색·정렬·페이지 이동, Flyway 열 권한 거부, 실행 계정 DDL 제한과 Apache 프록시를 확인했다.
+
+저장소 루트에서 아래 명령으로 [고지 ZIP](../../output/security-v51/1228-resolute/resolute-notices.zip)을 재검증할 수 있다. Docker와 원시 Trivy 파일은 필요하지 않다. 이 검사는 보관 보고서와 고지 자료를 대조하며 최신 취약점 검사나 운영 승인을 대신하지 않는다.
+
+```sh
+python -B eduops_v31/ops/resolute-notices.py output/security-v51/1228-resolute/report output/security-v51/1228-resolute/resolute-notices.zip --report
+```
+
+서로 다른 배포판 간에는 별도 클러스터에 논리 복원했다. Noble의 데이터 디렉터리나 물리 백업을 Resolute에서 직접 사용하지 않았다. Bookworm 복귀 설정은 유지했다.
+
 ## 12월 28일 PostgreSQL 17.12 후보 재빌드와 논리 복원
 
 `eduops-db-noble:review-1228`과 `eduops-db-bookworm:review-1228`을 별도로 빌드했다. [패키지 변경](../../output/security-v51/1228-db/versions.json)은 Noble 12개, Bookworm 1개다. 두 이미지에서 pgBackRest가 2.60.1에서 2.60.2로 변경됐다. Noble은 glibc, Kerberos, Perl 계열 11개 패키지의 최소 버전을 빌드에서 검사한다.

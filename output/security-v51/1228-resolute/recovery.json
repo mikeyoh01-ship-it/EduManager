@@ -1,0 +1,62 @@
+{
+    "db":  "sha256:b52f11846d738df2217b099de6a5b89e919e21f859bc1fc1f7bed77b2714a384",
+    "openbao":  "sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d",
+    "restic":  "restic/restic:0.20.0",
+    "phasesMs":  {
+                     "dbFullBackup":  27711,
+                     "raftSnapshot":  583,
+                     "resticBackupAndCheck":  4821,
+                     "pointAndWalCheck":  944,
+                     "stopOriginals":  3400,
+                     "resticRestoreAndVerify":  1295,
+                     "dbRestoreAndVerify":  18086,
+                     "raftRestoreAndUnseal":  18980,
+                     "appDownloadTest":  18177,
+                     "stopToVerifiedDownload":  59943,
+                     "resumeArchiveAndBackup":  20609,
+                     "secondDbRestoreAndVerify":  21117,
+                     "secondAppDownloadTest":  18308
+                 },
+    "objectives":  {
+                       "coordinated":  {
+                                           "scope":  "synthetic",
+                                           "elapsedMs":  {
+                                                             "database":  945,
+                                                             "files":  5768,
+                                                             "keys":  6349,
+                                                             "download":  59943
+                                                         },
+                                           "targetMs":  {
+                                                            "database":  900000,
+                                                            "files":  86400000,
+                                                            "keys":  86400000,
+                                                            "download":  14400000
+                                                        },
+                                           "exceeded":  [
+
+                                                        ],
+                                           "withinTargets":  true,
+                                           "deploymentApproved":  false
+                                       },
+                       "databaseRestart":  {
+                                               "scope":  "synthetic",
+                                               "elapsedMs":  {
+                                                                 "database":  20500,
+                                                                 "files":  86322,
+                                                                 "keys":  86903,
+                                                                 "download":  39426
+                                                             },
+                                               "targetMs":  {
+                                                                "database":  900000,
+                                                                "files":  86400000,
+                                                                "keys":  86400000,
+                                                                "download":  14400000
+                                                            },
+                                               "exceeded":  [
+
+                                                            ],
+                                               "withinTargets":  true,
+                                               "deploymentApproved":  false
+                                           }
+                   }
+}

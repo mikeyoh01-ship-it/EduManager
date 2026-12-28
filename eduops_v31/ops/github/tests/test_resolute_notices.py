@@ -12,6 +12,51 @@ verify = notices["verify"]
 
 
 class ResoluteNoticesTest(unittest.TestCase):
+    @patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": ""})
+    def test_december_28_recovery_evidence(self):
+        root = notices["review"]["ROOT"] / "1228-resolute"
+        archive = root / "resolute-notices.zip"
+        self.assertEqual(sha256(archive.read_bytes()).hexdigest(),
+                         "97b8be729fe68e881edeaac9a09703a241ffbc5b441825cc907ae7b0df1cdc42")
+        identity, packages = notices["report_inventory"](root / "report")
+        files = notices["review"]["checked_files"](archive)
+        self.assertEqual(verify(files, identity, packages), 130)
+
+    @patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": ""})
+    def test_exported_inventory_checks_image_and_findings(self):
+        identity = "sha256:" + "a" * 64
+        tag = "eduops-db-resolute-review:test"
+        image = dict(image=tag, id=identity, packages=2, severity={}, withFix={},
+                     os={"Family": "ubuntu", "Name": "26.04"})
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+
+            def save():
+                (folder / "summary.json").write_text(json.dumps([dict(complete=True, images=[image])]))
+
+            save()
+            (folder / "packages.csv").write_text(
+                "image,package,version,arch,licenses,type,target\n"
+                f"{tag},postgresql-17,17.12-1,amd64,,ubuntu,root\n"
+                f"{tag},pgbackrest,2.60.2-1,amd64,,ubuntu,root\n")
+            header = "image,severity,advisory,package,installed,fixed,type,target\n"
+            (folder / "findings.csv").write_text(header)
+            read = notices["report_inventory"]
+            self.assertEqual(read(folder), (identity, [
+                {"ID": "postgresql-17@17.12-1", "Arch": "amd64"},
+                {"ID": "pgbackrest@2.60.2-1", "Arch": "amd64"}]))
+            for key, value in (("image", "eduops-db-noble:test"), ("id", "unverified"),
+                               ("packages", 1), ("os", {"Family": "ubuntu", "Name": "24.04"})):
+                with self.subTest(key=key), patch.dict(image, {key: value}):
+                    save()
+                    with self.assertRaises(ValueError):
+                        read(folder)
+            image["severity"] = {"HIGH": 1}
+            save()
+            (folder / "findings.csv").write_text(header + f"{tag},HIGH,TEST,pgbackrest,2.60.2-1,,ubuntu,root\n")
+            with self.assertRaisesRegex(ValueError, "Blocking DB"):
+                read(folder)
+
     def test_archived_service_review_contents(self):
         root = notices["review"]["ROOT"]
         files = notices["service_reviews"](root)

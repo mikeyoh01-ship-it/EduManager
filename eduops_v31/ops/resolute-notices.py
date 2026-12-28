@@ -1,8 +1,10 @@
 """Collect and verify Ubuntu 26.04 recovery DB package notices against a Trivy scan."""
 import argparse
+import csv
 from hashlib import sha256
 from io import BytesIO
 import json
+import re
 from pathlib import Path
 import runpy
 import subprocess
@@ -27,6 +29,24 @@ def inventory(folder):
     if len(packages) != image["packages"]:
         raise ValueError("Incomplete OS scan")
     return image["id"], packages
+
+
+def report_inventory(folder):
+    """Cross-check exported evidence without using Docker or the raw scanner output."""
+    report, = json.loads((folder / "summary.json").read_bytes())
+    image, = report["images"]
+    identity, tag = image["id"], image["image"]
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", identity):
+        raise ValueError("Invalid image ID")
+    if tag != identity and not tag.startswith(("eduops-db-resolute-review:", "eduops-db:resolute-review-")):
+        raise ValueError("Expected a Resolute DB report")
+    check = runpy.run_path(str(OPS / "github/check-security.py"))["check_image"]
+    if check(folder, tag, "db-resolute-review" if tag == identity else None):
+        raise ValueError("Blocking DB findings")
+    with (folder / "packages.csv").open(encoding="utf-8-sig", newline="") as stream:
+        packages = [{"ID": row["package"] + "@" + row["version"], "Arch": row["arch"]}
+                    for row in csv.DictReader(stream)]
+    return identity, packages
 
 
 def verify(files, identity, packages):
@@ -141,10 +161,11 @@ def verify_bundle(path, files, runtime):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scan", type=Path)
+    parser.add_argument("scan", type=Path, help="Raw scan directory or exported --targets report with --report")
     parser.add_argument("archive", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--collect", action="store_true")
+    mode.add_argument("--report", action="store_true", help="Verify archived notices against an exported DB report")
     mode.add_argument("--bundle", type=Path, metavar="NEW_ZIP")
     mode.add_argument("--verify-bundle", type=Path, metavar="ZIP")
     parser.add_argument("--base", type=Path, help="Reviewed 619d2ed candidate notice ZIP")
@@ -159,7 +180,7 @@ if __name__ == "__main__":
         parser.error("--openbao-review requires --base and a bundle operation")
     if bool(args.base) != bool(args.bundle or args.verify_bundle):
         parser.error("--base requires --bundle or --verify-bundle and vice versa")
-    identity, packages = inventory(args.scan)
+    identity, packages = report_inventory(args.scan) if args.report else inventory(args.scan)
     if args.collect:
         refresh["write_zip"](args.archive, collect(identity, packages))
     recovery = args.archive.read_bytes()

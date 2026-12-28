@@ -12,6 +12,14 @@ python -B eduops_v31/ops/review-v51-notices.py output/security-v51/1228-metrics 
 
 실제 빌드 산출물까지 검사하려면 위 명령에 `--jar <app.jar 경로>`를 추가한다. 로컬 이미지 `sha256:f308254376be45b337201787d461de42ce8ea31a2933aee4f238d77e09a0e92e`에서 추출한 JAR이 통과했다. 이 검사는 앱 자료의 일치 여부만 확인한다. OS·서비스 고지, 소스 제공 의무와 배포 승인은 별도 검토 대상이다.
 
+## 12월 28일 대체 복구 후보 검증
+
+[Resolute 후보](bookworm_review_v51.md)는 OS 패키지 검사에서 Critical·High·미분류 각 0건, Medium 54건, Low 7건이었다. Noble과 V53 양방향 논리 복원 및 복원 후 권한·기관 목록 API 시험을 통과했다.
+
+Resolute에서 생성한 자체 백업으로 [통합 복구 시험](../../output/security-v51/1228-resolute/recovery.json)을 수행했다. 중단부터 앱 첨부파일 다운로드 검증까지 최초 59.943초, 백업 재개 후 두 번째 DB 복구는 39.426초였다. 합성 데이터 기준이며, 운영 데이터 규모와 기존 Noble 물리 백업의 교차 복원은 검증하지 않았다.
+
+대체 복구 후보로 Resolute를 권고한다. 운영 설정 변경과 복구 대상 선정은 보류했다. 기존 Bookworm 탐지와 OpenBao High 1건은 미해결이며 소스 제공 조건 검토도 남아 있다.
+
 ## 12월 28일 DB 재빌드와 복구 검증
 
 [새 Noble 후보](../../output/security-v51/1228-db/noble-report/summary.json)는 Critical·High·미분류 각 0건, Medium 54건, Low 10건이다. 직전 결과와 비교해 수정 버전이 표시된 57행이 모두 해소됐다. [새 Bookworm 후보](../../output/security-v51/1228-db/bookworm-report/summary.json)는 Critical 2건, High 95건, 미분류 14건이 남아 있다. 두 후보 모두 pgBackRest 2.60.2로 변경돼 [OS·JRE 고지 ZIP](../../output/security-v51/1228-db/runtime/os-notices-v51.zip)을 갱신했다.
