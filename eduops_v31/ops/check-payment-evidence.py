@@ -14,14 +14,15 @@ AMOUNTS = ("withholdingBase", "incomeTax", "localTax", "reimbursedAmount",
 HEADER = ("case", "taxMode", "taxRuleVersion", *AMOUNTS)
 FEES = ("baseFee", "materialFee", "otherAmount")
 FULL_HEADER = HEADER + FEES
+HISTORY_HEADER = tuple(field for field in HEADER if field != "reimbursedAmount")
 
 
-def read_table(path):
+def read_table(path, *, history=False):
     table = {}
     with path.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.reader(stream, strict=True)
         header = tuple(next(rows, []))
-        if header not in (HEADER, FULL_HEADER):
+        if header not in ((HISTORY_HEADER,) if history else (HEADER, FULL_HEADER)):
             raise ValueError("invalid header")
         for line, values in enumerate(rows, 2):
             if len(values) != len(header):
@@ -44,7 +45,7 @@ def read_table(path):
     return header, table
 
 
-def compare(expected, review, ledger):
+def compare(expected, review, ledger, *, history=False):
     issues = []
     for key in REQUIRED:
         if key not in expected:
@@ -87,7 +88,8 @@ def compare(expected, review, ledger):
             if key not in table:
                 issues.append(f"{label}: missing {name}")
                 continue
-            for field in row:
+            fields = HISTORY_HEADER if history and name == "review" else row
+            for field in fields:
                 if field != "case" and row[field] != table[key][field]:
                     issues.append(f"{label}: {name} differs in {field}")
     for name, table in (("review", review), ("ledger", ledger)):
@@ -102,24 +104,33 @@ def main():
     parser.add_argument("expected", type=Path)
     parser.add_argument("review", type=Path)
     parser.add_argument("ledger", type=Path)
+    parser.add_argument("--review-history", action="store_true",
+                        help="Compare only persisted tax review columns in the middle file")
     args = parser.parse_args()
     tables = {}
     headers = set()
-    for name, path in vars(args).items():
+    for name in ("expected", "review", "ledger"):
+        path = getattr(args, name)
         try:
             if any(path.samefile(other) for other in tables):
                 parser.error("Use three separate evidence files.")
-            header, tables[path] = read_table(path)
-            headers.add(header)
+            history = args.review_history and name == "review"
+            header, tables[path] = read_table(path, history=history)
+            if not history:
+                headers.add(header)
         except (OSError, UnicodeError, csv.Error):
             parser.error(f"{name}: cannot read UTF-8 CSV")
         except ValueError as error:
             parser.error(f"{name}: {error}")
+    if args.review_history and headers != {FULL_HEADER}:
+        parser.error("Review history requires full expected and ledger layouts.")
     if len(headers) != 1:
         parser.error("Use the same CSV layout for all three files.")
     if HEADER in headers:
         print("Legacy layout: contract fee checks skipped.")
-    issues = compare(*tables.values())
+    if args.review_history:
+        print("Review history: fees and reimbursement compared between expected and ledger only.")
+    issues = compare(*tables.values(), history=args.review_history)
     for issue in issues:
         print(issue)
     print(f"Expected cases: {len(tables[args.expected])}, issues: {len(issues)}. Policy approval not verified.")

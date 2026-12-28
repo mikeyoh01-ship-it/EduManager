@@ -81,6 +81,27 @@ class PaymentEvidence(unittest.TestCase):
         self.write(self.paths[2], self.rows)
         self.assertIn("ledger differs in netExpected", self.review(1))
 
+    def test_history_is_opt_in_and_only_skips_fields_absent_from_v28(self):
+        args = ["--review-history", *self.paths]
+        self.review(2, args)
+        history = [row[:6] + row[7:] for row in self.rows]
+        self.write(self.paths[1], history, tool["HISTORY_HEADER"])
+        self.review(2, args)
+        full = [row + [90 if row[1] == "VAT_EXTRA" else 100, "", 0] for row in self.rows]
+        for path in (self.paths[0], self.paths[2]):
+            self.write(path, full, tool["FULL_HEADER"])
+        self.review(2)
+        self.assertIn("expected and ledger only", self.review(0, args))
+        history[0][4] += 1
+        full[1][6] += 1
+        full[2][-3] += 1
+        self.write(self.paths[1], history, tool["HISTORY_HEADER"])
+        self.write(self.paths[2], full, tool["FULL_HEADER"])
+        output = self.review(1, args)
+        for issue in ("review differs in incomeTax", "ledger differs in reimbursedAmount",
+                      "ledger differs in baseFee"):
+            self.assertIn(issue, output)
+
     def test_absent_supply_differs_from_zero_and_missing_row(self):
         self.rows[0][7] = 0
         self.write(self.paths[1], self.rows[:-1])

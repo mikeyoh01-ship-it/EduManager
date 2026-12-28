@@ -280,6 +280,27 @@ Noble 시험 DB에서 `-ApiOnly -RenewalReview`로 스케줄러를 3초마다 �
 | EXEMPT | 면세 근거와 부가세 처리 | | 대기 |
 | 경계값 및 예외 | 승인 단위 직전·일치·직후, 실비 포함·제외와 예외 근거 | | 대기 |
 
+#### 06-A 검수 DB에서 최신 검토 이력과 원장 추출
+
+검수 DB의 합성 지급 건에만 사용한다. [추출 SQL](../ops/export-payment-evidence.sql)은 읽기 전용 REPEATABLE READ 트랜잭션에서 지급 건별 가장 큰 `payment_version`의 검토 이력과 현재 원장을 조회한다. 지급 UUID와 사례 코드는 일대일로 연결해야 한다. 존재하지 않는 지급 건, 빈 목록, 중복 연결은 거부한다. 검토 이력이 없으면 원장에만 남고 대조 도구에서 누락으로 표시된다.
+
+저장소 밖의 새 비공개 작업 폴더에 `cases.sql`을 작성한다. 아래는 형식 예시다. 실제 검수 시에는 빈 양식의 모든 사례와 추가 예외를 각 합성 지급 UUID에 연결한다.
+
+```sql
+\set cases '[{"code":"T01","payment":"00000000-0000-0000-0000-000000000001"}]'
+```
+
+검수 DB 접속을 설정한 뒤 해당 폴더에서 실행한다. `review.csv`와 `ledger.csv`는 현재 폴더에 생성되며 같은 이름의 파일이 있으면 덮어쓴다. 추출에 실패하면 두 파일 모두 사용하지 않는다. 매핑 파일과 금액 자료는 Git에 올리지 않는다.
+
+```powershell
+$ops = 'D:/projects/EduManager/eduops_v31/ops'
+psql -X -v ON_ERROR_STOP=1 -f cases.sql -f "$ops/export-payment-evidence.sql"
+if ($LASTEXITCODE -ne 0) { throw 'Payment evidence export failed' }
+python -B "$ops/check-payment-evidence.py" --review-history expected.csv review.csv ledger.csv
+```
+
+`expected.csv`는 아래 새 양식에 독립 계산표를 옮긴 파일이다. `--review-history`를 지정하면 지급 유형·정책 버전·기준액·소득세·지방소득세·공급가액·VAT·총액·실지급 예정액을 세 자료에서 대조한다. [V28 검토 이력](../backend/src/main/resources/db/migration/V28__instructor_payment_review_links.sql)에 없는 기본 강사료·교안비·기타 금액·실비는 계산표와 원장만 비교한다. 검토 당시의 네 항목까지 입증하려면 별도 증빙이 필요하다. [격리 SQL 시험](../ops/docker/verify-payment-evidence.py)은 V28 검토 이력 테이블과 합성 원장을 사용한다.
+
 #### 06-A 로컬 금액 대조
 
 [빈 CSV 양식](payment_evidence_template.csv)을 사용해 정책 버전별로 독립 계산표, 검토 결과, 지급 원장을 각각 별도 파일로 준비한다. 각 자료의 값을 해당 원천에서 독립적으로 옮긴다. 저장소 밖에서 UTF-8로 보관하고 인명·계좌·증빙 원문은 넣지 않는다. 원본 금액을 반올림하거나 덮어쓰지 않는다.
