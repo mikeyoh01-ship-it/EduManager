@@ -34,6 +34,11 @@ mybatis:
     default-fetch-size: 100
 
 management:
+  metrics:
+    web:
+      server:
+        # Include API templates, actuator endpoints and fallback URI tags.
+        max-uri-tags: 160
   endpoints:
     web:
       exposure:

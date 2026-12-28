@@ -1,0 +1,50 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-27 19:05:59.730111224 +0000 UTC\n  NextUpdate: 2026-12-28 19:05:59.730110723 +0000 UTC\n  DownloadedAt: 2026-12-28 00:40:02.90439403 +0000 UTC",
+    "started": "2026-12-28T01:16:20.614872+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "sha256:e562c56ed450cf2366ad161bcdb2804a15532f3394941c3b0f8de40123fd62ed",
+        "id": "sha256:e562c56ed450cf2366ad161bcdb2804a15532f3394941c3b0f8de40123fd62ed",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "ubuntu",
+          "Name": "24.04"
+        },
+        "packages": 140,
+        "severity": {
+          "MEDIUM": 111,
+          "LOW": 10
+        },
+        "withFix": {
+          "MEDIUM": 57
+        },
+        "report": "e562c56ed450cf2366ad161bcdb2804a15532f3394941c3b0f8de40123fd62ed.json",
+        "sha256": "656c58c76413fa1030ee7ab094ada65cfa714884f0f54e17a68c4b2de1ac7133"
+      },
+      {
+        "image": "sha256:0c21ed327b23f5d49d4003631133d6b1fe8a1b3fe2c2fc111e0882cebb9931b4",
+        "id": "sha256:0c21ed327b23f5d49d4003631133d6b1fe8a1b3fe2c2fc111e0882cebb9931b4",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "debian",
+          "Name": "12.15"
+        },
+        "packages": 152,
+        "severity": {
+          "LOW": 186,
+          "MEDIUM": 252,
+          "HIGH": 95,
+          "UNKNOWN": 14,
+          "CRITICAL": 2
+        },
+        "withFix": {},
+        "report": "0c21ed327b23f5d49d4003631133d6b1fe8a1b3fe2c2fc111e0882cebb9931b4.json",
+        "sha256": "a378c399dd09c702b75b413afd8d63318561d34d97a90a7c02899737a676751f"
+      }
+    ]
+  }
+]

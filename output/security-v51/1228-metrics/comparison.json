@@ -1,0 +1,9 @@
+{
+  "oldJar": "8dc67d2219b04e06acca083d5962b6159b1a6569aae9c5c4d6b09254fa1b71ee",
+  "newJar": "66034d30c0f445ce94fc553cbce5c8abe7aa175af9fa35c275eb7cc8853111f1",
+  "changedEntries": [
+    "BOOT-INF/classes/application.yml"
+  ],
+  "entries": 743,
+  "distributionApproved": false
+}

@@ -1,0 +1,4 @@
+﻿image,severity,advisory,package,installed,fixed,type,target
+sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d,HIGH,CVE-2026-116587,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao
+sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d,MEDIUM,CVE-2026-116585,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao
+sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d,MEDIUM,CVE-2026-116586,github.com/go-jose/go-jose/v3,v3.0.5,,gobinary,usr/bin/bao

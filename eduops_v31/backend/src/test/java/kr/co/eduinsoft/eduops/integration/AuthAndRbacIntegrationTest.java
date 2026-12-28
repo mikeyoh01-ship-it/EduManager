@@ -66,7 +66,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class AuthAndRbacIntegrationTest {
     @Test
-    void registeredApiAccessAndAuditPrivacy(@Autowired RequestMappingHandlerMapping requestMappingHandlerMapping)
+    void registeredApiAccessAndAuditPrivacy(@Autowired RequestMappingHandlerMapping requestMappingHandlerMapping,
+            @org.springframework.beans.factory.annotation.Value("${management.metrics.web.server.max-uri-tags}") int uriLimit)
             throws Exception {
         jdbcTemplate.update("DELETE FROM edu.user_role WHERE user_id = ?", viewerId);
         var session = loginAs("viewer.tester", "TestPass!2026#");
@@ -115,6 +116,9 @@ class AuthAndRbacIntegrationTest {
                 SELECT (safe_details->>'method') || ' ' || (safe_details->>'path')
                 FROM edu.audit_event WHERE action='ACCESS_DENIED' AND actor_id=?
                 """, String.class, viewerId);
+        long templates = checked.stream().map(route -> route.substring(route.indexOf(' ') + 1)).distinct().count();
+        System.out.printf("API URI templates=%d, server tag limit=%d%n", templates, uriLimit);
+        assertThat(templates).as("Allow room for non-API URI tags").isLessThan(uriLimit);
         checked.removeAll(auth);
         assertThat(paths).containsExactlyInAnyOrderElementsOf(checked);
         System.out.printf("API checks: %d permission routes, %d auth routes, %d CSRF checks%n",

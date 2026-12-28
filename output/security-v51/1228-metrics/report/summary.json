@@ -1,0 +1,28 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-27 19:05:59.730111224 +0000 UTC\n  NextUpdate: 2026-12-28 19:05:59.730110723 +0000 UTC\n  DownloadedAt: 2026-12-28 00:40:02.90439403 +0000 UTC",
+    "started": "2026-12-28T01:22:42.233353+00:00",
+    "scope": "OS packages only",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-backend:metrics-1228",
+        "id": "sha256:f308254376be45b337201787d461de42ce8ea31a2933aee4f238d77e09a0e92e",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "ubuntu",
+          "Name": "26.04"
+        },
+        "packages": 140,
+        "severity": {
+          "MEDIUM": 66,
+          "LOW": 11
+        },
+        "withFix": {},
+        "report": "f308254376be45b337201787d461de42ce8ea31a2933aee4f238d77e09a0e92e.json",
+        "sha256": "23c18da87cc836552f45b60ac8e0c5c4f45d14ab2e2cec303851c72f2bf6672d"
+      }
+    ]
+  }
+]

@@ -2,6 +2,23 @@
 
 2026-12-28 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 28일 모니터링 설정 반영과 서비스 재검사
+
+등록된 API 137개에서 중복을 제외한 경로는 113개였다. Spring Boot 기본 URI 태그 한도 100개를 초과해 서버 한도를 160개로 조정했다. 격리된 백엔드 테스트 70개가 모두 통과했고 같은 요청에서 태그 한도 경고가 재발하지 않았다. 운영 Prometheus 수집은 미검증이다.
+
+최신 로컬 후보는 `eduops-backend:metrics-1228`이다. [JAR 비교](../../output/security-v51/1228-metrics/comparison.json) 결과 743개 항목에서 application.yml만 달라졌다. 내장 라이브러리 90개의 SHA-256이 12월 24일 목록과 일치했다. [앱 고지 ZIP](../../output/security-v51/1228-metrics/application-notices.zip)의 내부 목록을 검증하고 README의 JAR 해시 외 고지 내용이 기존과 동일함을 확인했다. 12월 15일 Maven 목록을 고정한 기존 검증기는 최신 목록을 거부했다. 최신 기준 승인과 소스 제공 조건 검토는 남아 있다.
+
+[OS·JRE 고지 ZIP](../../output/security-v51/1228-metrics/runtime/os-notices-v51.zip)은 앱 140개, 기본 DB 140개, 복구 DB 152개 패키지를 포함한다. 12월 24일 이후 고지 원문 변경은 없다. [최종 후보 검사 자료 체크섬](../../output/security-v51/1228-metrics/SHA256SUMS)을 함께 보관한다.
+
+| 검사 대상 | Critical | High | Medium | Low | 미분류 |
+|---|---:|---:|---:|---:|---:|
+| [앱 OS](../../output/security-v51/1228-metrics/report/summary.json) | 0 | 0 | 66 | 11 | 0 |
+| [OpenBao OS와 Go 모듈](../../output/security-v51/1228-bao/report/findings.csv) | 0 | 1 | 2 | 0 | 0 |
+| [기본 Noble DB OS](../../output/security-v51/1228-db/report/summary.json) | 0 | 0 | 111 | 10 | 0 |
+| [복구 Bookworm DB OS](../../output/security-v51/1228-db/report/findings.csv) | 2 | 95 | 252 | 186 | 14 |
+
+공지와 패키지 조합 기준이다. OpenBao Transit 테스트 3개는 통과했으나 go-jose/v3의 CVE-2026-116587로 보안 검증이 차단됐다. Trivy는 Alpine 3.25 지원 종료 목록 누락도 경고했다. Noble은 수정 버전이 표시된 Medium 57건이 있다. Bookworm의 Critical은 zlib1g(CVE-2023-45853)와 libxml2(CVE-2026-6653)다. 수정 후보와 복구 호환성 검증 전 운영 반영을 보류한다.
+
 ## 12월 28일 패치 이미지와 백엔드 검증
 
 `eduops-backend:review-1228`을 로컬에서 빌드했다. Ubuntu 26.04 빌드에 libexpat1 최소 버전 검사를 추가하고 앱 패키지 CSV에 Ubuntu 릴리스 번호가 포함되도록 수정했다. 기존 검사 원본에서도 CSV를 다시 생성했다. [버전 비교](../../output/security-v51/1228-app/patched-report/versions.json)에서 140개 중 libexpat1만 2.7.4-1ubuntu0.5에서 2.7.4-1ubuntu0.6으로 변경됐다.
