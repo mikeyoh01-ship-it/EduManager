@@ -54,7 +54,7 @@ public class GridCsvService {
                 || (keys.contains("renewalLeadDays") && !actor.hasPermission("TASK", "READ"))) {
             throw new AccessDeniedException("Missing column permission");
         }
-        int size = 100;
+        int size = report == GridReport.COURSE_RUN ? 500 : 100;
         var first = fetch.apply(1, size);
         audit.recordIndependent(actor.getId(), actor.getLoginId(), "GRID_EXPORT", report.resource(), null,
                 "SUCCESS", Map.of("rowCount", first.totalCount(), "columns", keys));

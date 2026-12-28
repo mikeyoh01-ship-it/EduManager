@@ -20,6 +20,12 @@ class TomcatInventoryTest(unittest.TestCase):
     def test_runtime_matches(self):
         verify([self.core, self.el, {"name": "npm", "version": "1"}], self.pom)
 
+    def test_duplicate_non_core_modules(self):
+        websocket = dict(self.core, name="tomcat-embed-websocket")
+        for duplicate in (self.el, websocket):
+            with self.subTest(module=duplicate["name"]), self.assertRaises(ValueError):
+                verify([self.core, self.el, websocket, duplicate], self.pom)
+
     def test_missing_duplicate_or_mixed_runtime(self):
         for items in ([], [self.el], [self.core, self.core], [dict(self.core, version="11.0.27")],
                       [self.core, dict(self.el, version="11.0.27")]):

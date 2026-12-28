@@ -138,12 +138,21 @@ def verify_images(files):
                     or not files.get(path, b"").strip()):
                 raise ValueError(f"Invalid package notice: {path}")
             seen.add(key)
-    if not files["jre/NOTICE"].strip():
-        raise ValueError("Empty JRE notice")
-    for line in (ROOT / "1215/runtime/licenses/jre-docs.txt").read_text().splitlines():
+    refs = ROOT / "1215/runtime/licenses"
+    # V51 Temurin 21.0.13.1+2 NOTICE is outside the legal/ tree.
+    expected = {
+        "jre/NOTICE": "c02756bcd9fa8191bf0fda4451bc018414dd44ee35bf09922c24377a475e4b5a",
+        "jre/origin.json": sha256((refs / "jre-origin.json").read_bytes()).hexdigest(),
+    }
+    for line in (refs / "jre-docs.txt").read_text().splitlines():
         checksum, name = line.split()
-        if sha256(files["jre/" + name]).hexdigest() != checksum:
-            raise ValueError(name)
+        expected["jre/" + name] = checksum
+    paths = {name for name in files if name.startswith("jre/")}
+    if paths != set(expected):
+        raise ValueError(f"JRE file list differs: {sorted(paths.symmetric_difference(expected))}")
+    for name, checksum in expected.items():
+        if sha256(files[name]).hexdigest() != checksum:
+            raise ValueError(f"JRE file differs: {name}")
     return {key: len(value["packages"]) for key, value in images.items()}
 
 

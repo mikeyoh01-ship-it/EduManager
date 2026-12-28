@@ -72,6 +72,10 @@ class GridPerformanceIT {
             });
             assertThat(db.queryForObject("SELECT count(*) FROM edu.audit_event WHERE action = 'GRID_EXPORT'",
                     Integer.class)).isEqualTo(USERS + 1);
+            var oversized = clients.getFirst().send(request("/api/course-runs?" + FILTER + "&size=500").GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(oversized.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(oversized.body()).get("rows").size()).isEqualTo(20);
             assertThat(p95).as("20-user list p95 in milliseconds").isLessThanOrEqualTo(2000);
         } finally {
             clients.forEach(HttpClient::close);

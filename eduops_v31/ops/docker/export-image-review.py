@@ -38,12 +38,14 @@ def main():
         for image, results, summary in collect(folder):
             if summary not in summaries:
                 summaries.append(summary)
+            pinned_db = image["image"].startswith("sha256:") and any(
+                p["Name"] == "postgresql-17" for r in results for p in r.get("Packages", []))
             for result in results:
                 target = [result.get("Type", ""), result["Target"]] if args.targets else []
                 for package in result.get("Packages", []):
                     version = package.get("Version", "")
-                    if image["image"].startswith(("eduops-db-bookworm:", "eduops-db-noble:",
-                                                  "eduops-db-resolute-review:")):
+                    if pinned_db or image["image"].startswith(("eduops-db-bookworm:", "eduops-db-noble:",
+                                                  "eduops-db-resolute-review:", "eduops-db:resolute-review-")):
                         version = package_version(package, result.get("Type"))
                     inventory.append([image["image"], package["Name"], version,
                                       package.get("Arch", ""), " | ".join(package.get("Licenses", []))] + target)

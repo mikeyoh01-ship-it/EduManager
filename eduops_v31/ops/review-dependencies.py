@@ -78,7 +78,13 @@ def verify_tomcat(components, pom):
         return
     version = (override.text or "").strip()
     embedded = [c for c in components if c.get("group") == "org.apache.tomcat.embed"]
-    if (not version or sum(c["name"] == "tomcat-embed-core" for c in embedded) != 1
+    modules = set()
+    for component in embedded:
+        name = component["name"]
+        if name in modules:
+            raise ValueError(f"Duplicate packaged Tomcat module: {name}")
+        modules.add(name)
+    if (not version or "tomcat-embed-core" not in modules
             or any(c["version"] != version for c in embedded)):
         raise ValueError("Packaged Tomcat libraries disagree with pom.xml tomcat.version")
     print("Verified embedded Tomcat", version, "libraries", len(embedded))
@@ -117,6 +123,11 @@ def notice_index(jar, components):
     return sorted(entries, key=lambda entry: entry["purl"])
 
 
+def write_report(output, data, *, sort_keys=False):
+    # Keep evidence hashes independent of the host's text-mode line endings.
+    output.write_bytes(json.dumps(data, indent=2, sort_keys=sort_keys).encode("utf-8"))
+
+
 def scan(components, output):
     # Only public Maven coordinates. Never upload the application, lockfile or local paths.
     queries = [{"package": {"ecosystem": "Maven", "name": c["group"] + ":" + c["name"]},
@@ -131,7 +142,7 @@ def scan(components, output):
         raise ValueError("Incomplete OSV response")
     findings = {q["package"]["name"] + "@" + q["version"]: r["vulns"]
                 for q, r in zip(queries, results) if r.get("vulns")}
-    output.write_text(json.dumps({"checked": len(queries), "findings": findings}, indent=2), encoding="utf8")
+    write_report(output, {"checked": len(queries), "findings": findings})
     print("OSV", len(queries), "affected", len(findings))
     if findings:
         raise SystemExit(1)
@@ -151,14 +162,14 @@ if __name__ == "__main__":
         raise ValueError("No nested Maven libraries")
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1, "components": components}
     out = args.jar.parent
-    (out / "application.cdx.json").write_text(json.dumps(bom, indent=2), encoding="utf8")
+    write_report(out / "application.cdx.json", bom)
     missing = [c["purl"] for c in components if not c["licenses"]]
     print("Components", len(components), "missing declarations", missing)
     if missing:
         raise SystemExit(1)
     if args.notices:
         entries = notice_index(args.jar, components)
-        (out / "backend-notices.json").write_text(json.dumps(entries, indent=2, sort_keys=True), encoding="utf8")
+        write_report(out / "backend-notices.json", entries, sort_keys=True)
         print("Backend libraries", len(entries), "without matched files", sum(not e["embeddedSha256"] for e in entries))
     if args.osv:
         scan(components, out / "osv.json")

@@ -280,6 +280,21 @@ class NoticeReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manifest"):
             review["checked_files"](data)
 
+    def test_unreviewed_jre_files(self):
+        for path, data in [
+            ("jre/NOTICE", b"replacement notice"),
+            ("jre/origin.json", b"{}"),
+            ("jre/legal/extra.md", b"new terms"),
+            ("jre/origin.json", None),
+        ]:
+            files = self.os.copy()
+            if data is None:
+                del files[path]
+            else:
+                files[path] = data
+            with self.subTest(path=path, data=data), self.assertRaisesRegex(ValueError, "JRE"):
+                review["verify_images"](files)
+
     def test_swapped_copyright(self):
         images = json.loads(self.os["images.json"])
         packages = images["db"]["packages"]

@@ -1,0 +1,49 @@
+{
+  "deploymentApproved": false,
+  "tag": "eduops-backend:review-1224",
+  "imageId": "sha256:5e3198dd4dae44e0e2b5dde4ca29c3dff0e777cc03665e2a28d7a7754781b44f",
+  "jarSha256": "8dc67d2219b04e06acca083d5962b6159b1a6569aae9c5c4d6b09254fa1b71ee",
+  "migrationReview": false,
+  "applicationNoticeSha256": "bd6ff4cfeb5a77375323536137b6bf5d97b37ffa704c1b72f166613acee252a9",
+  "packageCounts": {
+    "app": 140,
+    "db": 140,
+    "rollback": 152
+  },
+  "priorAppId": "sha256:d593b43c1eabd5fce9d2b8c73472c6904d9fd4a23ac8f3e768ab41b3aed0e4b7",
+  "packageVersionsBeforeAfter": {
+    "libc-bin:amd64": [
+      "2.43-2ubuntu2.8",
+      "2.43-2ubuntu2.9"
+    ],
+    "libc-gconv-modules-extra:amd64": [
+      "2.43-2ubuntu2.8",
+      "2.43-2ubuntu2.9"
+    ],
+    "libc6:amd64": [
+      "2.43-2ubuntu2.8",
+      "2.43-2ubuntu2.9"
+    ],
+    "libgssapi-krb5-2:amd64": [
+      "1.22.1-2ubuntu4.3",
+      "1.22.1-2ubuntu4.4"
+    ],
+    "libk5crypto3:amd64": [
+      "1.22.1-2ubuntu4.3",
+      "1.22.1-2ubuntu4.4"
+    ],
+    "libkrb5-3:amd64": [
+      "1.22.1-2ubuntu4.3",
+      "1.22.1-2ubuntu4.4"
+    ],
+    "libkrb5support0:amd64": [
+      "1.22.1-2ubuntu4.3",
+      "1.22.1-2ubuntu4.4"
+    ],
+    "locales:all": [
+      "2.43-2ubuntu2.8",
+      "2.43-2ubuntu2.9"
+    ]
+  },
+  "changedNoticePaths": []
+}

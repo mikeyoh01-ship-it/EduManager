@@ -59,7 +59,7 @@ public class CourseRunController {
             throw new org.springframework.security.access.AccessDeniedException("Missing ledger download permission");
         }
         csv.export(actor, GridReport.COURSE_RUN, organizationId == null ? null : "ORGANIZATION_HISTORY",
-                columns, response, (page, size) -> list(actor, year, season, keyword, page, size, settlementDelayedOnly, mine, issue, organizationId, sort));
+                columns, response, (page, size) -> service.search(actor, year, season, keyword, page, size, true, settlementDelayedOnly, mine, issue, organizationId, sort));
     }
 
     @GetMapping
@@ -75,7 +75,7 @@ public class CourseRunController {
             @RequestParam(defaultValue = "") @Pattern(regexp = "|UNSETTLED|UNPAID|PAYMENT_MISMATCH|BOOK_MISMATCH") String issue,
             @RequestParam(required = false) UUID organizationId,
             @RequestParam(defaultValue = "businessYear,desc") String sort) {
-        return service.search(actor, year, season, keyword, page, size, settlementDelayedOnly, mine, issue, organizationId, sort);
+        return service.search(actor, year, season, keyword, page, size, false, settlementDelayedOnly, mine, issue, organizationId, sort);
     }
 
     @GetMapping("/options")

@@ -95,7 +95,7 @@ public class CourseRunService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiPageResponse<CourseRunSummary> search(EduUserPrincipal actor, Integer year, String season,
-            String keyword, int page, int size, boolean settlementDelayedOnly, boolean mine, String issue, UUID organizationId, String sort) {
+            String keyword, int page, int size, boolean export, boolean settlementDelayedOnly, boolean mine, String issue, UUID organizationId, String sort) {
         boolean global = hasGlobalAccess(actor);
         boolean finance = actor.hasPermission("COURSE_RUN", "READ_FINANCE");
         String source = issueSource(issue);
@@ -106,7 +106,7 @@ public class CourseRunService {
             throw new AccessDeniedException("Missing permission ORGANIZATION_HISTORY:READ");
         }
         String term = keyword == null ? "" : keyword.strip();
-        int limit = switch (size) { case 0 -> maxRows; case 20, 30, 50, 100 -> size; default -> 20; };
+        int limit = export ? size : switch (size) { case 0 -> maxRows; case 20, 30, 50, 100 -> size; default -> 20; };
         long count = mapper.count(actor.getId(), global, year, season, term, settlementDelayedOnly, mine, issue, organizationId);
         if (size == 0 && count > maxRows) throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "FULL_QUERY_LIMIT_EXCEEDED", "전체 조회 한도를 초과했습니다. 검색어 또는 페이지를 사용하세요.");

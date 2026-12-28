@@ -1,6 +1,40 @@
 # Bookworm 복귀 DB 패키지 대조
 
-2026-12-21 · 운영 전환 보류
+2026-12-24 · 운영 전환 보류
+
+## 12월 24일 DB 이미지 보관 보고서 재검증
+
+DB 후보 태그별로 Debian 12, Ubuntu 24.04, Ubuntu 26.04와 PostgreSQL 17의 버전을 검사한다. 12월 21일 Resolute 검토 태그도 CSV 생성 시 배포판 버전 정보를 보존한다.
+
+### 이미지 ID로 보관한 DB 검사
+
+SHA-256 이미지 ID로 조회할 때 PostgreSQL 서버 패키지가 있으면 예상 후보(`db-bookworm`, `db-noble`, `db-resolute-review`)를 종료 코드 앞에 지정한다. 후보를 지정하면 요약의 이미지 ID 일치 여부와 서버 패키지 존재 여부도 검사한다. 패키지가 누락된 보고서까지 검증하려면 DB 검사 시 항상 후보를 명시한다.
+
+12월 22일 Resolute 원본에서 다시 생성한 패키지 130행과 탐지 93행의 대조가 통과했다. 심각·높음·미분류는 0행이었다. 아래 명령은 저장소 루트에서 실행하며 Git에서 제외된 로컬 원본이 필요하다.
+
+```sh
+report=$(mktemp -d)
+python3 -B eduops_v31/ops/docker/export-image-review.py --targets "$report" output/security-v51/1218-artifact-check/resolute-1222/raw
+python3 -B eduops_v31/ops/github/check-security.py image "$report" sha256:f5f5c830878fcf37a24ccda006235e881df43f9a56feadc43802b73f195f208a db-resolute-review 0
+```
+
+원본이 없는 환경에서는 저장소 루트에서 아래 명령으로 합성 보고서를 검증할 수 있다. CSV 생성부터 판정까지 실행해 Ubuntu 패키지의 전체 버전이 유지되는지 확인한다. 중간 등급만 있으면 0, 높음 등급이 있으면 1, DB 후보를 지정했는데 서버 패키지가 누락되면 2를 기대한다.
+
+```sh
+python3 -B -m unittest discover -s eduops_v31/ops/github/tests -p test_security.py -k pinned_postgres
+```
+
+### 12월 18일과 21일 태그별 검사
+
+기존 CSV에는 패키지 버전의 배포판 정보가 빠져 있어 설치 버전과 직접 대조할 수 없었다. 로컬 Trivy 원본의 SHA-256을 확인하고 `export-image-review.py --targets`로 임시 CSV를 재생성해 대조했다. 신규 스캔은 수행하지 않았다.
+
+| 보관본 | 패키지 | 탐지 행 | 심각 | 높음 | 미분류 |
+|---|---:|---:|---:|---:|---:|
+| 12월 18일 Bookworm | 152 | 543 | 2 | 84 | 49 |
+| 12월 18일 Noble | 140 | 63 | 0 | 0 | 0 |
+| 12월 21일 Resolute | 130 | 93 | 0 | 0 | 0 |
+
+Bookworm의 차단 대상 86행은 공지 32개에 해당한다. 보관 보고서에 수정 버전이 기재된 행은 없었다.
 
 ## Ubuntu 26.04 복귀 후보 시험
 

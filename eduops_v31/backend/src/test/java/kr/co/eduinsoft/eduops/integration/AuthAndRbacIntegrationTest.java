@@ -3002,7 +3002,7 @@ class AuthAndRbacIntegrationTest {
             jdbcTemplate.update("""
                     INSERT INTO edu.course_run (organization_id, course_name, business_year, season_code, status, revenue)
                     SELECT ?, 'csv-' || lpad(n::text, 3, '0'), 2026, 'WINTER', 'CONFIRMED',
-                        CASE WHEN n = 1 THEN NULL ELSE 100 END FROM generate_series(1,101) n
+                        CASE WHEN n = 1 THEN NULL ELSE 100 END FROM generate_series(1,501) n
                     """, org);
             String path = "/api/course-runs/export";
             mockMvc.perform(get(path).session(viewer).param("columns", "courseName")).andExpect(status().isForbidden());
@@ -3060,12 +3060,13 @@ class AuthAndRbacIntegrationTest {
                             .param("columns", "courseName", "organizationName", "revenue").param("page", "2"))
                     .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
             var lines = result.getResponse().getContentAsString().lines().toList();
-            assertThat(lines).hasSize(105);
+            assertThat(lines).hasSize(505);
             assertThat(lines.getFirst()).isEqualTo("\uFEFF\"과정명\",\"기관\",\"매출\"");
-            assertThat(lines.get(1)).isEqualTo("\"csv-101\",\"'=csv-test\",\"100\"");
-            assertThat(lines.get(101)).isEqualTo("\"csv-001\",\"'=csv-test\",\"\"");
-            assertThat(lines.get(102)).contains("검색 결과 101건");
-            assertThat(lines.get(103)).isEqualTo("\"\",\"\",\"10000\"");
+            assertThat(lines.get(1)).isEqualTo("\"csv-501\",\"'=csv-test\",\"100\"");
+            assertThat(lines.get(500)).isEqualTo("\"csv-002\",\"'=csv-test\",\"100\"");
+            assertThat(lines.get(501)).isEqualTo("\"csv-001\",\"'=csv-test\",\"\"");
+            assertThat(lines.get(502)).contains("검색 결과 501건");
+            assertThat(lines.get(503)).isEqualTo("\"\",\"\",\"50000\"");
             assertThat(lines.getLast()).endsWith("\"미확인 1건\"");
             for (String[] menu : List.of(new String[]{"book-orders", "bookTitle"},
                     new String[]{"instructors", "skills"}, new String[]{"platform-contracts", "revenue"},
@@ -3078,7 +3079,7 @@ class AuthAndRbacIntegrationTest {
             }
             assertThat(jdbcTemplate.queryForObject("""
                     SELECT count(*) FROM edu.audit_event WHERE action = 'GRID_EXPORT' AND target_type = 'COURSE_RUN'
-                        AND safe_details->>'rowCount' = '101'
+                        AND safe_details->>'rowCount' = '501'
                     """, Integer.class)).isOne();
         } finally {
             jdbcTemplate.update("DELETE FROM edu.assignment WHERE instructor_id IN (?, ?)", firstTeacher, secondTeacher);

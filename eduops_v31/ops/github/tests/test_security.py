@@ -1,5 +1,6 @@
 import csv
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -17,6 +18,26 @@ SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
 
 
 class BaoInventory(unittest.TestCase):
+    def test_binary_only_report_rejected_even_when_counts_match(self):
+        check = runpy.run_path(str(SCRIPT))["check_image"]
+        source = SCRIPT.parents[3] / "output/security-v51/1222-openbao"
+        report = json.loads((source / "summary.json").read_bytes())
+        image = report[0]["images"][0]
+        image["targets"] = [t for t in image["targets"] if t["type"] == "gobinary"]
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            shutil.copyfile(source / "findings.csv", folder / "findings.csv")
+            with (source / "packages.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = [row for row in csv.DictReader(stream) if row["type"] == "gobinary"]
+            with (folder / "packages.csv").open("w", encoding="utf8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+            image["packages"] = len(rows)
+            (folder / "summary.json").write_text(json.dumps(report), encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "OpenBao OS inventory"):
+                check(folder, image["id"])
+
     def test_bao_rejects_misattributed_findings_even_when_counts_match(self):
         check = runpy.run_path(str(SCRIPT))["check_image"]
         source = SCRIPT.parents[3] / "output/security-v51/1222-openbao"
@@ -78,12 +99,16 @@ class BaoInventory(unittest.TestCase):
     def test_binary_inventory(self):
         check = runpy.run_path(str(SCRIPT.parent.parent / "docker" / "scan-images.py"))["require_bao_inventory"]
         valid = dict(Type="gobinary", Target="usr/bin/bao", Packages=[{"Name": "stdlib"}])
-        check([valid])
-        check([dict(valid, Target="/usr/bin/bao")])
+        system = dict(Class="os-pkgs", Type="alpine", Packages=[{"Name": "musl"}])
+        check([system, valid], "alpine")
+        check([system, dict(valid, Target="/usr/bin/bao")], "alpine")
+        for missing in ([], [dict(system, Packages=[])], [dict(system, Type="debian")]):
+            with self.assertRaisesRegex(ValueError, "OpenBao OS inventory"):
+                check([valid, *missing], "alpine")
         for invalid in (dict(valid, Target="usr/bin/helper"), dict(valid, Packages=[]),
                         dict(valid, Type="alpine")):
             with self.assertRaises(ValueError):
-                check([invalid])
+                check([system, invalid], "alpine")
 
 
 class SecurityChecks(unittest.TestCase):
@@ -225,6 +250,15 @@ class SecurityChecks(unittest.TestCase):
                     check(self.folder, tag)
             path.write_bytes(before)
 
+    def test_dependency_reports_have_stable_bytes(self):
+        write = runpy.run_path(str(SCRIPT.parents[1] / "review-dependencies.py"))["write_report"]
+        path = self.folder / "report.json"
+        data = {"z": 1, "a": 2}
+        write(path, data)
+        self.assertEqual(path.read_bytes(), b'{\n  "z": 1,\n  "a": 2\n}')
+        write(path, data, sort_keys=True)
+        self.assertEqual(path.read_bytes(), b'{\n  "a": 2,\n  "z": 1\n}')
+
     def test_debian_package_version(self):
         export = SCRIPT.parents[1] / "docker" / "export-image-review.py"
         version = runpy.run_path(str(export))["package_version"]
@@ -233,12 +267,87 @@ class SecurityChecks(unittest.TestCase):
         self.assertEqual(version(dict(package, Epoch=0), "debian"), "4.17.4-2ubuntu3.2")
         self.assertEqual(version({"Version": "17.12"}, "debian"), "17.12")
 
+    def test_postgres_release_and_server_version(self):
+        check = runpy.run_path(str(SCRIPT))["check_image"]
+        for tag, family, release, other in [
+            ("eduops-db-bookworm:ci-test", "debian", "12.15", "13.0"),
+            ("eduops-db-noble:ci-test", "ubuntu", "24.04", "26.04"),
+            ("eduops-db-resolute-review:ci-test", "ubuntu", "26.04", "24.04"),
+            ("eduops-db:resolute-review-1221", "ubuntu", "26.04", "24.04"),
+        ]:
+            (self.folder / "findings.csv").write_text(
+                "image,severity,advisory,package,installed,fixed,type,target\n", encoding="utf8")
+            valid = (release, "17.12-1")
+            for os_name, version in [valid, (other, "17.12"), (release, "16.12"), (release, "170.1")]:
+                self.write("summary.json", [{"complete": True, "images": [
+                    dict(image=tag, packages=1, severity={}, withFix={},
+                         os={"Family": family, "Name": os_name})]}])
+                (self.folder / "packages.csv").write_text(
+                    "image,package,version,arch,licenses,type,target\n"
+                    f"{tag},postgresql-17,{version},amd64,,{family},root\n", encoding="utf8")
+                with self.subTest(tag=tag, os=os_name, version=version):
+                    if (os_name, version) == valid:
+                        self.assertFalse(check(self.folder, tag))
+                    else:
+                        with self.assertRaisesRegex(ValueError, "PostgreSQL"):
+                            check(self.folder, tag)
+
+    def test_pinned_postgres_export_and_check_cli(self):
+        export = SCRIPT.parents[1] / "docker" / "export-image-review.py"
+        report = self.folder / "report"
+        tag = "sha256:" + "a" * 64
+        server = dict(Name="postgresql-17", Version="17.12", Release="1")
+        library = dict(Name="example-lib", Epoch=1, Version="2.3", Release="4ubuntu1")
+        for severity, packages, status, expected in [
+            ("MEDIUM", [server, library], 0, 0),
+            ("HIGH", [server, library], 1, 1),
+            (None, [library], 0, 2),
+        ]:
+            with self.subTest(severity=severity, expected=expected):
+                findings = [dict(Severity=severity, VulnerabilityID="TEST-001",
+                                 PkgName=library["Name"], InstalledVersion="1:2.3-4ubuntu1")] if severity else []
+                target = dict(Type="ubuntu", Target="root", Packages=packages, Vulnerabilities=findings)
+                self.write("raw.json", {"Results": [target]})
+                image = dict(image=tag, id=tag, packages=len(packages), report="raw.json",
+                             sha256=hashlib.sha256((self.folder / "raw.json").read_bytes()).hexdigest(),
+                             os={"Family": "ubuntu", "Name": "26.04"},
+                             severity={severity: 1} if severity else {}, withFix={})
+                self.write("summary.json", {"complete": True, "images": [image]})
+                subprocess.run([sys.executable, str(export), "--targets", str(report), str(self.folder)],
+                               check=True, capture_output=True)
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPT), "image", str(report), tag, "db-resolute-review", str(status)],
+                    env={**os.environ, "GITHUB_STEP_SUMMARY": ""}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
+    def test_pinned_postgres_requires_matching_candidate_and_image_id(self):
+        main = runpy.run_path(str(SCRIPT))["main"]
+        tag = "sha256:" + "a" * 64
+        image = dict(image=tag, id=tag, packages=1, severity={}, withFix={},
+                     os={"Family": "ubuntu", "Name": "26.04"})
+        (self.folder / "packages.csv").write_text(
+            "image,package,version,arch,licenses,type,target\n"
+            f"{tag},postgresql-17,17.12-1,amd64,,ubuntu,root\n", encoding="utf8")
+        (self.folder / "findings.csv").write_text(
+            "image,severity,advisory,package,installed,fixed,type,target\n", encoding="utf8")
+        self.write("summary.json", [{"complete": True, "images": [image]}])
+        args = ["image", str(self.folder), tag]
+        for candidate in ([], ["db-noble"], ["unknown"]):
+            with self.subTest(candidate=candidate), self.assertRaises(ValueError):
+                main([*args, *candidate, "0"])
+        valid = [*args, "db-resolute-review", "0"]
+        self.assertEqual(main(valid), 0)
+        image["id"] = "sha256:" + "b" * 64
+        self.write("summary.json", [{"complete": True, "images": [image]}])
+        with self.assertRaises(ValueError):
+            main(valid)
+
     def test_postgres_inventory(self):
         check = runpy.run_path(str(SCRIPT))["check_image"]
         tag = "eduops-db-bookworm:ci-test"
         self.write("summary.json", [{"complete": True, "images": [
             dict(image=tag, packages=1, severity={"MEDIUM": 1}, withFix={},
-                 os={"Family": "debian"})]}])
+                 os={"Family": "debian", "Name": "12.15"})]}])
         (self.folder / "packages.csv").write_text(
             "image,package,version,arch,licenses,type,target\n"
             f"{tag},postgresql-17,17.12-1,amd64,,debian,root\n", encoding="utf8")

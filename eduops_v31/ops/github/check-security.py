@@ -114,7 +114,7 @@ def summarize_bao(packages, findings):
                 f"blocking rows {len(rows)}, with a listed fix {fixed}.")
 
 
-def check_image(folder, tag):
+def check_image(folder, tag, candidate=None):
     report, = json.loads((folder / "summary.json").read_bytes())
     item, = report["images"]
     require(report["complete"] is True and item["image"] == tag and item["packages"] > 0,
@@ -140,26 +140,48 @@ def check_image(folder, tag):
             and not counts.keys() - {"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"},
             "Image inventory or advisory counts disagree")
     targets = item.get("targets", [])
-    postgres = tag.startswith(("eduops-db-bookworm:", "eduops-db-noble:", "eduops-db-resolute-review:"))
+    repository = tag.partition(":")[0]
+    if candidate is not None:
+        require(re.fullmatch(r"sha256:[0-9a-f]{64}", tag) and item.get("id") == tag,
+                "Expected matching pinned PostgreSQL image ID")
+        repository = "eduops-" + candidate
+    elif tag.startswith("sha256:"):
+        require(not any(re.fullmatch(r"postgresql-[0-9]+", row["package"]) for row in packages),
+                "Specify the expected PostgreSQL candidate for a pinned image")
+    db_release = {
+        "eduops-db-bookworm": ("debian", "12"),
+        "eduops-db-noble": ("ubuntu", "24.04"),
+        "eduops-db-resolute-review": ("ubuntu", "26.04"),
+    }.get(repository)
+    require(candidate is None or db_release is not None, "Unknown PostgreSQL candidate")
+    if tag.startswith("eduops-db:resolute-review-"):
+        db_release = ("ubuntu", "26.04")
+    postgres = db_release is not None
     clamav = tag.startswith(("clamav/clamav:", "eduops-clamav:"))
     bao = tag.startswith("eduops-bao:ci-") or any(map(bao_binary, targets + packages + findings))
     product = "ClamAV" if clamav else "PostgreSQL" if postgres else "OpenBao"
     if postgres or clamav:
-        family = "alpine" if clamav else "ubuntu"
-        if tag.startswith("eduops-db-bookworm:"):
-            family = "debian"
+        family = "alpine" if clamav else db_release[0]
         require(item["os"]["Family"] == family
                 and all(row.get("type") == family and row.get("target", "").strip()
                         and row["version"].strip() for row in packages)
                 and len({row["target"] for row in packages}) == 1,
                 f"Invalid {product} OS inventory")
     if postgres:
-        require(any(row["package"] == "postgresql-17" for row in packages),
-                "Missing PostgreSQL 17 package")
+        release = db_release[1]
+        require(re.fullmatch(re.escape(release) + r"(?:\.[0-9]+)*", item["os"].get("Name", "")),
+                f"Unexpected PostgreSQL OS release, expected {family} {release}")
+        servers = [row["version"] for row in packages if row["package"] == "postgresql-17"]
+        require(servers and all(re.fullmatch(r"(?:[0-9]+:)?17\.[0-9]+(?:[-+~].+)?", v) for v in servers),
+                "Missing or inconsistent PostgreSQL 17 package")
     if bao:
         actual = Counter((row.get("type"), row.get("target")) for row in packages)
         expected = {(row["type"], row["target"]): row["packages"] for row in targets}
         require(len(expected) == len(targets) and actual == expected, "OpenBao target counts disagree")
+        family = item.get("os", {}).get("Family")
+        require(family and family != "gobinary" and any(
+            row["type"] == family and row["target"].strip() and row["version"].strip()
+            for row in packages), "Missing OpenBao OS inventory")
     if bao or postgres or clamav:
         inventory = {(row["type"], row["target"], row["package"], row["version"])
                      for row in packages}
@@ -183,8 +205,9 @@ def main(args):
     kind, path, *extra, status = args
     folder = Path(path)
     if kind == "image":
-        tag, = extra
-        blocked = check_image(folder, tag)
+        tag, *candidate = extra
+        require(len(candidate) <= 1, "Unexpected image arguments")
+        blocked = check_image(folder, tag, *candidate)
     elif kind == "npm":
         blocked = check_npm(json.loads((folder / "npm-audit.json").read_bytes()))
     elif kind == "maven":

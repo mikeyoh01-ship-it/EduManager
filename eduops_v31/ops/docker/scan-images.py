@@ -17,7 +17,10 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True, encoding="utf8").strip()
 
 
-def require_bao_inventory(results):
+def require_bao_inventory(results, family):
+    if not family or not any(r.get("Class") == "os-pkgs" and r.get("Type") == family
+                             and r.get("Packages") for r in results):
+        raise ValueError("Missing OpenBao OS inventory")
     for result in results:
         if (result.get("Type") == "gobinary"
                 and result.get("Target", "").lstrip("/") == "usr/bin/bao"
@@ -50,7 +53,7 @@ def inspect_image(ref, out, cache, libraries, require_bao=False):
     if libraries and not any(r.get("Type") == "gobinary" and r.get("Packages") for r in report["Results"]):
         raise ValueError(f"No Go binary inventory for {ref}")
     if require_bao:
-        require_bao_inventory(report["Results"])
+        require_bao_inventory(report["Results"], report["Metadata"].get("OS", {}).get("Family"))
     findings = [v for r in report["Results"] for v in r.get("Vulnerabilities", [])]
     file = out / (identity.split(":")[1] + ".json")
     file.write_bytes(data.encode())
