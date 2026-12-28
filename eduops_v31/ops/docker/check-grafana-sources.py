@@ -10,6 +10,16 @@ def records(value):
     return value
 
 
+def alert_rules(export):
+    if isinstance(export, list):
+        return records(export)
+    if (not isinstance(export, dict) or export.get("apiVersion") != 1
+            or "rules" in export):
+        raise ValueError
+    return [rule for group in records(export.get("groups"))
+            for rule in records(group.get("rules"))]
+
+
 def check(sources, dashboards, alerts):
     uids = {}
     names = {}
@@ -68,8 +78,16 @@ def check(sources, dashboards, alerts):
         if not isinstance(model, dict) or not isinstance(model.get("panels"), list):
             raise ValueError
         records(model["panels"])
-        inspect(model, f"dashboard[{index}]")
-    for index, rule in enumerate(records(alerts)):
+        location = f"dashboard[{index}]"
+        for section in ("templating", "annotations"):
+            settings = model.get(section, {})
+            if not isinstance(settings, dict):
+                raise ValueError
+            for entry in records(settings.get("list", [])):
+                if (section == "annotations" or entry.get("type") in ("query", "adhoc")) and "datasource" not in entry:
+                    issues.append(f"{location}: implicit {section} datasource")
+        inspect(model, location)
+    for index, rule in enumerate(alert_rules(alerts)):
         if not records(rule.get("data")):
             raise ValueError
         for query in rule["data"]:
@@ -91,7 +109,7 @@ def main():
 
     try:
         sources = load(args.sources)
-        alerts = load(args.alerts)
+        alerts = alert_rules(load(args.alerts))
         issues = check(sources, [load(p) for p in args.dashboards], alerts)
     except (OSError, ValueError, TypeError, RecursionError):
         parser.error("Unreadable or unsupported export. Check JSON format and unique datasource IDs.")

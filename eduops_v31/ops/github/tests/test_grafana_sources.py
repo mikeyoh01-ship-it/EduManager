@@ -13,6 +13,28 @@ SOURCES = [{"uid": "p", "name": "Metrics", "type": "prometheus"}]
 
 
 class GrafanaSources(unittest.TestCase):
+    def test_grouped_alerts_include_later_groups_and_keep_indices(self):
+        rules = {"apiVersion": 1, "groups": [
+            {"rules": [{"data": [{"datasourceUid": "p"}]}]},
+            {"rules": [{"data": [{"datasourceUid": "missing"}]}]},
+        ]}
+        errors = check(SOURCES, [], rules)
+        self.assertEqual(errors, ["alert[1]: unsupported or unresolved datasourceUid"])
+        for invalid in ({"groups": []}, {"apiVersion": 1, "groups": [{}]},
+                        {"apiVersion": 1, "groups": [], "rules": [{}]}):
+            with self.assertRaises(ValueError):
+                check(SOURCES, [], invalid)
+
+    def test_implicit_variable_and_annotation_sources_need_review(self):
+        for section, item in (("templating", {"type": "query"}),
+                              ("annotations", {"type": "tags"})):
+            model = {"panels": [], section: {"list": [item]}}
+            self.assertTrue(check(SOURCES, [model], []))
+            item["datasource"] = {"type": "prometheus", "uid": "p"}
+            self.assertEqual(check(SOURCES, [model], []), [])
+        model = {"panels": [], "templating": {"list": [{"type": "constant"}]}}
+        self.assertEqual(check(SOURCES, [model], []), [])
+
     def test_cli_status_and_redaction(self):
         with tempfile.TemporaryDirectory() as folder:
             sources, rules, dashboard = (Path(folder) / name for name in ("sources", "rules", "dashboard"))

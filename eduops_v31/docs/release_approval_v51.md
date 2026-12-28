@@ -52,6 +52,8 @@ docker build -f eduops_v31/ops/docker/Dockerfile.grafana-prometheus-review -t ed
 
 #### 운영 데이터 소스 의존성 확인
 
+알림은 평면 규칙 배열과 `apiVersion: 1`인 JSON의 `groups[].rules[]` 구조를 지원한다. 그룹 형식에서 `alert[1]`은 모든 그룹을 파일 순서로 펼쳤을 때 두 번째 규칙이다. 한 파일에는 한 조직의 규칙만 포함한다. 쿼리 변수, 임시 필터 변수와 주석에서 데이터 소스가 생략된 경우 기본 연결을 수동으로 확인한다.
+
 [Compose](../ops/docker/compose.yaml)는 Grafana 상태를 `grafdata` 볼륨에 보관한다. 저장소의 시험용 YAML만으로 운영 대시보드 사용 현황을 확인할 수 없다. 운영 볼륨과 실제 내보내기 자료는 이번 시험에서 조회하지 않았다.
 
 조직별로 동일 시점에 내보낸 로컬 JSON을 [오프라인 검사 도구](../ops/docker/check-grafana-sources.py)에 전달한다. 자료는 저장소 밖에 보관한다. 데이터 소스는 `uid`, `name`, `type`을 가진 객체 배열, 알림은 각 규칙의 `data` 배열에 `datasourceUid`가 있는 규칙 배열을 사용한다. 알림이 없음을 확인한 경우만 빈 배열을 쓴다. 대시보드는 `panels`가 있는 클래식 모델 또는 이를 `dashboard`로 감싼 JSON 파일을 모두 나열한다.
