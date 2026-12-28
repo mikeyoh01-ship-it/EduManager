@@ -88,6 +88,14 @@ jobs:
         run: |
           docker pull postgres:17-bookworm
           pwsh -NoProfile -File ops/docker/verify-upgrade.ps1
+      - name: Verify synthetic renewal assignments and payment exports
+        run: |
+          python3 -B ops/docker/verify-renewal-delivery.py --db-image postgres:17-bookworm
+          python3 -B ops/docker/verify-payment-evidence.py --db-image postgres:17-bookworm
+      - name: Check payment snapshot CLI failure and retry with psql
+        run: |
+          docker pull python:3.12-bookworm
+          python3 -B ops/docker/verify-payment-snapshot-cli.py
       - name: Validate deployment configurations and preflight guards
         run: bash ops/github/verify-compose.sh
       - name: Test recovery objective boundaries and timestamp ordering

@@ -1,4 +1,5 @@
 """Smoke-test the psql export with V28 review constraints and a synthetic ledger."""
+import argparse
 import csv
 import hashlib
 import json
@@ -69,6 +70,10 @@ def fixture_cases():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db-image", default="eduops-db-noble:review-1228",
+                        choices=("eduops-db-noble:review-1228", "postgres:17-bookworm"))
+    args = parser.parse_args()
     cases = fixture_cases()
     with tempfile.TemporaryDirectory() as folder:
         mapping = Path(folder) / "cases.json"
@@ -86,7 +91,7 @@ def main():
     cat ledger.csv
     """
     command = ["docker", "run", "--rm", "--pull=never", "--network", "none", "-i",
-               "--user", "postgres", "--entrypoint", "bash", "eduops-db-noble:review-1228", "-c", script]
+               "--user", "postgres", "--entrypoint", "bash", args.db_image, "-c", script]
     for changes, issues in [("", []), (DRIFT, [
         "T01: ledger differs in otherAmount", "T02: review differs in incomeTax",
         "T02: review differs in netExpected", "T05: missing review"])]:

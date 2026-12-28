@@ -336,6 +336,16 @@ python -B "$ops/check-payment-evidence.py" --review-history expected.csv review.
 
 #### 06-A 합성 자료 추출부터 대조까지 재현
 
+GitHub CI의 `deployment-checks`는 `postgres:17-bookworm`과 `python:3.12-bookworm`을 준비한 뒤 아래 세 시험을 실행한다. 같은 조건으로 재현하려면 두 이미지를 내려받고 `eduops_v31`에서 실행한다. 앞의 두 명령에서 `--db-image`를 생략하면 기존 Noble 검토용 이미지를 사용한다.
+
+```bash
+python3 -B ops/docker/verify-renewal-delivery.py --db-image postgres:17-bookworm
+python3 -B ops/docker/verify-payment-evidence.py --db-image postgres:17-bookworm
+python3 -B ops/docker/verify-payment-snapshot-cli.py
+```
+
+첫 시험은 갱신 업무의 기한별 배정을 대조한다. 나머지 두 시험은 지급 자료 대조와 추출 실패 후 재시도를 검증한다. 모두 합성 자료를 사용하므로 실제 담당자 수신과 세무 정책 승인 여부는 별도로 확인한다.
+
 로컬에 `eduops-db-noble:review-1228` 이미지가 있는 환경에서 저장소 루트 기준으로 `python -B eduops_v31/ops/docker/verify-payment-evidence.py`를 실행한다. 외부 네트워크와 호스트 볼륨을 연결하지 않은 임시 PostgreSQL에서 추출한 검토 이력과 원장 CSV를 변환 없이 대조 도구에 전달한다. [고정 기대값 10건](../ops/docker/payment-evidence-synthetic.csv)은 지급 유형 5종, 가상 경계 직전·일치·직후 3건, 실비 포함·제외 2건이다.
 
 | 시험 | 확인 결과 |

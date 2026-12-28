@@ -1,4 +1,5 @@
 """Check the aggregate renewal report in a disposable PostgreSQL instance."""
+import argparse
 from pathlib import Path
 import subprocess
 import time
@@ -31,9 +32,13 @@ FROM (VALUES
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db-image", default="eduops-db-noble:review-1228",
+                        choices=("eduops-db-noble:review-1228", "postgres:17-bookworm"))
+    args = parser.parse_args()
     container = subprocess.check_output([
         "docker", "run", "--rm", "--pull=never", "--network", "none", "-d",
-        "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "eduops-db-noble:review-1228",
+        "-e", "POSTGRES_HOST_AUTH_METHOD=trust", args.db_image,
         "postgres", "-c", "listen_addresses="
     ], text=True).strip()
     try:
