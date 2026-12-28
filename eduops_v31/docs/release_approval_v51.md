@@ -1,6 +1,12 @@
 # V51 운영 배포 승인 체크리스트
 
-2026-12-24 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+2026-12-28 · **운영 반영 보류** · 승인자 및 배포 일시 미정
+
+## 12월 28일 기본 앱 이미지 OS 재검사
+
+Trivy DB 갱신 후 12월 24일과 동일한 `eduops-backend:review-1224`의 [OS 패키지 140개](../../output/security-v51/1228-app/report/packages.csv)를 검사했다. [검사 요약](../../output/security-v51/1228-app/report/summary.json) 기준 Critical·High 각 0건, Medium 67건, Low 11건이다. 건수는 공지와 패키지 조합으로 집계했다.
+
+[상세 결과](../../output/security-v51/1228-app/report/findings.csv)에서 수정 버전이 표시된 항목은 libexpat1(CVE-2026-154165) 1건이다. 다음 빌드에서 2.7.4-1ubuntu0.5를 2.7.4-1ubuntu0.6 이상으로 갱신하고 재검사한다. 이번 검사 범위에서 CVE-2026-150246은 검출되지 않았다. DB 이미지와 앱 라이브러리는 검사 범위에서 제외했다. 소스 제공 조건 검토는 남아 있다.
 
 ## 12월 24일 기본 앱 이미지 재빌드와 OS·JRE 고지 검증
 
