@@ -60,12 +60,16 @@ FROM edu.instructor_payment_tax_review WHERE payment_id=md5('T02')::uuid;
 """
 
 
-def main():
+def fixture_cases():
     # Match the deterministic synthetic payment IDs created by the SQL fixture.
     with EXPECTED.open(encoding="utf-8-sig", newline="") as stream:
         codes = [row["case"] for row in csv.DictReader(stream)]
-    cases = [{"code": code, "payment": hashlib.md5(code.encode(), usedforsecurity=False).hexdigest()}
-             for code in codes]
+    return [{"code": code, "payment": hashlib.md5(code.encode(), usedforsecurity=False).hexdigest()}
+            for code in codes]
+
+
+def main():
+    cases = fixture_cases()
     with tempfile.TemporaryDirectory() as folder:
         mapping = Path(folder) / "cases.json"
         mapping.write_text(json.dumps(cases), encoding="utf-8")
