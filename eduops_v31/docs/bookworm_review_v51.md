@@ -45,7 +45,29 @@ $images = @{
 ./eduops_v31/ops/docker/verify-images.ps1 @images -ApiOnly -RestoreReview -TaxReview
 ```
 
-이번 시험은 복원 후 업무 처리 능력을 검증했다. 복원 전 지급·갱신 이력의 보존은 별도 검증 범위다. 운영 DB와 Bookworm 복귀 설정은 유지한다.
+위 시험은 복원 후 업무 처리 능력을 검증했다. 운영 DB와 Bookworm 복귀 설정은 유지한다.
+
+### Noble에서 생성한 업무 이력의 Resolute 복원 검증
+
+별도의 격리 시험에서 Noble에 먼저 합성 업무를 생성하고 앱을 중지했다. 새 Resolute 클러스터로 논리 복원한 뒤 대상 테이블마다 행 수와 전체 행의 SHA-256을 비교했다. DB 안에서 UTC로 시각을 통일하고 각 행을 JSONB 텍스트로 변환한 후 UTF-8 바이트 순으로 정렬했다. 비교 결과에 원본 행을 출력하지 않는다.
+
+| 시험 | 대조한 테이블 | 복원 후 검사 결과 |
+|---|---|---|
+| 갱신 | 계약, 업무, 사용자, 감사 이력 4개 | 모두 일치. 갱신 업무 6건의 기한·담당자·상태와 완료 감사 기록 확인 |
+| 지급 | 지급, 세무 검토, 상태 전환, 이체 확인·취소, 신고·납부 원장과 이벤트, 사용자, 감사 이력 9개 | 모두 일치. 지급 9건과 신고·납부 2건의 원장 및 감사 기록 확인 |
+
+앞 절의 `$images`를 설정한 뒤 다음 명령으로 재현한다. `-AfterWorkloadDbImage`는 업무 처리 **후** 복원할 대상을 지정한다. 여기서는 `-RestoreReview`를 사용하지 않는다.
+
+```powershell
+$preserve = $images.Clone()
+$preserve.AfterWorkloadDbImage = $preserve.DbImage
+$preserve.DbImage = $preserve.RestoreSourceImage
+$preserve.Remove('RestoreSourceImage')
+./eduops_v31/ops/docker/verify-images.ps1 @preserve -ApiOnly -RenewalReview
+./eduops_v31/ops/docker/verify-images.ps1 @preserve -ApiOnly -TaxReview
+```
+
+전체 행을 메모리에 모아 비교하므로 소규모 합성 자료 전용이다. 운영 데이터와 실사용자 접근, 외부 키·첨부파일은 이 시험에 포함하지 않는다.
 
 ## 12월 28일 PostgreSQL 17.12 후보 재빌드와 논리 복원
 

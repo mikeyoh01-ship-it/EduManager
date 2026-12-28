@@ -6,9 +6,13 @@ param([string]$AppImage='eduops-app:qa-v51', [string]$WebImage='eduops-web:qa-v5
       [switch]$BrowserReview, [switch]$HttpsReview, [switch]$QuickSession, [switch]$RoleReview,
       [switch]$BusinessReview, [switch]$PaymentReview, [switch]$TaxReview, [switch]$RenewalReview, [switch]$ApiOnly,
       [switch]$RollbackReview,
+      [ValidateNotNullOrEmpty()][string]$AfterWorkloadDbImage,
       [ValidateNotNullOrEmpty()][string]$RestoreSourceImage='eduops-db:review-v51-1216',
       [ValidateNotNullOrEmpty()][string]$GrafanaImage='eduops-grafana:review-v51-1215')
 $ErrorActionPreference = 'Stop'
+if ($AfterWorkloadDbImage -and (!$ApiOnly -or !($TaxReview -or $RenewalReview) -or $Monitoring)) {
+    throw 'AfterWorkloadDbImage requires an API-only tax or renewal review.'
+}
 if ($RollbackReview -and ($Monitoring -or $MigrationReview -or $RestoreReview -or $BrowserReview -or $HttpsReview -or $QuickSession -or $RoleReview -or $BusinessReview -or $PaymentReview -or $TaxReview -or $RenewalReview -or $ApiOnly)) {
     throw 'Run RollbackReview separately.'
 }
@@ -76,6 +80,36 @@ echo 'EduOps.Test:0:*:4544554f50535f46495854555245' >/tmp/fixture/eduops.ndb
 printf '%s\n' 'TCPSocket 3310' 'TCPAddr 127.0.0.1' 'DatabaseDirectory /tmp/fixture' 'Foreground yes' >/tmp/clamd.conf
 exec clamd --config-file=/tmp/clamd.conf
 '@
+function Test-WorkloadRestore([string]$CheckSql, [string[]]$Tables) {
+    # Only compare counts and digests outside the isolated databases.
+    $parts = foreach ($table in $Tables) {
+        @"
+SELECT '$table', count(*),
+       encode(sha256(convert_to(COALESCE(string_agg(row_data, E'\n'
+           ORDER BY convert_to(row_data, 'UTF8')), ''), 'UTF8')), 'hex')
+FROM (SELECT to_jsonb(t)::text AS row_data FROM edu.$table t) rows_for_digest
+"@
+    }
+    $query = "SET TIME ZONE 'UTC'; " + ($parts -join ' UNION ALL ') + ' ORDER BY 1'
+    $psqlArgs = @('psql','-U','postgres','-d','eduops','-XqAt','-v','ON_ERROR_STOP=1','-c')
+    $target = $null
+    try {
+        $target = Invoke-ImageCheck run --rm --pull=never -d --network $network -v /drill -v /run/eduops-secrets -e POSTGRES_PASSWORD=fixture-only $AfterWorkloadDbImage
+        Invoke-ImageCheck exec $target bash -ec $setup.Replace("`r",'')
+        $before = @(Invoke-ImageCheck exec $db @psqlArgs $query)
+        Invoke-ImageCheck exec $target bash -ec 'set -o pipefail; PGPASSWORD=fixture-only pg_dump -U postgres -h app -Fc eduops | pg_restore -U postgres --exit-on-error --single-transaction -d eduops'
+        $after = @(Invoke-ImageCheck exec $target @psqlArgs $query)
+        if ($before.Count -ne $Tables.Count -or (Compare-Object $before $after -CaseSensitive)) {
+            throw 'Workload table counts or row digests changed after logical restore.'
+        }
+        if ((Invoke-ImageCheck exec $target @psqlArgs $CheckSql) -ne 't') {
+            throw 'Restored workload or audit history failed validation.'
+        }
+        Write-Output "Restored workload and audit verified across $($Tables.Count) tables."
+    } finally {
+        if ($target) { docker stop -t 3 $target | Out-Null }
+    }
+}
 $network = $db = $bao = $web = $app = $scanner = $holder = $sourceDb = $null
 $batchVolume = $historyVolume = $browserNetwork = $tlsVolume = $null
 try {
@@ -258,6 +292,11 @@ ROLLBACK;
                 $verified = Invoke-ImageCheck @psql -c $checkRenewals
                 if ($verified -ne 't') { throw 'Unexpected renewal notices, owners, due dates or audit history.' }
                 Write-Output 'Renewal schedule, checklist delivery, handover and audit passed.'
+                if ($AfterWorkloadDbImage) {
+                    Invoke-ImageCheck stop -t 3 $app | Out-Null
+                    $app = $null
+                    Test-WorkloadRestore $checkRenewals @('platform_contract','task','employee_user','audit_event')
+                }
                 return
             }
             $roleData = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/role-fixtures.sql"
@@ -274,6 +313,14 @@ ROLLBACK;
                         $verified = Invoke-ImageCheck exec $db psql -U postgres -d eduops -XAt -v ON_ERROR_STOP=1 -c $ledger
                         if ($verified -ne 't') { throw 'Tax review ledger or audit mismatch.' }
                         Write-Output 'Tax ledger and audit matched.'
+                        if ($AfterWorkloadDbImage) {
+                            Invoke-ImageCheck stop -t 3 $app | Out-Null
+                            $app = $null
+                            Test-WorkloadRestore $ledger @('instructor_payment','instructor_payment_tax_review',
+                                'instructor_payment_transition','instructor_transfer_confirmation',
+                                'instructor_transfer_reversal','tax_remittance','instructor_remittance_event',
+                                'employee_user','audit_event')
+                        }
                         if ($ApiOnly) { return }
                         node "$PSScriptRoot/check-browser.cjs" "https://$origin" tax @tlsArgs
                         if ($LASTEXITCODE) { throw 'Tax browser checks failed.' }

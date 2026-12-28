@@ -144,6 +144,18 @@ jobs:
         id: resolute
         if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
         run: docker build -f ops/docker/Dockerfile.db-resolute-review -t eduops-db:resolute-restore .
+      - name: Verify existing Noble renewal and audit rows survive Resolute restore
+        if: ${{ !cancelled() && steps.resolute.outcome == 'success' }}
+        run: |
+          pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RenewalReview \
+            -DbImage eduops-db:noble-transfer -AfterWorkloadDbImage eduops-db:resolute-restore \
+            -ClamImage eduops-clamav:qa-v51 -BaoImage eduops-bao:qa-v51
+      - name: Verify existing Noble payment and audit rows survive Resolute restore
+        if: ${{ !cancelled() && steps.resolute.outcome == 'success' }}
+        run: |
+          pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -TaxReview \
+            -DbImage eduops-db:noble-transfer -AfterWorkloadDbImage eduops-db:resolute-restore \
+            -ClamImage eduops-clamav:qa-v51 -BaoImage eduops-bao:qa-v51
       - name: Check renewal handover after Noble to Resolute restore
         if: ${{ !cancelled() && steps.resolute.outcome == 'success' }}
         run: |
