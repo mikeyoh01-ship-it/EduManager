@@ -39,7 +39,10 @@ if ($QuickSession -and !$HttpsReview) { throw 'QuickSession requires HttpsReview
 if ($HttpsReview) { $BrowserReview = $true }
 if ($BrowserReview) { $MigrationReview = $true }
 if ($RestoreReview) {
-    if ($MigrationReview -or $Monitoring -or $RoleReview) { throw 'Run RestoreReview separately.' }
+    $restoreWorkload = $ApiOnly -and ($TaxReview -or $RenewalReview)
+    if ($MigrationReview -or $Monitoring -or ($RoleReview -and !$restoreWorkload)) {
+        throw 'RestoreReview supports only standalone checks or API-only tax or renewal checks.'
+    }
     $MigrationReview = !$ApiOnly
 }
 function Invoke-ImageCheck {
@@ -210,19 +213,20 @@ ROLLBACK;
             if (!$json) { throw 'Missing restored API responses.' }
             if ($ApiOnly) {
                 Write-Output 'Restored organization API pagination, search and ordering passed.'
+                if (!$restoreWorkload) { return }
+            } else {
+                $previousRows = $env:EDUOPS_RESTORED_ROWS
+                $env:EDUOPS_RESTORED_ROWS = $json
+                try {
+                    Push-Location "$PSScriptRoot/../../frontend"
+                    & npm.cmd run test:ci -- OrganizationMasterPanel.test.tsx --reporter=verbose
+                    if ($LASTEXITCODE) { throw 'Restored organization panel failed.' }
+                } finally {
+                    Pop-Location
+                    $env:EDUOPS_RESTORED_ROWS = $previousRows
+                }
                 return
             }
-            $previousRows = $env:EDUOPS_RESTORED_ROWS
-            $env:EDUOPS_RESTORED_ROWS = $json
-            try {
-                Push-Location "$PSScriptRoot/../../frontend"
-                & npm.cmd run test:ci -- OrganizationMasterPanel.test.tsx --reporter=verbose
-                if ($LASTEXITCODE) { throw 'Restored organization panel failed.' }
-            } finally {
-                Pop-Location
-                $env:EDUOPS_RESTORED_ROWS = $previousRows
-            }
-            return
         }
         if ($RoleReview) {
             $accounts = "WITH u AS (INSERT INTO edu.employee_user (id,login_id,display_name,password_hash,active,must_change_password) SELECT gen_random_uuid(),lower(code)||'qa',code||' Fixture','$hash',true,false FROM edu.role WHERE code IN ('ADMIN','STAFF','VIEWER','FINANCE','APPROVER','AUDITOR') RETURNING id,login_id) INSERT INTO edu.user_role(user_id,role_code) SELECT u.id,r.code FROM u JOIN edu.role r ON u.login_id=lower(r.code)||'qa'"

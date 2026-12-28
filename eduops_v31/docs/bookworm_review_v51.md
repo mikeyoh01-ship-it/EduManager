@@ -21,6 +21,32 @@ python -B eduops_v31/ops/resolute-notices.py output/security-v51/1228-resolute/r
 
 서로 다른 배포판 간에는 별도 클러스터에 논리 복원했다. Noble의 데이터 디렉터리나 물리 백업을 Resolute에서 직접 사용하지 않았다. Bookworm 복귀 설정은 유지했다.
 
+### Noble에서 Resolute로 복원한 후 업무 API 검증
+
+위 Resolute 이미지에 Noble의 V53 스키마와 합성 기관 27건을 논리 복원했다. [시험 스크립트](../ops/docker/verify-images.ps1)는 두 업무에 각각 새 클러스터를 사용한다. 기관 정렬 순서, Flyway 열 권한 거부, 실행 계정 DDL 제한과 Apache 경유 기관 검색·정렬·페이지 이동을 확인한 뒤 같은 복원 DB에서 업무 자료를 생성했다.
+
+| 복원 후 시험 | 확인 결과 |
+|---|---|
+| 계약 갱신 | 예약 작업으로 6건 생성. 담당자 변경 후 완료 이력 포함 4건 유지, 미완료 2건 인계. 범위 밖 계정의 조회 제한과 감사 기록 확인 |
+| 강사 지급 | 합성 지급 9건의 세무 검토와 신고·납부 2건의 동시 요청, 원장 및 감사 기록 대조 통과 |
+
+저장소 루트에서 로컬 시험 이미지가 준비된 경우 아래 명령을 실행한다. GitHub CI의 `business-api` 작업은 CI에서 빌드한 이미지로 같은 두 시나리오를 실행한다.
+
+```powershell
+$images = @{
+    RestoreSourceImage = 'eduops-db-noble:review-1228'
+    DbImage = 'eduops-db-resolute-review:review-1228'
+    AppImage = 'eduops-backend:metrics-1228'
+    WebImage = 'eduops-web:candidate-619d2ed-busybox'
+    ClamImage = 'eduops-clamav:review-1223'
+    BaoImage = '02d3c47ff969'
+}
+./eduops_v31/ops/docker/verify-images.ps1 @images -ApiOnly -RestoreReview -RenewalReview
+./eduops_v31/ops/docker/verify-images.ps1 @images -ApiOnly -RestoreReview -TaxReview
+```
+
+이번 시험은 복원 후 업무 처리 능력을 검증했다. 복원 전 지급·갱신 이력의 보존은 별도 검증 범위다. 운영 DB와 Bookworm 복귀 설정은 유지한다.
+
 ## 12월 28일 PostgreSQL 17.12 후보 재빌드와 논리 복원
 
 `eduops-db-noble:review-1228`과 `eduops-db-bookworm:review-1228`을 별도로 빌드했다. [패키지 변경](../../output/security-v51/1228-db/versions.json)은 Noble 12개, Bookworm 1개다. 두 이미지에서 pgBackRest가 2.60.1에서 2.60.2로 변경됐다. Noble은 glibc, Kerberos, Perl 계열 11개 패키지의 최소 버전을 빌드에서 검사한다.

@@ -140,6 +140,23 @@ jobs:
         if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
         run: pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -ClamImage eduops-clamav:qa-v51 -TaxReview -DbImage eduops-db:noble-transfer -BaoImage eduops-bao:qa-v51
 
+      - name: Build isolated Resolute restore candidate
+        id: resolute
+        if: ${{ !cancelled() && steps.noble.outcome == 'success' }}
+        run: docker build -f ops/docker/Dockerfile.db-resolute-review -t eduops-db:resolute-restore .
+      - name: Check renewal handover after Noble to Resolute restore
+        if: ${{ !cancelled() && steps.resolute.outcome == 'success' }}
+        run: |
+          pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RestoreReview -RenewalReview \
+            -RestoreSourceImage eduops-db:noble-transfer -DbImage eduops-db:resolute-restore \
+            -ClamImage eduops-clamav:qa-v51 -BaoImage eduops-bao:qa-v51
+      - name: Check tax ledger after Noble to Resolute restore
+        if: ${{ !cancelled() && steps.resolute.outcome == 'success' }}
+        run: |
+          pwsh -NoProfile -File ops/docker/verify-images.ps1 -ApiOnly -RestoreReview -TaxReview \
+            -RestoreSourceImage eduops-db:noble-transfer -DbImage eduops-db:resolute-restore \
+            -ClamImage eduops-clamav:qa-v51 -BaoImage eduops-bao:qa-v51
+
   dependency-security:
     # Let setup-java save the backend cache first, even on the first run for a new POM.
     needs: backend
