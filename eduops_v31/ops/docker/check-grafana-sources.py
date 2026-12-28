@@ -20,11 +20,29 @@ def alert_rules(export):
             for rule in records(group.get("rules"))]
 
 
-def check(sources, dashboards, alerts):
+def unique_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError
+    return obj
+
+
+def review(sources, dashboards, alerts):
     uids = {}
     names = {}
     issues = []
+    organizations = set()
+
+    def collect_org(record):
+        for key in ("orgId", "orgID"):
+            if key in record:
+                value = record[key]
+                if type(value) is not int or value < 1:
+                    raise ValueError
+                organizations.add(value)
+
     for index, source in enumerate(records(sources)):
+        collect_org(source)
         for key, mapping in (("uid", uids), ("name", names)):
             value = source.get(key)
             if not isinstance(value, str) or not value.strip() or value in mapping:
@@ -77,6 +95,10 @@ def check(sources, dashboards, alerts):
         model = document.get("dashboard", document)
         if not isinstance(model, dict) or not isinstance(model.get("panels"), list):
             raise ValueError
+        collect_org(document)
+        collect_org(model)
+        if isinstance(document.get("meta"), dict):
+            collect_org(document["meta"])
         records(model["panels"])
         location = f"dashboard[{index}]"
         for section in ("templating", "annotations"):
@@ -87,14 +109,26 @@ def check(sources, dashboards, alerts):
                 if (section == "annotations" or entry.get("type") in ("query", "adhoc")) and "datasource" not in entry:
                     issues.append(f"{location}: implicit {section} datasource")
         inspect(model, location)
-    for index, rule in enumerate(alert_rules(alerts)):
+    rules = alert_rules(alerts)
+    if isinstance(alerts, dict):
+        collect_org(alerts)
+        for group in alerts["groups"]:
+            collect_org(group)
+    for index, rule in enumerate(rules):
+        collect_org(rule)
         if not records(rule.get("data")):
             raise ValueError
         for query in rule["data"]:
             if not isinstance(query.get("datasourceUid"), str):
                 raise ValueError
         inspect(rule, f"alert[{index}]")
-    return issues
+    if len(organizations) > 1:
+        issues.append("Conflicting organization IDs. Review each organization separately.")
+    return issues, len(rules)
+
+
+def check(sources, dashboards, alerts):
+    return review(sources, dashboards, alerts)[0]
 
 
 def main():
@@ -105,15 +139,14 @@ def main():
     args = parser.parse_args()
 
     def load(path):
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+        return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
 
     try:
         sources = load(args.sources)
-        alerts = alert_rules(load(args.alerts))
-        issues = check(sources, [load(p) for p in args.dashboards], alerts)
+        issues, count = review(sources, [load(p) for p in args.dashboards], load(args.alerts))
     except (OSError, ValueError, TypeError, RecursionError):
-        parser.error("Unreadable or unsupported export. Check JSON format and unique datasource IDs.")
-    print(f"Sources: {len(sources)}, dashboards: {len(args.dashboards)}, alerts: {len(alerts)}")
+        parser.error("Invalid export. Check JSON keys, organization IDs and unique datasource IDs.")
+    print(f"Sources: {len(sources)}, dashboards: {len(args.dashboards)}, alerts: {count}")
     for issue in sorted(set(issues)):
         print(issue)
     return 1 if issues else 0

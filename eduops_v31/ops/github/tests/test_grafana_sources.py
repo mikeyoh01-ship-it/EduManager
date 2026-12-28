@@ -13,6 +13,19 @@ SOURCES = [{"uid": "p", "name": "Metrics", "type": "prometheus"}]
 
 
 class GrafanaSources(unittest.TestCase):
+    def test_same_uid_cannot_resolve_across_organizations(self):
+        sources = [dict(SOURCES[0], orgId=1)]
+        rule = {"orgID": 1, "data": [{"datasourceUid": "p"}]}
+        group = {"orgId": 1, "rules": [rule]}
+        export = {"apiVersion": 1, "groups": [group]}
+        self.assertEqual(check(sources, [], export), [])
+        group["orgId"] = 2
+        for dashboards, alerts in [([], export), ([], [dict(rule, orgID=2)]),
+                                   ([{"meta": {"orgId": 2}, "dashboard": {"panels": []}}], [])]:
+            self.assertTrue(check(sources, dashboards, alerts))
+        with self.assertRaises(ValueError):
+            check([dict(SOURCES[0], orgId=True)], [], [])
+
     def test_grouped_alerts_include_later_groups_and_keep_indices(self):
         rules = {"apiVersion": 1, "groups": [
             {"rules": [{"data": [{"datasourceUid": "p"}]}]},
@@ -41,6 +54,7 @@ class GrafanaSources(unittest.TestCase):
             sources.write_text(json.dumps(SOURCES), encoding="utf-8-sig")
             rules.write_text("[]", encoding="utf8")
             for status, data in [(0, '{"panels":[]}'),
+                                 (2, '{"panels":[{"datasource":"private","datasource":"Metrics"}]}'),
                                  (1, '{"panels":[{"datasource":"private"}]}'),
                                  (2, 'private')]:
                 dashboard.write_text(data, encoding="utf8")
@@ -48,6 +62,15 @@ class GrafanaSources(unittest.TestCase):
                                          "--alerts", rules, dashboard], capture_output=True)
                 self.assertEqual(result.returncode, status)
                 self.assertNotIn(b"private", result.stdout + result.stderr)
+            dashboard.write_text('{"orgId":1,"panels":[]}', encoding="utf8")
+            rule = {"data": [{"datasourceUid": "p"}]}
+            rules.write_text(json.dumps({"apiVersion": 1, "groups": [
+                {"orgId": 98765, "rules": [rule, rule]}]}), encoding="utf8")
+            result = subprocess.run([sys.executable, "-B", SCRIPT, "--sources", sources,
+                                     "--alerts", rules, dashboard], capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"alerts: 2", result.stdout)
+            self.assertNotIn(b"98765", result.stdout + result.stderr)
 
     def test_prometheus_with_legacy_name_and_alert_expression(self):
         dashboard = {"dashboard": {"panels": [
