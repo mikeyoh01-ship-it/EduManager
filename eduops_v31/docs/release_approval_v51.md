@@ -54,7 +54,15 @@ docker build -f eduops_v31/ops/docker/Dockerfile.grafana-prometheus-review -t ed
 
 위 Prometheus 전용 이미지를 준비한 뒤 저장소 루트에서 `python -B eduops_v31/ops/docker/monitoring/verify-grafana-exports.py`를 실행한다. [시험 스크립트](../ops/docker/monitoring/verify-grafana-exports.py)는 외부 네트워크와 포트 공개 없이 임시 컨테이너를 띄운다. [합성 알림](../ops/docker/monitoring/export-alert.yml)은 일시 중지 상태다. 내보낸 JSON은 임시 디렉터리에서만 사용한다.
 
-데이터 소스 1개와 평면 알림 규칙 1개를 Grafana API에서 읽어 Prometheus 및 수식 참조를 확인했다. 클래식 대시보드 2개를 저장한 뒤 각각 다시 내보냈다. 정상 UID는 검사 종료 코드 0, 존재하지 않는 UID는 해당 대시보드 진단과 코드 1로 확인했다. 이 시험에서는 실제 쿼리 실행, 알림 발송, 운영 자료 및 그룹 형식 내보내기를 검증하지 않는다.
+Grafana API에서 데이터 소스 1개와 일시 중지된 알림 규칙 1개를 읽었다. 같은 규칙을 평면 배열과 그룹형 JSON으로 각각 내보내 규칙 UID, 일시 중지 상태, Prometheus 및 수식의 쿼리별 데이터 소스 참조가 일치하는지 확인했다. 클래식 대시보드 2개를 저장한 뒤 각각 다시 내보냈다.
+
+두 형식에서 아래 세 경우의 종료 코드와 진단이 모두 일치했다. 알림 참조 오류는 정상 대시보드를 유지하고 임시 JSON 사본의 쿼리 `datasourceUid`만 바꿔 재현했다. 실제 쿼리 실행, 알림 발송과 운영 자료는 이번 시험 범위에서 제외했다.
+
+| 입력 | 종료 코드 | 진단 대상 |
+|---|---:|---|
+| 정상 참조 | 0 | 없음 |
+| 대시보드가 없는 데이터 소스를 참조 | 1 | `dashboard[0]` |
+| 알림 규칙이 없는 데이터 소스를 참조 | 1 | `alert[0]` |
 
 #### 운영 데이터 소스 의존성 확인
 
