@@ -1,0 +1,74 @@
+import csv
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = Path(__file__).resolve().parents[2] / "check-payment-evidence.py"
+tool = runpy.run_path(str(SCRIPT))
+
+
+class PaymentEvidence(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.paths = [Path(folder.name) / name for name in ("expected", "review", "ledger")]
+        self.rows = []
+        for i, key in enumerate(tool["REQUIRED"]):
+            mode = tool["CASES"].get(key, "PERSON_33")
+            supply, vat = (90, 10) if mode.startswith("VAT") else ("", 0)
+            self.rows.append([key, mode, "synthetic", 100 + i, 2, 1, 1, supply, vat, 101, 98])
+        for path in self.paths:
+            self.write(path, self.rows)
+
+    def write(self, path, rows):
+        with path.open("w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(tool["HEADER"])
+            writer.writerows(rows)
+
+    def review(self, status, paths=None):
+        result = subprocess.run([sys.executable, "-B", SCRIPT, *(paths or self.paths)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        self.assertNotIn("synthetic", result.stdout + result.stderr)
+        return result.stdout
+
+    def test_order_independent_exact_integer_matching(self):
+        self.rows[0][-2:] = [999999999999999999, 999999999999999996]
+        for path in self.paths:
+            self.write(path, self.rows)
+        self.write(self.paths[1], reversed(self.rows))
+        self.review(0)
+        self.rows[0][-1] -= 1
+        self.write(self.paths[2], self.rows)
+        self.assertIn("ledger differs in netExpected", self.review(1))
+
+    def test_absent_supply_differs_from_zero_and_missing_row(self):
+        self.rows[0][7] = 0
+        self.write(self.paths[1], self.rows[:-1])
+        output = self.review(1)
+        self.assertIn("review differs in supplyAmount", output)
+        self.assertIn("T06-excluded: missing review", output)
+
+    def test_matching_files_cannot_mask_bad_evidence(self):
+        self.rows[2][8] += 1
+        self.rows[4][-1] += 1
+        self.rows[6][3] = self.rows[5][3]
+        self.rows[-1][6] = 0
+        for path in self.paths:
+            self.write(path, self.rows)
+        output = self.review(1)
+        for issue in ("VAT total", "inconsistent netExpected", "duplicate boundary", "positive reimbursement"):
+            self.assertIn(issue, output)
+
+    def test_reject_reused_files_duplicate_cases_and_fractional_amounts(self):
+        self.review(2, [self.paths[0]] * 3)
+        self.write(self.paths[0], self.rows + self.rows)
+        self.review(2)
+        self.rows[0][4] = "1.5"
+        self.write(self.paths[0], self.rows)
+        self.review(2)
