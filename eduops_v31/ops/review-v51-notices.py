@@ -15,6 +15,9 @@ runtime = runpy.run_path(str(OPS / "package-runtime-notices.py"))
 ROOT = runtime["ROOT"]
 APP = "application-notices-v51.zip"
 OS = "ubuntu-notices-v51.zip"
+# Pin the archived evidence independently of the submitted ZIP and its own checksums.
+APP_1228_MANIFEST = "54d624a8aacd7a23d827d24cf0279a8c39a8ab6d830385cd3764709eb5003324"
+COMPARISON_1228 = "8a4363ea9df33fadc8a1d7186069b78a5e7ab41b72231add4a2aa29312841fa1"
 
 
 def manifest(files):
@@ -34,10 +37,10 @@ def checked_files(bundle):
     return files
 
 
-def verify_maven_files(files, entries):
+def verify_maven_files(files, entries, inventory):
     # Compare against the separately retained V51 inventory, even if the ZIP was rehashed.
     reference = ROOT / "1215"
-    original = json.loads((reference / "backend-notices.json").read_bytes())
+    original = json.loads(inventory.read_bytes())
     if {e["purl"]: e for e in entries} != {e["purl"]: e for e in original}:
         raise ValueError("Maven inventory differs from reviewed V51 snapshot")
     expected = {}
@@ -55,7 +58,7 @@ def verify_maven_files(files, entries):
             raise ValueError(f"Maven evidence mismatch: {path}")
 
 
-def verify_app(files):
+def verify_app(files, *, inventory=ROOT / "1215/backend-notices.json"):
     components = json.loads(files["application.cdx.json"])["components"]
     entries = json.loads(files["backend-notices.json"])
     backend = {entry["purl"]: entry for entry in entries}
@@ -79,8 +82,29 @@ def verify_app(files):
                 raise ValueError(f"Backend notice mismatch: {purl}")
     if backend:
         raise ValueError("Unmatched backend notices")
-    verify_maven_files(files, entries)
+    verify_maven_files(files, entries, inventory)
     return len(components)
+
+
+def verify_app_1228(folder, jar=None):
+    comparison = (folder / "comparison.json").read_bytes()
+    if sha256(comparison).hexdigest() != COMPARISON_1228:
+        raise ValueError("December 28 comparison record changed")
+    expected = json.loads(comparison)["newJar"]
+    files = checked_files(folder / "application-notices.zip")
+    if f"Application SHA-256 {expected}" not in files["README.txt"].decode().splitlines():
+        raise ValueError("JAR hash missing from application notices")
+    count = verify_app(files, inventory=ROOT / "1224-application/backend-notices.json")
+    if sha256(manifest(files)).hexdigest() != APP_1228_MANIFEST:
+        raise ValueError("December 28 application notice contents differ")
+    if jar is not None:
+        digest = sha256()
+        with jar.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        if digest.hexdigest() != expected:
+            raise ValueError("JAR differs from December 28 application notices")
+    return count
 
 
 def collect_images(app, db, *, rollback=None):
@@ -181,9 +205,18 @@ def pending_modules():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--collect", nargs=3, metavar=("APP_ZIP", "APP_IMAGE", "DB_IMAGE"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--collect", nargs=3, metavar=("APP_ZIP", "APP_IMAGE", "DB_IMAGE"))
+    mode.add_argument("--app-1228", action="store_true", help="Verify only the December 28 application notices")
+    parser.add_argument("--jar", type=Path, help="Also compare the packaged backend JAR with --app-1228")
     args = parser.parse_args()
     folder = args.folder
+    if args.app_1228:
+        count = verify_app_1228(folder, args.jar)
+        print("App components:", count, "JAR verified" if args.jar else "Archive only", "Distribution pending")
+        return
+    if args.jar:
+        parser.error("--jar requires --app-1228")
     if args.collect:
         app, app_image, db_image = args.collect
         verify_app(checked_files(app))

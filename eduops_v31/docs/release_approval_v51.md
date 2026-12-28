@@ -2,6 +2,16 @@
 
 2026-12-28 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 28일 앱 고지와 패키징된 JAR 대조
+
+저장소 루트에서 아래 명령으로 [앱 고지](../../output/security-v51/1228-metrics/application-notices.zip) 170개 구성요소와 [비교 기록](../../output/security-v51/1228-metrics/comparison.json)을 검사한다. 12월 24일 Maven 목록과 기존 고지 근거를 대조하고 ZIP 내부 파일 목록과 각 원문의 체크섬을 검증한다. 12월 15일 기준을 사용하는 기존 보관본 검증은 그대로 유지한다.
+
+```sh
+python -B eduops_v31/ops/review-v51-notices.py output/security-v51/1228-metrics --app-1228
+```
+
+실제 빌드 산출물까지 검사하려면 위 명령에 `--jar <app.jar 경로>`를 추가한다. 로컬 이미지 `sha256:f308254376be45b337201787d461de42ce8ea31a2933aee4f238d77e09a0e92e`에서 추출한 JAR이 통과했다. 이 검사는 앱 자료의 일치 여부만 확인한다. OS·서비스 고지, 소스 제공 의무와 배포 승인은 별도 검토 대상이다.
+
 ## 12월 28일 DB 재빌드와 복구 검증
 
 [새 Noble 후보](../../output/security-v51/1228-db/noble-report/summary.json)는 Critical·High·미분류 각 0건, Medium 54건, Low 10건이다. 직전 결과와 비교해 수정 버전이 표시된 57행이 모두 해소됐다. [새 Bookworm 후보](../../output/security-v51/1228-db/bookworm-report/summary.json)는 Critical 2건, High 95건, 미분류 14건이 남아 있다. 두 후보 모두 pgBackRest 2.60.2로 변경돼 [OS·JRE 고지 ZIP](../../output/security-v51/1228-db/runtime/os-notices-v51.zip)을 갱신했다.

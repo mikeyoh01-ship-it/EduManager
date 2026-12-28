@@ -262,6 +262,46 @@ class RefreshedNoticesTest(unittest.TestCase):
             refresh["verify_bao"](files)
 
 
+class December28AppTest(unittest.TestCase):
+    archive = review["ROOT"] / "1228-metrics"
+
+    def test_app_cli_and_legacy_separation(self):
+        result = subprocess.run([sys.executable, "-B", review["__file__"], self.archive, "--app-1228"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("170", result.stdout)
+        files = review["checked_files"](self.archive / "application-notices.zip")
+        with self.assertRaisesRegex(ValueError, "Maven inventory differs"):
+            review["verify_app"](files)
+
+    def test_rehashed_archive_and_wrong_binary(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            comparison = (self.archive / "comparison.json").read_bytes()
+            (root / "comparison.json").write_bytes(comparison)
+            files = review["checked_files"](self.archive / "application-notices.zip")
+            for name in ("README.txt", "evidence/source-review.json", "web/THIRD-PARTY-NOTICES.txt",
+                         "evidence/client_java-NOTICE.txt"):
+                with self.subTest(name=name):
+                    changed = dict(files)
+                    if name == "evidence/client_java-NOTICE.txt":
+                        del changed[name]
+                    else:
+                        changed[name] += b"changed"
+                    with ZipFile(root / "application-notices.zip", "w") as z:
+                        for path, data in changed.items():
+                            z.writestr(path, data)
+                        z.writestr("SHA256SUMS", review["manifest"](changed))
+                    with self.assertRaises(ValueError):
+                        review["verify_app_1228"](root)
+            with self.assertRaisesRegex(ValueError, "JAR"):
+                review["verify_app_1228"](self.archive, root / "comparison.json")
+            (root / "application-notices.zip").write_bytes((self.archive / "application-notices.zip").read_bytes())
+            (root / "comparison.json").write_bytes(comparison.replace(b"false", b"true"))
+            with self.assertRaisesRegex(ValueError, "comparison"):
+                review["verify_app_1228"](root)
+
+
 class NoticeReviewTest(unittest.TestCase):
     def setUp(self):
         self.app = review["checked_files"](folder / review["APP"])
