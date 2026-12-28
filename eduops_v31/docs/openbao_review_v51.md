@@ -2,11 +2,26 @@
 
 2026-12-28 · 소스·고지·바이너리 목록 대조 · 배포 보류
 
+## 12월 28일 외부 모듈 ZIP 대조
+
+공개 Go 프록시에서 외부 모듈 287개의 고정 버전 ZIP을 받았다. 압축을 디스크에 풀거나 모듈 코드를 실행하지 않았다. ZIP 내부 경로를 정렬하고 파일별 SHA-256과 경로로 Go 모듈 체크섬(`h1:`)을 계산했다. [검사 결과](../../output/security-v51/1228-bao/module-checks.json) 287개 모두 고정 커밋의 go.sum과 일치했다. 다운로드 후 네트워크 없이 다시 검사해 같은 결과를 확인했다.
+
+286개 모듈의 최상위 고지 파일 311개는 보관 목록과 파일명 및 SHA-256이 일치했다. 나머지 `github.com/yeqown/reedsolomon v1.0.0`도 소스 체크섬은 일치했지만 최상위 고지 파일이 없었다. 하위 디렉터리의 별도 고지와 재배포 허가 범위는 이 검사로 판정할 수 없다.
+
+저장소 루트에서 아래 명령을 실행한다. 입력은 아래에 명시한 고정 커밋 ZIP이다. 최초 실행에는 공개 Go 프록시 접근이 필요하다. 원본 모듈 ZIP은 Git에서 제외된 `1218-artifact-check/openbao-module-cache`에 저장한다.
+
+```sh
+python -B eduops_v31/ops/verify-openbao-modules.py output/security-v51/1218-artifact-check/openbao-source.zip --download
+python -B eduops_v31/ops/verify-openbao-modules.py output/security-v51/1218-artifact-check/openbao-source.zip
+```
+
+종료 코드 0은 외부 모듈 무결성과 보관된 고지 목록의 일치만 의미한다. 배포 승인 여부는 아래 소스 검토와 보안 검사 결과를 함께 확인한다.
+
 ## 12월 28일 OpenBao 2.7.4 대조
 
 [검사 이미지](../../output/security-v51/1228-bao/report/summary.json)의 Go 항목 293개가 [기존 고지 ZIP](../../output/security-v51/1218-notices/openbao-notices-v51.zip)의 모듈 이름과 버전에 모두 일치했다. [소스 대조 보고서](../../output/security-v51/1228-bao/source-review.json)에 이미지 ID와 입력 자료 해시를 기록했다.
 
-- 외부 모듈 287개는 고정 커밋의 go.mod에 같은 버전이 선언돼 있고 go.sum에 해당 모듈 ZIP의 체크섬 항목이 있다. 외부 모듈 ZIP 287개를 내려받아 직접 해시를 계산하지는 않았다.
+- 외부 모듈 287개는 고정 커밋의 go.mod에 같은 버전이 선언돼 있고 go.sum에 해당 모듈 ZIP의 체크섬 항목이 있다. 실제 ZIP을 사용한 후속 검사 결과는 위에 기록했다.
 - 내부 모듈 4개는 replace 경로와 각 하위 go.mod의 모듈 이름을 대조했다. 나머지 두 항목은 OpenBao v2.7.4와 Go 런타임 v1.27.5다.
 - 내부 모듈 4개의 고지 범위와 reedsolomon v1.0.0의 재배포 근거 검토가 남았다. 소스 ZIP과 빌드 바이너리의 재현성은 미검증이다.
 
