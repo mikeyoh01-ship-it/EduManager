@@ -1,0 +1,116 @@
+﻿image,severity,advisory,package,installed,fixed,type,target
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97044,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97048,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97049,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.3,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97050,stdlib,v1.27.4,1.27.5,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:metrics-1341,HIGH,CVE-2026-97053,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/sdk,v1.45.0,1.47.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-128085,go.opentelemetry.io/otel/trace,v1.45.0,1.47.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.62.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,golang.org/x/net,v0.63.0,0.64.0,gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.3,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97047,stdlib,v1.27.4,"1.26.12, 1.27.5",gobinary,usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+eduops-grafana:metrics-1341,MEDIUM,CVE-2026-97054,stdlib,v1.27.3,"1.26.11, 1.27.4",gobinary,usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64

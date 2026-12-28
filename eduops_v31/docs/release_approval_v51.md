@@ -22,6 +22,19 @@ Trivy 0.77.0과 12월 27일 19:05 UTC 갱신 DB를 사용했다. 11개 이미지
 
 High 134행에 표시된 수정 버전은 내장 의존성 기준이다. 상위 제품에서 해당 버전을 포함한 이미지가 제공되는지 확인해야 한다. 운영 담당자와 재검사 일정은 미정이다. 이관 앱, 복구 DB, Tempo 포함 Grafana는 이번 조합에서 제외했다.
 
+### Grafana 13.4.1 교체 시험 (기존 집계에 미반영)
+
+[13.4.0](../../output/security-v51/1228-comparison/grafana/summary.json)과 [13.4.1](../../output/security-v51/1228-comparison/grafana1341/summary.json)을 같은 Trivy DB로 검사했다. 두 후보 모두 Tempo를 제외했고 Go 실행 파일 경로 15개가 일치했다. [새 후보의 검사 결과](../../output/security-v51/1228-comparison/grafana1341/findings.csv)는 Critical 0행, High 77행, Medium 38행이다. High가 90행에서 13행 줄었으나 번들 플러그인 13개에 기존 High 공지 5개가 남아 보안 검사 종료 코드는 1이다. 기존 11개 중 Grafana만 교체하면 High는 135→122행, 고유 ID는 7개로 동일하다.
+
+[패키지 목록](../../output/security-v51/1228-comparison/grafana1341/packages.csv)에서 본체와 Elasticsearch 플러그인의 Go 표준 라이브러리는 1.27.5로 확인했다. 두 파일과 Azure Monitor 플러그인에서 x/net이 0.64.0 이상으로 변경됐다. 격리 시험망에서 Prometheus 지표 조회와 시험 웹훅 장애·복구 알림 3쌍을 확인했다. 운영 수신처와 Tempo 포함 구성은 시험하지 않았다. 기본 이미지와 배포 설정은 유지한다.
+
+저장소 루트에서 시험 이미지를 다시 빌드하려면 다음 명령을 사용한다. Alpine 저장소 상태에 따라 패키지 버전이 바뀔 수 있으므로 재빌드 후 다시 검사한다.
+
+```powershell
+docker build --build-arg GRAFANA_BASE=grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7 -f eduops_v31/ops/docker/Dockerfile.grafana-review -t eduops-grafana:full-1341 eduops_v31/ops/docker
+docker build --build-arg GRAFANA_IMAGE=eduops-grafana:full-1341 -f eduops_v31/ops/docker/Dockerfile.grafana-metrics-review -t eduops-grafana:metrics-1341 eduops_v31/ops/docker
+```
+
 ### 실행 파일별 갱신 검토
 
 [구성 요소별 재검사 목록](../../output/security-v51/1228-comparison/candidate/component-review.csv)은 설치 버전, 공지와 수정 버전이 같은 실행 파일을 이미지별로 묶었다. 12월 28일 보관 결과를 집계했으며 아래 버전은 검사기가 제시한 값이다.

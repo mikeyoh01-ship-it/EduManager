@@ -15,6 +15,34 @@ def finding(image, severity, advisory="CVE-test", package="lib"):
 
 
 class V51Comparison(unittest.TestCase):
+    def test_grafana_patch_scan_coverage(self):
+        root = compare["ROOT"] / "1228-comparison"
+        selection = {"grafana": ["eduops-grafana:metrics-1228"],
+                     "grafana1341": ["eduops-grafana:metrics-1341"]}
+        report, findings = compare["review"]["summarize"](root, selection)
+        compare["validate_targets"](root, selection)
+        for image in report["images"].values():
+            self.assertEqual(image["scope"], "OS and application libraries")
+
+        def binaries(folder):
+            rows = compare["review"]["read_rows"](root / folder / "packages.csv")
+            return {r["target"] for r in rows if r["type"] == "gobinary"}
+
+        original = binaries("grafana")
+        self.assertEqual(len(original), 15)
+        self.assertEqual(original, binaries("grafana1341"))
+
+        def priority(name):
+            return {(r["target"], r["package"], r["advisory"]) for r in findings
+                    if r["image"] == name and r["severity"] in compare["PRIORITY"]}
+
+        before = priority("eduops-grafana:metrics-1228")
+        after = priority("eduops-grafana:metrics-1341")
+        self.assertEqual((len(before), len(after)), (90, 77))
+        self.assertLess(after, before)
+        self.assertEqual({r[2] for r in before}, {r[2] for r in after})
+        self.assertEqual(len({r[0] for r in after}), 13)
+
     def test_component_groups_preserve_target_specific_fixes(self):
         row = dict(finding("a", "HIGH"), type="gobinary", installed="v1", target="bin/a")
         other = dict(row, target="bin/b", fixed="2, 3")

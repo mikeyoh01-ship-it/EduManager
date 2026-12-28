@@ -95,8 +95,8 @@ def verify_refresh(root, report):
     return refresh
 
 
-def validate_targets(root):
-    for source in SELECTION:
+def validate_targets(root, selection=SELECTION):
+    for source in selection:
         folder = root / source
         report, = json.loads((folder / "summary.json").read_bytes())
         if report["scope"] != "OS and application libraries":
@@ -107,7 +107,7 @@ def validate_targets(root):
                     for i in report["images"] for t in i["targets"]}
         actual = Counter((r["image"], r["type"], r["target"]) for r in packages)
         if actual != expected or not all(any(k[0] == name and k[1] == "gobinary" for k in actual)
-                                        for name in SELECTION[source]):
+                                        for name in selection[source]):
             raise ValueError(f"Missing or inconsistent scan targets: {source}")
         inventory = {(r["image"], r["type"], r["target"], r["package"], r["version"]) for r in packages}
         if any((r["image"], r["type"], r["target"], r["package"], r["installed"]) not in inventory
