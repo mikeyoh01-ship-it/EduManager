@@ -25,10 +25,10 @@ def read_rows(path):
         return list(csv.DictReader(stream))
 
 
-def summarize(root):
+def summarize(root, selection=SELECTION):
     images, findings = {}, []
     versions = set()
-    for source, names in SELECTION.items():
+    for source, names in selection.items():
         folder = root / source
         summary = json.loads((folder / "summary.json").read_bytes())
         if source == "current":
@@ -48,6 +48,8 @@ def summarize(root):
             counts = Counter(row["severity"] for row in selected)
             if (name in images or packages[name] != item["packages"] or not packages[name]
                     or counts != Counter(item["severity"]) or counts.keys() - set(LEVELS)
+                    or ("withFix" in item and Counter(r["severity"] for r in selected if r["fixed"])
+                        != Counter(item["withFix"]))
                     or any(not r["advisory"] for r in selected)):
                 raise ValueError(f"Inconsistent image results for {name}")
             images[name] = dict(source=source, **{k: item[k] for k in

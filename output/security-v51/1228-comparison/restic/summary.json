@@ -1,0 +1,45 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-27 19:05:59.730111224 +0000 UTC\n  NextUpdate: 2026-12-28 19:05:59.730110723 +0000 UTC\n  DownloadedAt: 2026-12-28 00:40:02.90439403 +0000 UTC",
+    "started": "2026-12-28T02:36:50.192527+00:00",
+    "scope": "OS and application libraries",
+    "complete": true,
+    "images": [
+      {
+        "image": "eduops-restic:review-1228",
+        "id": "sha256:12a5729edf2bdafb86f56b3b46e44b9fb172ff34b6070d05b69d60340d538f48",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 117,
+        "severity": {
+          "UNKNOWN": 1,
+          "HIGH": 6,
+          "MEDIUM": 2
+        },
+        "withFix": {
+          "UNKNOWN": 1,
+          "HIGH": 6,
+          "MEDIUM": 2
+        },
+        "report": "12a5729edf2bdafb86f56b3b46e44b9fb172ff34b6070d05b69d60340d538f48.json",
+        "sha256": "bed0f72b1b776cec5e2cda0458061efe08aa0ce1a951c1b689c62dd4add168ab",
+        "targets": [
+          {
+            "target": "/input.tar (alpine 3.24.4)",
+            "type": "alpine",
+            "packages": 28
+          },
+          {
+            "target": "usr/bin/restic",
+            "type": "gobinary",
+            "packages": 89
+          }
+        ]
+      }
+    ]
+  }
+]

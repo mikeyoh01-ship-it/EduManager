@@ -1,0 +1,309 @@
+{
+  "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+  "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-27 19:05:59.730111224 +0000 UTC\n  NextUpdate: 2026-12-28 19:05:59.730110723 +0000 UTC\n  DownloadedAt: 2026-12-28 00:40:02.90439403 +0000 UTC",
+  "totals": {
+    "packages": 3466,
+    "rows": 345,
+    "severity": {
+      "HIGH": 135,
+      "MEDIUM": 183,
+      "LOW": 21,
+      "UNKNOWN": 6
+    },
+    "priorityRows": 135,
+    "priorityIds": 7,
+    "priorityRowsWithFix": 134
+  },
+  "images": {
+    "eduops-backend:metrics-1228": {
+      "source": "1228-metrics/report",
+      "id": "sha256:f308254376be45b337201787d461de42ce8ea31a2933aee4f238d77e09a0e92e",
+      "scope": "OS packages only",
+      "started": "2026-12-28T01:22:42.233353+00:00",
+      "packages": 140,
+      "severity": {
+        "MEDIUM": 66,
+        "LOW": 11
+      },
+      "sha256": "23c18da87cc836552f45b60ac8e0c5c4f45d14ab2e2cec303851c72f2bf6672d"
+    },
+    "eduops-db-noble:review-1228": {
+      "source": "1228-db/noble-report",
+      "id": "sha256:7f9d6e2af29a22efa1fd7a50bba0ef3f6232863b7bf5651234a81c7bb871ec91",
+      "scope": "OS packages only",
+      "started": "2026-12-28T01:33:09.744780+00:00",
+      "packages": 140,
+      "severity": {
+        "MEDIUM": 54,
+        "LOW": 10
+      },
+      "sha256": "721b2e55cefccd207b1ad1399e91444540dbc385d74227649f60e702658dba9b"
+    },
+    "sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d": {
+      "source": "1228-bao/report",
+      "id": "sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d",
+      "scope": "OS and application libraries",
+      "started": "2026-12-28T01:15:37.552181+00:00",
+      "packages": 321,
+      "severity": {
+        "HIGH": 1,
+        "MEDIUM": 2
+      },
+      "sha256": "13fe35581ac3d53831064c1ee3606d7c322b9d365240f0f75a275b543cc8231c"
+    },
+    "eduops-web:candidate-619d2ed-busybox": {
+      "source": "1228-comparison/os",
+      "id": "sha256:6dc36050edeac9bbf64200697d2848c32294544ffbdff206166c75e9da04b143",
+      "scope": "OS packages only",
+      "started": "2026-12-28T02:31:02.131090+00:00",
+      "packages": 41,
+      "severity": {},
+      "sha256": "d3deda1d3b1fd31c0189181ce8c7deaca6cae950413445a7e5d44c8bc3b76294"
+    },
+    "eduops-clamav:review-1223": {
+      "source": "1228-comparison/os",
+      "id": "sha256:65f93791d184cde112b459f3e87f7b0d3f5794733fb2f3de89a70999a8133eb5",
+      "scope": "OS packages only",
+      "started": "2026-12-28T02:31:02.131090+00:00",
+      "packages": 39,
+      "severity": {},
+      "sha256": "9c28296c086ee7c5ba27cd28bf2c7ba931d6bac343def658deb31ca9ab7f1206"
+    },
+    "prom/alertmanager:v0.35.1": {
+      "source": "1228-comparison/monitor",
+      "id": "sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+      "scope": "OS and application libraries",
+      "started": "2026-12-28T02:31:02.052570+00:00",
+      "packages": 234,
+      "severity": {
+        "UNKNOWN": 2,
+        "HIGH": 14,
+        "MEDIUM": 6
+      },
+      "sha256": "9fc20e27183d24511378daf2cf4331d812edd942ed891c90030838e3e504ca54"
+    },
+    "prom/node-exporter:v1.13.1": {
+      "source": "1228-comparison/monitor",
+      "id": "sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe",
+      "scope": "OS and application libraries",
+      "started": "2026-12-28T02:31:02.052570+00:00",
+      "packages": 49,
+      "severity": {
+        "UNKNOWN": 1,
+        "HIGH": 6,
+        "MEDIUM": 2
+      },
+      "sha256": "7a633487af078f938db2b84f9f8d3ec4eafca85353d0a9e4398b425156e50ebd"
+    },
+    "prometheuscommunity/postgres-exporter:v0.21.1": {
+      "source": "1228-comparison/monitor",
+      "id": "sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7",
+      "scope": "OS and application libraries",
+      "started": "2026-12-28T02:31:02.052570+00:00",
+      "packages": 34,
+      "severity": {
+        "UNKNOWN": 1,
+        "HIGH": 6,
+        "MEDIUM": 2
+      },
+      "sha256": "c4bb223a17b7f8abe3e9e514af229bb2394b61d40fa07e73647b29546e07d172"
+    },
+    "prom/prometheus:v3.17.0": {
+      "source": "1228-comparison/monitor",
+      "id": "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c",
+      "scope": "OS and application libraries",
+      "started": "2026-12-28T02:31:02.052570+00:00",
+      "packages": 445,
+      "severity": {
+        "HIGH": 12,
+        "MEDIUM": 4
+      },
+      "sha256": "c302659aa7c0c483aa5fe9a0c9baf71ad122de68dd4d531e8ba5a91d8e2eea07"
+    },
+    "eduops-grafana:metrics-1228": {
+      "source": "1228-comparison/grafana",
+      "id": "sha256:e7bd314f8240757466e732339bba3943cceab0ede87e38bef9ca8fd11ff8f764",
+      "scope": "OS and application libraries",
+      "started": "2026-12-28T02:39:51.076440+00:00",
+      "packages": 1906,
+      "severity": {
+        "HIGH": 90,
+        "MEDIUM": 45,
+        "UNKNOWN": 1
+      },
+      "sha256": "c6eba9165e6c13e2d5fdfeeba17e3e9c329fef1f8690331968c2116a509b41c4"
+    },
+    "eduops-restic:review-1228": {
+      "source": "1228-comparison/restic",
+      "id": "sha256:12a5729edf2bdafb86f56b3b46e44b9fb172ff34b6070d05b69d60340d538f48",
+      "scope": "OS and application libraries",
+      "started": "2026-12-28T02:36:50.192527+00:00",
+      "packages": 117,
+      "severity": {
+        "UNKNOWN": 1,
+        "HIGH": 6,
+        "MEDIUM": 2
+      },
+      "sha256": "bed0f72b1b776cec5e2cda0458061efe08aa0ce1a951c1b689c62dd4add168ab"
+    }
+  },
+  "distributionApproved": false,
+  "baselinePriorityIds": 44,
+  "refreshedImages": {
+    "eduops-grafana:metrics-v51": {
+      "previousId": "sha256:e35f24545c8eba1b2ab1a490cea42cceef749f3914aa25664bc93baefcffb5b6",
+      "candidate": "eduops-grafana:metrics-1228",
+      "previousSeverity": {
+        "HIGH": 96,
+        "MEDIUM": 51,
+        "LOW": 3,
+        "UNKNOWN": 1
+      },
+      "candidateSeverity": {
+        "HIGH": 90,
+        "MEDIUM": 45,
+        "UNKNOWN": 1
+      },
+      "matchedGoRows": 1877
+    },
+    "eduops-restic:review-v51-1215": {
+      "previousId": "sha256:84b8b99ac911833fc45af6573b4e060171b501c62779a616c9900f8dce2a072c",
+      "candidate": "eduops-restic:review-1228",
+      "previousSeverity": {
+        "HIGH": 12,
+        "MEDIUM": 8,
+        "LOW": 3,
+        "UNKNOWN": 1
+      },
+      "candidateSeverity": {
+        "UNKNOWN": 1,
+        "HIGH": 6,
+        "MEDIUM": 2
+      },
+      "matchedGoRows": 89
+    }
+  },
+  "unclassified": [
+    {
+      "image": "eduops-grafana:metrics-1228",
+      "severity": "UNKNOWN",
+      "advisory": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "installed": "v0.58.0",
+      "fixed": "0.58.1-0.20261009181718-2f1f834330b2",
+      "type": "gobinary",
+      "target": "usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64"
+    },
+    {
+      "image": "eduops-restic:review-1228",
+      "severity": "UNKNOWN",
+      "advisory": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "installed": "v0.58.0",
+      "fixed": "0.58.1-0.20261009181718-2f1f834330b2",
+      "type": "gobinary",
+      "target": "usr/bin/restic"
+    },
+    {
+      "image": "prom/alertmanager:v0.35.1",
+      "severity": "UNKNOWN",
+      "advisory": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "installed": "v0.58.0",
+      "fixed": "0.58.1-0.20261009181718-2f1f834330b2",
+      "type": "gobinary",
+      "target": "bin/alertmanager"
+    },
+    {
+      "image": "prom/alertmanager:v0.35.1",
+      "severity": "UNKNOWN",
+      "advisory": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "installed": "v0.58.0",
+      "fixed": "0.58.1-0.20261009181718-2f1f834330b2",
+      "type": "gobinary",
+      "target": "bin/amtool"
+    },
+    {
+      "image": "prom/node-exporter:v1.13.1",
+      "severity": "UNKNOWN",
+      "advisory": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "installed": "v0.58.0",
+      "fixed": "0.58.1-0.20261009181718-2f1f834330b2",
+      "type": "gobinary",
+      "target": "bin/node_exporter"
+    },
+    {
+      "image": "prometheuscommunity/postgres-exporter:v0.21.1",
+      "severity": "UNKNOWN",
+      "advisory": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "installed": "v0.58.0",
+      "fixed": "0.58.1-0.20261009181718-2f1f834330b2",
+      "type": "gobinary",
+      "target": "bin/postgres_exporter"
+    }
+  ],
+  "baselineScannerVersion": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-14 19:30:08.290311424 +0000 UTC\n  NextUpdate: 2026-12-15 19:30:08.290311083 +0000 UTC\n  DownloadedAt: 2026-12-15 00:35:55.488763787 +0000 UTC",
+  "retainedIds": [
+    "CVE-2026-116587",
+    "CVE-2026-78661"
+  ],
+  "newlyPrioritizedIds": [
+    "CVE-2026-97044",
+    "CVE-2026-97048",
+    "CVE-2026-97049",
+    "CVE-2026-97050",
+    "CVE-2026-97053"
+  ],
+  "noLongerPriorityIds": [
+    "CVE-2023-2953",
+    "CVE-2023-45853",
+    "CVE-2025-69720",
+    "CVE-2026-107364",
+    "CVE-2026-112315",
+    "CVE-2026-112316",
+    "CVE-2026-112317",
+    "CVE-2026-112318",
+    "CVE-2026-112319",
+    "CVE-2026-112320",
+    "CVE-2026-112321",
+    "CVE-2026-112322",
+    "CVE-2026-112323",
+    "CVE-2026-113351",
+    "CVE-2026-115506",
+    "CVE-2026-117610",
+    "CVE-2026-118370",
+    "CVE-2026-118380",
+    "CVE-2026-119079",
+    "CVE-2026-119373",
+    "CVE-2026-119374",
+    "CVE-2026-119379",
+    "CVE-2026-12064",
+    "CVE-2026-137992",
+    "CVE-2026-16742",
+    "CVE-2026-41992",
+    "CVE-2026-54369",
+    "CVE-2026-6653",
+    "CVE-2026-71199",
+    "CVE-2026-71200",
+    "CVE-2026-74860",
+    "CVE-2026-76642",
+    "CVE-2026-78408",
+    "CVE-2026-78409",
+    "CVE-2026-78410",
+    "CVE-2026-8458",
+    "CVE-2026-86138",
+    "CVE-2026-86140",
+    "CVE-2026-86142",
+    "CVE-2026-86143",
+    "CVE-2026-86144",
+    "CVE-2026-9538"
+  ],
+  "serviceStatuses": {
+    "retained": 2,
+    "not-detected": 46,
+    "raised": 30
+  }
+}

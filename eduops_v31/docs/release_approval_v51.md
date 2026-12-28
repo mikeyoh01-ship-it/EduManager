@@ -2,6 +2,38 @@
 
 2026-12-28 · **운영 반영 보류** · 승인자 및 배포 일시 미정
 
+## 12월 28일 11개 로컬 후보의 우선 공지 대조
+
+[후보별 이미지 ID와 검사 범위](../../output/security-v51/1228-comparison/candidate/comparison.json) · [서비스별 공지 변화](../../output/security-v51/1228-comparison/candidate/priority-changes.csv) · [12월 15일 기준 목록](../../output/security-v51/1215/candidate/priority.csv)
+
+12월 15일 우선 공지 44개 중 42개는 대응하는 12월 28일 후보에서 검출되지 않았다. 웹과 DB의 배포판 등이 바뀌었으므로 기존 이미지의 패치 완료로 간주하지 않는다. OpenBao의 CVE-2026-116587과 Alertmanager의 CVE-2026-78661은 남았다. 12월 15일 미분류였던 CVE-2026-97044, 97048, 97049, 97050, 97053이 High로 분류돼 현재 우선 공지는 중복 제외 7개다.
+
+Trivy 0.77.0과 12월 27일 19:05 UTC 갱신 DB를 사용했다. 11개 이미지의 패키지 3,466행에서 Critical 0행, High 135행, Medium 183행, Low 21행, 미분류 6행이 확인됐다. 같은 공지가 바이너리와 패키지에 따라 여러 행에 나타난다. 미분류 6행은 모두 GO-2026-5932로 판정이 남았다.
+
+| 대상 | High 행 | 검토 사항 |
+|---|---:|---|
+| [Grafana](../../output/security-v51/1228-comparison/grafana/findings.csv) | 90 | Prometheus 전용 후보로 Tempo 제외. 번들 플러그인까지 갱신한 후보 필요 |
+| [Alertmanager](../../output/security-v51/1228-comparison/monitor/findings.csv) | 14 | alertmanager와 amtool 모두 재검사 |
+| Prometheus | 12 | prometheus와 promtool 모두 재검사 |
+| node-exporter, postgres-exporter | 각 6 | 표준 라이브러리와 x/net 갱신 후보 확인 |
+| [restic](../../output/security-v51/1228-comparison/restic/findings.csv) | 6 | 도구 갱신 후 기존 저장소 복원 시험 필요 |
+| [OpenBao](../../output/security-v51/1228-bao/report/findings.csv) | 1 | go-jose v3 수정 버전 미표시 |
+| 앱, Noble DB, [웹 및 ClamAV](../../output/security-v51/1228-comparison/os/summary.json) | 각 0 | OS 패키지만 검사. 웹 및 ClamAV의 Alpine 3.25 지원 종료 목록 경고 확인 필요 |
+
+High 134행에 표시된 수정 버전은 내장 의존성 기준이다. 상위 제품에서 해당 버전을 포함한 이미지가 제공되는지 확인해야 한다. 운영 담당자와 재검사 일정은 미정이다. 이관 앱, 복구 DB, Tempo 포함 Grafana는 이번 조합에서 제외했다.
+
+### OS 업데이트 및 기능 시험
+
+기존 검토용 Dockerfile로 Alpine 패키지를 갱신했다. 같은 DB로 검사한 갱신 전후 High는 Grafana 96→90행, restic 12→6행이다. Go 모듈 이름·버전·대상은 각각 1,877행과 89행이 일치했다. [기존 모니터링 이미지 검사](../../output/security-v51/1228-comparison/monitor/summary.json)에서 두 이미지는 갱신 전 비교용이며 최종 집계에는 갱신본만 반영했다.
+
+격리된 내부망에서 갱신된 Grafana가 Prometheus의 앱·DB 지표를 조회했다. PostgreSQL exporter 중단, DB 접속 차단, 앱 일시 중단에 대해 시험용 웹훅이 장애·복구 알림 3쌍을 받았다. 운영 수신처는 미검증이다. 갱신된 restic은 원본 실행 파일 체크섬을 유지했고 합성 파일 2개를 임시 저장소에 백업한 뒤 전체 데이터 검사와 복원 후 해시 대조를 통과했다. 갱신본으로 운영 규모 통합 복구 시험은 수행하지 않았다.
+
+저장소 루트에서 다음 명령으로 보관 보고서와 집계를 다시 대조한다. 종료 코드 0은 집계 재현 성공만 의미한다.
+
+```sh
+python -B eduops_v31/ops/docker/compare-v51-review.py
+```
+
 ## 12월 28일 앱 고지와 패키징된 JAR 대조
 
 저장소 루트에서 아래 명령으로 [앱 고지](../../output/security-v51/1228-metrics/application-notices.zip) 170개 구성요소와 [비교 기록](../../output/security-v51/1228-metrics/comparison.json)을 검사한다. 12월 24일 Maven 목록과 기존 고지 근거를 대조하고 ZIP 내부 파일 목록과 각 원문의 체크섬을 검증한다. 12월 15일 기준을 사용하는 기존 보관본 검증은 그대로 유지한다.

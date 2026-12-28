@@ -1,0 +1,79 @@
+advisory,before,after,status,priorSeverity,currentSeverity,priorPriorityRows,currentPriorityRows,currentPackages,listedFixes
+CVE-2026-116587,eduops-bao:review-v51-p1,sha256:02d3c47ff969828f1e5731a54ccedfa1ee1156692a0b9204c251bee19f4ebe2d,retained,HIGH,HIGH,2,1,github.com/go-jose/go-jose/v3,
+CVE-2023-2953,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2023-45853,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,CRITICAL,,1,0,,
+CVE-2025-69720,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-107364,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112315,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112316,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112317,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112318,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112319,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112320,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112321,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112322,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-112323,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-118380,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-119079,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-16742,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-41992,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-54369,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-6653,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,CRITICAL,,1,0,,
+CVE-2026-71199,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-71200,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-74860,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-86138,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-86140,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-86142,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-86143,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-86144,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,1,0,,
+CVE-2026-9538,eduops-db:review-v51-1215,eduops-db-noble:review-1228,not-detected,HIGH,,4,0,,
+CVE-2026-97044,eduops-grafana:metrics-v51,eduops-grafana:metrics-1228,raised,UNKNOWN,HIGH,0,30,golang.org/x/net | stdlib,"golang.org/x/net 0.64.0 | stdlib 1.26.12, 1.27.5"
+CVE-2026-97048,eduops-grafana:metrics-v51,eduops-grafana:metrics-1228,raised,UNKNOWN,HIGH,0,15,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97049,eduops-grafana:metrics-v51,eduops-grafana:metrics-1228,raised,UNKNOWN,HIGH,0,15,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97050,eduops-grafana:metrics-v51,eduops-grafana:metrics-1228,raised,UNKNOWN,HIGH,0,15,stdlib,stdlib 1.27.5
+CVE-2026-97053,eduops-grafana:metrics-v51,eduops-grafana:metrics-1228,raised,UNKNOWN,HIGH,0,15,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97044,eduops-restic:review-v51-1215,eduops-restic:review-1228,raised,UNKNOWN,HIGH,0,2,golang.org/x/net | stdlib,"golang.org/x/net 0.64.0 | stdlib 1.26.12, 1.27.5"
+CVE-2026-97048,eduops-restic:review-v51-1215,eduops-restic:review-1228,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97049,eduops-restic:review-v51-1215,eduops-restic:review-1228,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97050,eduops-restic:review-v51-1215,eduops-restic:review-1228,raised,UNKNOWN,HIGH,0,1,stdlib,stdlib 1.27.5
+CVE-2026-97053,eduops-restic:review-v51-1215,eduops-restic:review-1228,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2025-69720,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,3,0,,
+CVE-2026-113351,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-115506,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-117610,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-118370,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-119373,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-119374,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-119379,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-12064,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-137992,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-16742,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,2,0,,
+CVE-2026-54369,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-76642,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,9,0,,
+CVE-2026-78408,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,9,0,,
+CVE-2026-78409,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,9,0,,
+CVE-2026-78410,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,9,0,,
+CVE-2026-8458,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-9538,eduops-web:roles-hardened-v51,eduops-web:candidate-619d2ed-busybox,not-detected,HIGH,,1,0,,
+CVE-2026-78661,prom/alertmanager:v0.35.1,prom/alertmanager:v0.35.1,retained,HIGH,HIGH,2,2,golang.org/x/net,golang.org/x/net 0.62.0
+CVE-2026-97044,prom/alertmanager:v0.35.1,prom/alertmanager:v0.35.1,raised,UNKNOWN,HIGH,0,4,golang.org/x/net | stdlib,"golang.org/x/net 0.64.0 | stdlib 1.26.12, 1.27.5"
+CVE-2026-97048,prom/alertmanager:v0.35.1,prom/alertmanager:v0.35.1,raised,UNKNOWN,HIGH,0,2,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97049,prom/alertmanager:v0.35.1,prom/alertmanager:v0.35.1,raised,UNKNOWN,HIGH,0,2,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97050,prom/alertmanager:v0.35.1,prom/alertmanager:v0.35.1,raised,UNKNOWN,HIGH,0,2,stdlib,stdlib 1.27.5
+CVE-2026-97053,prom/alertmanager:v0.35.1,prom/alertmanager:v0.35.1,raised,UNKNOWN,HIGH,0,2,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97044,prom/node-exporter:v1.13.1,prom/node-exporter:v1.13.1,raised,UNKNOWN,HIGH,0,2,golang.org/x/net | stdlib,"golang.org/x/net 0.64.0 | stdlib 1.26.12, 1.27.5"
+CVE-2026-97048,prom/node-exporter:v1.13.1,prom/node-exporter:v1.13.1,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97049,prom/node-exporter:v1.13.1,prom/node-exporter:v1.13.1,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97050,prom/node-exporter:v1.13.1,prom/node-exporter:v1.13.1,raised,UNKNOWN,HIGH,0,1,stdlib,stdlib 1.27.5
+CVE-2026-97053,prom/node-exporter:v1.13.1,prom/node-exporter:v1.13.1,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97044,prom/prometheus:v3.17.0,prom/prometheus:v3.17.0,raised,UNKNOWN,HIGH,0,4,golang.org/x/net | stdlib,"golang.org/x/net 0.64.0 | stdlib 1.26.12, 1.27.5"
+CVE-2026-97048,prom/prometheus:v3.17.0,prom/prometheus:v3.17.0,raised,UNKNOWN,HIGH,0,2,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97049,prom/prometheus:v3.17.0,prom/prometheus:v3.17.0,raised,UNKNOWN,HIGH,0,2,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97050,prom/prometheus:v3.17.0,prom/prometheus:v3.17.0,raised,UNKNOWN,HIGH,0,2,stdlib,stdlib 1.27.5
+CVE-2026-97053,prom/prometheus:v3.17.0,prom/prometheus:v3.17.0,raised,UNKNOWN,HIGH,0,2,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97044,prometheuscommunity/postgres-exporter:v0.21.1,prometheuscommunity/postgres-exporter:v0.21.1,raised,UNKNOWN,HIGH,0,2,golang.org/x/net | stdlib,"golang.org/x/net 0.64.0 | stdlib 1.26.12, 1.27.5"
+CVE-2026-97048,prometheuscommunity/postgres-exporter:v0.21.1,prometheuscommunity/postgres-exporter:v0.21.1,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97049,prometheuscommunity/postgres-exporter:v0.21.1,prometheuscommunity/postgres-exporter:v0.21.1,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"
+CVE-2026-97050,prometheuscommunity/postgres-exporter:v0.21.1,prometheuscommunity/postgres-exporter:v0.21.1,raised,UNKNOWN,HIGH,0,1,stdlib,stdlib 1.27.5
+CVE-2026-97053,prometheuscommunity/postgres-exporter:v0.21.1,prometheuscommunity/postgres-exporter:v0.21.1,raised,UNKNOWN,HIGH,0,1,stdlib,"stdlib 1.26.12, 1.27.5"

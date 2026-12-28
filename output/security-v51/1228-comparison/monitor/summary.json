@@ -1,0 +1,265 @@
+[
+  {
+    "scanner": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+    "version": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-27 19:05:59.730111224 +0000 UTC\n  NextUpdate: 2026-12-28 19:05:59.730110723 +0000 UTC\n  DownloadedAt: 2026-12-28 00:40:02.90439403 +0000 UTC",
+    "started": "2026-12-28T02:31:02.052570+00:00",
+    "scope": "OS and application libraries",
+    "complete": true,
+    "images": [
+      {
+        "image": "prom/alertmanager:v0.35.1",
+        "id": "sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+        "platform": "linux/amd64",
+        "os": {},
+        "packages": 234,
+        "severity": {
+          "UNKNOWN": 2,
+          "HIGH": 14,
+          "MEDIUM": 6
+        },
+        "withFix": {
+          "UNKNOWN": 2,
+          "HIGH": 14,
+          "MEDIUM": 6
+        },
+        "report": "4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36.json",
+        "sha256": "9fc20e27183d24511378daf2cf4331d812edd942ed891c90030838e3e504ca54",
+        "targets": [
+          {
+            "target": "bin/alertmanager",
+            "type": "gobinary",
+            "packages": 121
+          },
+          {
+            "target": "bin/amtool",
+            "type": "gobinary",
+            "packages": 113
+          }
+        ]
+      },
+      {
+        "image": "prom/node-exporter:v1.13.1",
+        "id": "sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe",
+        "platform": "linux/amd64",
+        "os": {},
+        "packages": 49,
+        "severity": {
+          "UNKNOWN": 1,
+          "HIGH": 6,
+          "MEDIUM": 2
+        },
+        "withFix": {
+          "UNKNOWN": 1,
+          "HIGH": 6,
+          "MEDIUM": 2
+        },
+        "report": "7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe.json",
+        "sha256": "7a633487af078f938db2b84f9f8d3ec4eafca85353d0a9e4398b425156e50ebd",
+        "targets": [
+          {
+            "target": "bin/node_exporter",
+            "type": "gobinary",
+            "packages": 49
+          }
+        ]
+      },
+      {
+        "image": "prometheuscommunity/postgres-exporter:v0.21.1",
+        "id": "sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7",
+        "platform": "linux/amd64",
+        "os": {},
+        "packages": 34,
+        "severity": {
+          "UNKNOWN": 1,
+          "HIGH": 6,
+          "MEDIUM": 2
+        },
+        "withFix": {
+          "UNKNOWN": 1,
+          "HIGH": 6,
+          "MEDIUM": 2
+        },
+        "report": "3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7.json",
+        "sha256": "c4bb223a17b7f8abe3e9e514af229bb2394b61d40fa07e73647b29546e07d172",
+        "targets": [
+          {
+            "target": "bin/postgres_exporter",
+            "type": "gobinary",
+            "packages": 34
+          }
+        ]
+      },
+      {
+        "image": "eduops-restic:review-v51-1215",
+        "id": "sha256:84b8b99ac911833fc45af6573b4e060171b501c62779a616c9900f8dce2a072c",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 117,
+        "severity": {
+          "HIGH": 12,
+          "MEDIUM": 8,
+          "LOW": 3,
+          "UNKNOWN": 1
+        },
+        "withFix": {
+          "HIGH": 12,
+          "MEDIUM": 8,
+          "LOW": 3,
+          "UNKNOWN": 1
+        },
+        "report": "84b8b99ac911833fc45af6573b4e060171b501c62779a616c9900f8dce2a072c.json",
+        "sha256": "23070882a60d8c0f2a6d703ab08e62af98bca119ac13721c580e8ac976430da6",
+        "targets": [
+          {
+            "target": "/input.tar (alpine 3.24.4)",
+            "type": "alpine",
+            "packages": 28
+          },
+          {
+            "target": "usr/bin/restic",
+            "type": "gobinary",
+            "packages": 89
+          }
+        ]
+      },
+      {
+        "image": "prom/prometheus:v3.17.0",
+        "id": "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c",
+        "platform": "linux/amd64",
+        "os": {},
+        "packages": 445,
+        "severity": {
+          "HIGH": 12,
+          "MEDIUM": 4
+        },
+        "withFix": {
+          "HIGH": 12,
+          "MEDIUM": 4
+        },
+        "report": "a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c.json",
+        "sha256": "c302659aa7c0c483aa5fe9a0c9baf71ad122de68dd4d531e8ba5a91d8e2eea07",
+        "targets": [
+          {
+            "target": "bin/prometheus",
+            "type": "gobinary",
+            "packages": 244
+          },
+          {
+            "target": "bin/promtool",
+            "type": "gobinary",
+            "packages": 201
+          }
+        ]
+      },
+      {
+        "image": "eduops-grafana:metrics-v51",
+        "id": "sha256:e35f24545c8eba1b2ab1a490cea42cceef749f3914aa25664bc93baefcffb5b6",
+        "platform": "linux/amd64",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "packages": 1906,
+        "severity": {
+          "HIGH": 96,
+          "MEDIUM": 51,
+          "LOW": 3,
+          "UNKNOWN": 1
+        },
+        "withFix": {
+          "HIGH": 96,
+          "MEDIUM": 51,
+          "LOW": 3,
+          "UNKNOWN": 1
+        },
+        "report": "e35f24545c8eba1b2ab1a490cea42cceef749f3914aa25664bc93baefcffb5b6.json",
+        "sha256": "87203d526cc67e41a461db20a93161ecbd400f18f371ead80673a910d827cbee",
+        "targets": [
+          {
+            "target": "/input.tar (alpine 3.24.4)",
+            "type": "alpine",
+            "packages": 29
+          },
+          {
+            "target": "usr/share/grafana/bin/grafana",
+            "type": "gobinary",
+            "packages": 515
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 137
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 106
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 87
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 83
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 88
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 79
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 80
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 197
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 91
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 75
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 73
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 106
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 87
+          },
+          {
+            "target": "usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64",
+            "type": "gobinary",
+            "packages": 73
+          }
+        ]
+      }
+    ]
+  }
+]
