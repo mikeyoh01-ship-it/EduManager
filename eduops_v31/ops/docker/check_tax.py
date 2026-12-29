@@ -40,6 +40,87 @@ def concurrent_record(clients, path, body):
     assert clients[0](path, body, key=key) == expected
     clients[0](path, dict(body, version=0), key=key, expected=409, error_code="IDEMPOTENCY_KEY_REUSED")
     clients[0](path, body, key=uuid4(), expected=409, error_code="INSTRUCTOR_TAX_CONFLICT")
+    return dict(action="tax-remittance", key=str(key), body=body, result=expected)
+
+
+def verify_restored_tax(client, snapshot):
+    assert len(snapshot) == len(EXAMPLES) == len({row[0] for row in snapshot})
+    finance = client()
+    finance("/api/auth/login", dict(loginId="financeqa", password="review-only-qa"))
+    statuses = {1: "PAID", 2: "REVIEW_REQUIRED", 3: "UNAVAILABLE", 7: "PENDING"}
+    for i, (path, result) in enumerate(snapshot, 1):
+        if i in statuses:
+            assert finance(path + "/tax-remittance")["status"] == statuses[i], i
+            finance(path + "/review-result", expected=409)
+        else:
+            assert finance(path + "/review-result")["result"] == result, i
+    print("Restored payment reviews and remittance states matched.")
+    verify_restored_draft(client, finance)
+
+
+def verify_restored_draft(client, finance):
+    staff, other = client(), client()
+    staff("/api/auth/login", dict(loginId="staffqa", password="review-only-qa"))
+    other("/api/auth/login", dict(loginId="financeqa", password="review-only-qa"))
+    base = "/api/instructor-payments"
+    draft = dict(runId="10000000-0000-4000-8000-000000000004",
+                 payeeId="10000000-0000-4000-8000-000000000009", purpose="QA-Restore")
+    key = uuid4()
+    created = staff(base, draft, expected=201, key=key)
+    assert staff(base, draft, expected=201, key=key) == created
+    path = base + "/" + created["id"]
+    gate = Barrier(2, timeout=10)
+
+    def edit(send, fee):
+        body = dict(version=0, purpose="QA-Restore-Edited", amounts=dict(baseFee=fee))
+        gate.wait()
+        return send(path, body, method="PATCH", expected=(204, 409))
+
+    fees = [120000, 130000]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(edit, (finance, other), fees))
+    assert sorted(status for status, _ in results) == [204, 409]
+    assert next(body for status, body in results if status == 409)["code"] == "INSTRUCTOR_PAYMENT_STALE"
+    winner = fees[results.index((204, None))]
+    page = finance(base + "?keyword=QA-Restore")
+    assert page["totalCount"] == len(page["rows"]) == 1
+    row = page["rows"][0]
+    assert row["id"] == created["id"] and row["purpose"] == "QA-Restore-Edited"
+    assert row["version"] == 1 and row["status"] == "DRAFT" and row["baseFee"] == str(winner)
+    print("Restored draft creation, replay, concurrent edit and readback passed.")
+    verify_restored_approval(client, staff, finance, path, winner)
+
+
+def verify_restored_approval(client, staff, finance, path, fee):
+    approvers = [client(), client()]
+    for send in approvers:
+        send("/api/auth/login", dict(loginId="approverqa", password="review-only-qa"))
+    approve = path + "/approve"
+    assert staff(path + "/submit", dict(version=1), key=uuid4()) == dict(status="SUBMITTED", version=2)
+    assert finance(path + "/review", dict(version=2), key=uuid4()) == dict(status="REVIEWED", version=3)
+    approvers[0](approve, dict(version=3), key=uuid4(), expected=409,
+                 error_code="INSTRUCTOR_PAYMENT_TAX_NOT_VERIFIED")
+    # Synthetic fixture-v27 amounts only.
+    tax = dict(version=3, taxMode="PERSON_33", taxRuleVersion="fixture-v27", evidenceRef="qa-restore",
+               withholdingBase=fee, grossAmount=fee, incomeTax=2000, localTax=1000, netExpected=fee-3000)
+    finance(path + "/review-result", tax, method="PATCH", expected=204)
+    approvers[0](approve, dict(version=4), key=uuid4(), expected=409,
+                 error_code="INSTRUCTOR_PAYMENT_ACCOUNT_REQUIRED")
+    account = dict(version=4, accountVersionId="20000000-0000-4000-8000-000000000001")
+    finance(path + "/account-version", account, method="PATCH", expected=204)
+    staff(approve, dict(version=5), key=uuid4(), expected=403, error_code="INSTRUCTOR_PAYMENT_SELF_APPROVAL")
+    finance(approve, dict(version=5), key=uuid4(), expected=403)
+    gate = Barrier(2, timeout=10)
+    key = uuid4()
+
+    def submit_approval(send):
+        gate.wait()
+        return send(approve, dict(version=5), key=key)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(submit_approval, approvers)) == [dict(status="APPROVED", version=6)] * 2
+    approvers[0](approve, dict(version=6), key=key, expected=409, error_code="IDEMPOTENCY_KEY_REUSED")
+    print("Restored submission, review, approval guards and concurrent approval passed.")
 
 
 def verify_tax(client):
@@ -52,6 +133,7 @@ def verify_tax(client):
     clients = [finance, login("finance")]
     today = datetime.now(timezone(timedelta(hours=9))).date()
     base = "/api/instructor-payments"
+    snapshot = []
     for i, (mode, taxable, income, local, supply, vat, expenses, gross, net) in enumerate(EXAMPLES, 1):
         draft = dict(runId="10000000-0000-4000-8000-000000000004",
                      payeeId="10000000-0000-4000-8000-000000000009", purpose=f"QA tax {i}")
@@ -82,6 +164,7 @@ def verify_tax(client):
             finance(review, dict(data, vatAmount=1), method="PATCH", expected=422)
         finance(review, data, method="PATCH", expected=204)
         saved = finance(review)
+        snapshot.append((path, saved["result"]))
         assert saved["version"] == 4
         for name, value in data.items():
             if name != "version":
@@ -126,3 +209,4 @@ def verify_tax(client):
             assert finance(record)["status"] == "REVIEW_REQUIRED"
             finance(record, dict(payment, version=8), key=uuid4(), expected=409)
         print("Tax remittance and concurrency verified", i, flush=True)
+    return snapshot

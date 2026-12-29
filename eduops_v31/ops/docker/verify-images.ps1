@@ -53,6 +53,17 @@ function Invoke-ImageCheck {
     & docker @args
     if ($LASTEXITCODE -ne 0) { throw "Docker $($args[0]) failed (exit $LASTEXITCODE)." }
 }
+function Remove-DrillVolume([string]$Volume) {
+    # docker stop can return before --rm releases a volume on Docker Desktop.
+    $ErrorActionPreference = 'Continue'
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        $result = docker volume rm $Volume 2>&1
+        if ($LASTEXITCODE -eq 0) { return }
+        if ("$result" -notmatch 'volume is in use') { break }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "Failed to remove drill volume $Volume. $result"
+}
 $setup = @'
 set -eu
 umask 077
@@ -86,8 +97,19 @@ function Test-DatabaseAccess([string]$Container) {
     $grants = Invoke-ImageCheck exec -e PGPASSWORD=fixture-runtime $Container psql -h 127.0.0.1 -U edu_app -d eduops -XAt -v ON_ERROR_STOP=1 -c $permissionSql
     if ($grants -ne 't') { throw 'Unexpected runtime or migration privileges.' }
 }
-function Test-WorkloadRestore([string]$CheckSql, [string[]]$Tables) {
-    if ($RestoreReview) { $Tables += 'organization' }
+function Test-AppReady([string]$app) {
+    $ready = $false
+    for ($i=0; $i -lt 60; $i++) {
+        docker exec $app curl -fs --max-time 3 http://127.0.0.1:8081/actuator/health/readiness | Out-Null
+        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        if ((Invoke-ImageCheck inspect -f '{{.State.Running}}' $app) -ne 'true') { break }
+        Start-Sleep -Seconds 2
+    }
+    if (!$ready) { throw 'Readiness failed.' }
+    Invoke-ImageCheck exec $app sh -ec 'curl -fs http://web:8080/ | grep -q /assets/; curl -fs http://web:8080/api/auth/csrf | grep -q token'
+}
+function Restore-CheckedDatabase([string]$Source, [string]$Destination, [string[]]$Tables,
+                                 [string[]]$Checks, [switch]$FromArchive, [string]$Physical) {
     # Only compare counts and digests outside the isolated databases.
     $parts = foreach ($table in $Tables) {
         @"
@@ -99,23 +121,128 @@ FROM (SELECT to_jsonb(t)::text AS row_data FROM edu.$table t) rows_for_digest
     }
     $query = "SET TIME ZONE 'UTC'; " + ($parts -join ' UNION ALL ') + ' ORDER BY 1'
     $psqlArgs = @('psql','-U','postgres','-d','eduops','-XqAt','-v','ON_ERROR_STOP=1','-c')
-    $target = $null
-    try {
-        $target = Invoke-ImageCheck run --rm --pull=never -d --network $network -v /drill -v /run/eduops-secrets -e POSTGRES_PASSWORD=fixture-only $AfterWorkloadDbImage
-        Invoke-ImageCheck exec $target bash -ec $setup.Replace("`r",'')
-        $before = @(Invoke-ImageCheck exec $db @psqlArgs $query)
-        Invoke-ImageCheck exec $target bash -ec 'set -o pipefail; PGPASSWORD=fixture-only pg_dump -U postgres -h app -Fc eduops | pg_restore -U postgres --exit-on-error --single-transaction -d eduops'
-        Test-DatabaseAccess $target
-        $after = @(Invoke-ImageCheck exec $target @psqlArgs $query)
-        if ($before.Count -ne $Tables.Count -or (Compare-Object $before $after -CaseSensitive)) {
-            throw 'Workload table counts or row digests changed after logical restore.'
-        }
-        if ((Invoke-ImageCheck exec $target @psqlArgs $CheckSql) -ne 't') {
+    if (!$Physical) { Invoke-ImageCheck exec $Destination bash -ec $setup.Replace("`r",'') }
+    $before = @(Invoke-ImageCheck exec $Source @psqlArgs $query)
+    if ($Physical) {
+        Invoke-ImageCheck exec $Destination bash /payment-pitr.sh restore $Physical
+    } elseif ($FromArchive) {
+        Invoke-ImageCheck exec -e PGPASSWORD=fixture-only $Destination pg_dump -U postgres -h restored-db -Fc -f /drill/payment.dump eduops
+        Invoke-ImageCheck exec $Destination pg_restore -U postgres --exit-on-error --single-transaction -d eduops /drill/payment.dump
+    } else {
+        Invoke-ImageCheck exec $Destination bash -ec 'set -o pipefail; PGPASSWORD=fixture-only pg_dump -U postgres -h app -Fc eduops | pg_restore -U postgres --exit-on-error --single-transaction -d eduops'
+    }
+    Test-DatabaseAccess $Destination
+    $after = @(Invoke-ImageCheck exec $Destination @psqlArgs $query)
+    if ($before.Count -ne $Tables.Count -or (Compare-Object $before $after -CaseSensitive)) {
+        throw 'Workload table counts or row digests changed after logical restore.'
+    }
+    foreach ($sql in $Checks) {
+        if ((Invoke-ImageCheck exec $Destination @psqlArgs $sql) -ne 't') {
             throw 'Restored workload or audit history failed validation.'
         }
-        Write-Output "Restored workload and audit verified across $($Tables.Count) tables."
+    }
+    Write-Output "Restored workload and audit verified across $($Tables.Count) tables."
+}
+function Test-RecoveredPayment([string]$recovered, [string]$DbHost, [string]$LedgerSql,
+                               [string]$Stage='recovered-payment', [string]$FollowupSql) {
+    $recoveredOptions = $common -replace 'jdbc:postgresql://127\.0\.0\.1:', "jdbc:postgresql://${DbHost}:"
+    $recoveredApp = Invoke-ImageCheck run @recoveredOptions -d $AppImage
+    try {
+        Test-AppReady $recoveredApp
+        if ((Invoke-ImageCheck exec $recovered @psqlArgs $sessions) -ne 't') {
+            throw 'No application session on recovery database.'
+        }
+        Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_payment.py:/check_payment.py:ro" $clientImage -B /check.py $Stage
+        if ($FollowupSql) {
+            if ((Invoke-ImageCheck exec $recovered @psqlArgs $FollowupSql) -ne 't') {
+                throw "Follow-up submission or audit mismatch on $DbHost."
+            }
+            Write-Output "Follow-up submission and audit matched on $DbHost."
+        }
+        if ((Invoke-ImageCheck exec $recovered @psqlArgs $LedgerSql) -ne 't') {
+            throw "Payment ledger or audit changed after retries on $DbHost."
+        }
+        Write-Output "Payment ledger and audit matched after retries on $DbHost."
     } finally {
+        docker stop -t 3 $recoveredApp | Out-Null
+    }
+}
+function Test-WorkloadRestore([string]$CheckSql, [string[]]$Tables) {
+    if ($RestoreReview) { $Tables += 'organization' }
+    $psqlArgs = @('psql','-U','postgres','-d','eduops','-XqAt','-v','ON_ERROR_STOP=1','-c')
+    $target = $recovered = $physical = $repo = $second = $nextRepo = $null
+    try {
+        $backupOptions = @()
+        $pgOptions = @()
+        if ($TaxReview) {
+            $repo = Invoke-ImageCheck volume create
+            $drill = "${PSScriptRoot}/recovery/payment-pitr.sh:/payment-pitr.sh:ro"
+            $backupOptions = @('-v',"${repo}:/backup",'-v',$drill,'-v',"${PSScriptRoot}/pgbackrest.conf.example:/template.conf:ro")
+            $pgOptions = @('postgres','-c','archive_mode=on','-c','archive_command=pgbackrest --config=/backup/drill.conf --stanza=eduops archive-push %p')
+        }
+        $target = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias restored-db -v /drill -v /run/eduops-secrets -e POSTGRES_PASSWORD=fixture-only @backupOptions $AfterWorkloadDbImage @pgOptions
+        Restore-CheckedDatabase $db $target $Tables $CheckSql
+        if ($TaxReview) { Invoke-ImageCheck exec $target bash /payment-pitr.sh backup }
+        $restoredOptions = $common -replace 'jdbc:postgresql://127\.0\.0\.1:', 'jdbc:postgresql://restored-db:'
+        $restoredApp = Invoke-ImageCheck run @restoredOptions -d $AppImage
+        try {
+            Test-AppReady $restoredApp
+            $sessions = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname='eduops' AND usename='edu_app' AND client_addr IS NOT NULL)"
+            if ((Invoke-ImageCheck exec $target @psqlArgs $sessions) -ne 't') {
+                throw 'No application session on restored database.'
+            }
+            Write-Output 'Restored database runtime session, readiness and Apache CSRF proxy passed.'
+            if ($RenewalReview) {
+                Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_renewals.py:/check_renewals.py:ro" $clientImage -B /check.py handover
+                Write-Output 'Restored renewal assignments, dates and completion matched.'
+            } else {
+                Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_tax.py:/check_tax.py:ro" $clientImage -B /check.py restored-tax
+                $approvalSql = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/check-restored-approval.sql"
+                if ((Invoke-ImageCheck exec $target @psqlArgs $approvalSql) -ne 't') {
+                    throw 'Restored payment approval, transitions or audit mismatch.'
+                }
+                Write-Output 'Restored payment approval, transitions and audit matched.'
+                Invoke-ImageCheck run @fixture --network $network -v "${PSScriptRoot}/check_payment.py:/check_payment.py:ro" -v "${PSScriptRoot}/check_tax.py:/check_tax.py:ro" $clientImage -B /check.py restored-transfers
+                $transferSql = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/check-restored-transfers.sql"
+                if ((Invoke-ImageCheck exec $target @psqlArgs $transferSql) -ne 't') {
+                    throw 'Restored transfer ledger or audit mismatch.'
+                }
+                if ((Invoke-ImageCheck exec $target @psqlArgs $CheckSql) -ne 't') {
+                    throw 'Existing tax ledger changed after restored transfers.'
+                }
+                Write-Output 'Restored partial and final transfers, reversals, audit and existing tax ledger passed.'
+            }
+        } finally {
+            Invoke-ImageCheck stop -t 3 $restoredApp | Out-Null
+        }
+        if ($TaxReview) {
+            $recovered = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias recovered-db -v /drill -v /run/eduops-secrets -e POSTGRES_PASSWORD=fixture-only $AfterWorkloadDbImage
+            $Tables += @('payable','payment','payment_allocation')
+            Restore-CheckedDatabase $target $recovered $Tables @($CheckSql,$transferSql) -FromArchive
+            Test-RecoveredPayment $recovered 'recovered-db' $transferSql
+            Invoke-ImageCheck exec $target bash /payment-pitr.sh point
+            Invoke-ImageCheck stop -t 3 $recovered | Out-Null
+            $recovered = $null
+            $nextRepo = Invoke-ImageCheck volume create
+            $physical = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias pitr-db -v "${repo}:/backup:ro" -v "${nextRepo}:/next" -v "${PSScriptRoot}/pgbackrest.conf.example:/template.conf:ro" -v $drill --entrypoint sleep $AfterWorkloadDbImage 1200
+            Restore-CheckedDatabase $target $physical $Tables @($CheckSql,$transferSql) -Physical first
+            Invoke-ImageCheck stop -t 3 $target | Out-Null
+            $target = $null
+            Invoke-ImageCheck exec $physical bash /payment-pitr.sh backup second
+            $followupSql = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/check-followup-payment.sql"
+            Test-RecoveredPayment $physical 'pitr-db' $transferSql 'promoted-payment' $followupSql
+            Invoke-ImageCheck exec $physical bash /payment-pitr.sh point second
+            $second = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias second-db -v "${nextRepo}:/next:ro" -v $drill --entrypoint sleep $AfterWorkloadDbImage 1200
+            Restore-CheckedDatabase $physical $second $Tables @($CheckSql,$transferSql,$followupSql) -Physical second
+            Test-RecoveredPayment $second 'second-db' $transferSql 'recovered-followup' $followupSql
+        }
+    } finally {
+        if ($second) { docker stop -t 3 $second | Out-Null }
+        if ($physical) { docker stop -t 3 $physical | Out-Null }
+        if ($recovered) { docker stop -t 3 $recovered | Out-Null }
         if ($target) { docker stop -t 3 $target | Out-Null }
+        if ($repo) { Remove-DrillVolume $repo }
+        if ($nextRepo) { Remove-DrillVolume $nextRepo }
     }
 }
 $network = $db = $bao = $web = $app = $scanner = $holder = $sourceDb = $null
@@ -227,15 +354,7 @@ ROLLBACK;
         $web = Invoke-ImageCheck run --rm --pull=never -d --network $network --network-alias web $WebImage
     }
     Invoke-ImageCheck exec $web httpd -t
-    $ready = $false
-    for ($i=0; $i -lt 60; $i++) {
-        docker exec $app curl -fs --max-time 3 http://127.0.0.1:8081/actuator/health/readiness | Out-Null
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-        if ((Invoke-ImageCheck inspect -f '{{.State.Running}}' $app) -ne 'true') { break }
-        Start-Sleep -Seconds 2
-    }
-    if (!$ready) { throw 'Readiness failed.' }
-    Invoke-ImageCheck exec $app sh -ec 'curl -fs http://web:8080/ | grep -q /assets/; curl -fs http://web:8080/api/auth/csrf | grep -q token'
+    Test-AppReady $app
     Write-Output 'V53 migration, runtime DDL restriction, readiness, Apache SPA and CSRF proxy passed.'
     if ($MigrationReview -or $ApiOnly) {
         if ($ApiOnly) {
@@ -401,7 +520,7 @@ ROLLBACK;
     if ($network) { docker network rm $network | Out-Null }
     if ($browserNetwork) { docker network rm $browserNetwork | Out-Null }
     foreach ($volume in @($tlsVolume,$historyVolume,$batchVolume)) {
-        if ($volume) { docker volume rm $volume | Out-Null }
+        if ($volume) { Remove-DrillVolume $volume }
     }
     Pop-Location
 }

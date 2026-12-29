@@ -59,7 +59,7 @@ def client():
             body = response.read()
             if isinstance(expected, tuple):
                 assert response.status in expected, (method, path, response.status, expected)
-                return response.status, json.loads(body)
+                return response.status, None if response.status == 204 else json.loads(body)
             assert response.status == expected, (method, path, response.status, expected, body[:100] if response.status >= 400 else '')
             if error_code is not None:
                 assert json.loads(body)["code"] == error_code, (path, json.loads(body)["code"], error_code)
@@ -189,10 +189,23 @@ if __name__ == "__main__":
         verify_renewals(client, stage, root)
     elif stage == "tax":
         from check_tax import verify_tax
-        verify_tax(client)
-    elif stage == "payment":
+        (root / "tax-reviews.json").write_text(json.dumps(verify_tax(client)))
+    elif stage == "restored-tax":
+        from check_tax import verify_restored_tax
+        verify_restored_tax(client, json.loads((root / "tax-reviews.json").read_text()))
+    elif stage in ("payment", "restored-transfers"):
         from check_payment import verify_payment
-        verify_payment(client)
+        snapshot = verify_payment(client, restored=stage == "restored-transfers")
+        if stage == "restored-transfers":
+            (root / "payment-history.json").write_text(json.dumps(snapshot))
+    elif stage in ("recovered-payment", "promoted-payment", "recovered-followup"):
+        from check_payment import verify_recovered_payment, verify_followup_payment
+        verify_recovered_payment(client, json.loads((root / "payment-history.json").read_text()))
+        followup = root / "followup-payment.json"
+        if stage == "promoted-payment":
+            followup.write_text(json.dumps(verify_followup_payment(client)))
+        elif stage == "recovered-followup":
+            verify_followup_payment(client, json.loads(followup.read_text()))
     elif stage == "business":
         from check_business import verify_business
         verify_business(client)
