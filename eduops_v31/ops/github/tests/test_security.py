@@ -17,6 +17,44 @@ from unittest.mock import patch
 SCRIPT = Path(__file__).resolve().parents[1] / "check-security.py"
 
 
+class LocalScannerLimits(unittest.TestCase):
+    def setUp(self):
+        self.main = runpy.run_path(str(SCRIPT.parent.parent / "docker" / "scan-images.py"))["main"]
+
+    def test_unavailable_daemon_does_not_create_a_report(self):
+        for error in (subprocess.TimeoutExpired("docker", 15), subprocess.CalledProcessError(1, "docker")):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "raw"
+                args = ["scan-images.py", "--low-memory", str(out), "fixture"]
+                with patch.object(sys, "argv", args), patch.object(subprocess, "check_output", side_effect=error) as run:
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as result:
+                        self.main()
+                self.assertEqual(result.exception.code, 2)
+                run.assert_called_once()
+                self.assertEqual(run.call_args.kwargs["timeout"], 15)
+                self.assertFalse(out.exists())
+
+    def test_limits_are_optional_and_high_severity_still_blocks(self):
+        for limited in (True, False):
+            with self.subTest(limited=limited), tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "raw"
+                args = ["scan-images.py", "--refresh-db", "--require-bao", str(out), "fixture"]
+                if limited:
+                    args.insert(1, "--low-memory")
+                with patch.object(sys, "argv", args), patch.object(subprocess, "check_output", return_value="version") as run:
+                    with patch.dict(self.main.__globals__, inspect_image=lambda *a: self.high_result(a, limited)):
+                        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as result:
+                            self.main()
+                self.assertEqual(result.exception.code, 1)
+                refresh, = [call.args[0] for call in run.call_args_list if "--download-db-only" in call.args[0]]
+                for option in ("--cpus=1", "--memory=1g", "--memory-swap=1g", "GOMAXPROCS=1", "GOMEMLIMIT=768MiB"):
+                    self.assertEqual(option in refresh, limited)
+
+    def high_result(self, args, limited):
+        self.assertEqual(args[3:], (True, True, limited))
+        return {"severity": {"HIGH": 1}}
+
+
 class ImageAnnotations(unittest.TestCase):
     def test_only_bounded_public_advisories_reach_commands(self):
         annotate = runpy.run_path(str(SCRIPT))["image_annotation"]

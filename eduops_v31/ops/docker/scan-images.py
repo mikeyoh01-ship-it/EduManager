@@ -13,8 +13,15 @@ TRIVY = "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70f
 CACHE = "eduops-review-trivy:/root/.cache/trivy"
 
 
-def docker(*args):
-    return subprocess.check_output(["docker", *args], text=True, encoding="utf8").strip()
+def docker(*args, timeout=None):
+    return subprocess.check_output(["docker", *args], text=True, encoding="utf8", timeout=timeout).strip()
+
+
+def scanner_limits(low_memory):
+    if not low_memory:
+        return []
+    return ["--cpus=1", "--memory=1g", "--memory-swap=1g",
+            "-e", "GOMAXPROCS=1", "-e", "GOMEMLIMIT=768MiB"]
 
 
 def require_bao_inventory(results, family):
@@ -29,7 +36,7 @@ def require_bao_inventory(results, family):
     raise ValueError("Missing Go package inventory for /usr/bin/bao")
 
 
-def inspect_image(ref, out, cache, libraries, require_bao=False):
+def inspect_image(ref, out, cache, libraries, require_bao=False, low_memory=False):
     image = json.loads(docker("image", "inspect", ref))[0]
     identity = image["Id"]
     print(ref, identity, flush=True)
@@ -40,7 +47,7 @@ def inspect_image(ref, out, cache, libraries, require_bao=False):
             manifest = json.load(tar.extractfile("manifest.json"))
             config_ids = {"sha256:" + sha256(tar.extractfile(entry["Config"]).read()).hexdigest()
                           for entry in manifest}
-        data = docker("run", "--rm", "--pull=never", "--network", "none", "-v", cache,
+        data = docker("run", "--rm", "--pull=never", *scanner_limits(low_memory), "--network", "none", "-v", cache,
                       "-v", f"{archive}:/input.tar:ro", TRIVY, "image", "--input", "/input.tar",
                       "--offline-scan", "--skip-db-update", "--skip-java-db-update", "--no-progress",
                       "--cache-backend", "memory", "--timeout", "15m",
@@ -71,6 +78,8 @@ def inspect_image(ref, out, cache, libraries, require_bao=False):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--low-memory", action="store_true",
+                        help="Limit each scanner container to 1 CPU and 1 GiB on small local hosts")
     parser.add_argument("--go-tools", action="store_true", help="Include libraries and require a Go binary inventory")
     parser.add_argument("--require-bao", action="store_true", help="Require Go package inventory for /usr/bin/bao")
     parser.add_argument("--cache-volume", default=CACHE.split(":")[0])
@@ -78,6 +87,11 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("images", nargs="+")
     args = parser.parse_args()
+    if args.low_memory:
+        try:
+            docker("version", "--format", "{{.Server.Version}}", timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            parser.error("Docker server unavailable or did not respond within 15 seconds. No scan started.")
     if args.require_bao:
         args.go_tools = True
     out = args.out.resolve()
@@ -87,14 +101,14 @@ def main():
     cache = args.cache_volume + ":/root/.cache/trivy"
     if args.refresh_db:
         docker("pull", TRIVY)
-        docker("run", "--rm", "--pull=never", "-v", cache, TRIVY,
+        docker("run", "--rm", "--pull=never", *scanner_limits(args.low_memory), "-v", cache, TRIVY,
                "image", "--download-db-only", "--no-progress")
     version = docker("run", "--rm", "--pull=never", "--network", "none", "-v", cache, TRIVY, "--version")
     print(version, flush=True)
     result = dict(scanner=TRIVY, version=version, started=datetime.now(timezone.utc).isoformat(),
                   scope="OS and application libraries" if args.go_tools else "OS packages only", complete=False, images=[])
     for ref in args.images:
-        result["images"].append(inspect_image(ref, out, cache, args.go_tools, args.require_bao))
+        result["images"].append(inspect_image(ref, out, cache, args.go_tools, args.require_bao, args.low_memory))
         result["complete"] = len(result["images"]) == len(args.images)
         (out / "summary.json").write_text(json.dumps(result, indent=2), encoding="utf8")
     if any(i["severity"].get(s) for i in result["images"] for s in ("HIGH", "CRITICAL")):

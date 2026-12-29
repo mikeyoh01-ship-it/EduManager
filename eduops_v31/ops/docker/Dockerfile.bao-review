@@ -1,0 +1,31 @@
+# Isolated server-only review of upstream OpenBao changes #4523 and #4566.
+# Keep this derivative separate from the official release and deployment images.
+FROM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
+WORKDIR /src
+ADD --checksum=sha256:f338490574e7ce777bb1198a7f354e27d9c0d954cb4c6e9c71a9d1fe4aef3cfc https://codeload.github.com/openbao/openbao/tar.gz/d4c90227aed1b223f313500d5aaccef7c39fdc3f /tmp/bao.tar.gz
+ADD --checksum=sha256:ebc8510e0dbccb3cba6ee06ec22c561264b3532d104546bde0c2bdf2062d3b35 https://github.com/openbao/openbao/commit/a719f138de37b5cf1bced6efb2a6660e5120b74f.patch /tmp/cap.patch
+ADD --checksum=sha256:95fe721f3a029ad56d55623cba801fc1487d68aec22fc85ca83f89bc7cd7b177 https://github.com/openbao/openbao/commit/f88749ce7369cfaf73a6e2df3505122af7ea148c.patch /tmp/okta.patch
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOMAXPROCS=1 GOMEMLIMIT=1024MiB
+# The release branch has different adjacent module versions. Apply only the
+# upstream MFA code and carry the cap sums from the checksum-pinned patch.
+RUN set -eu; tar -xzf /tmp/bao.tar.gz --strip-components=1; \
+    git apply --exclude=go.mod --exclude=go.sum /tmp/okta.patch; \
+    go mod edit -require=github.com/hashicorp/cap@v0.16.0 \
+        -droprequire=github.com/okta/okta-sdk-golang/v2 -droprequire=github.com/go-jose/go-jose/v3; \
+    sed -n 's|^+github.com/hashicorp/cap v0\.16\.0|github.com/hashicorp/cap v0.16.0|p' /tmp/cap.patch >>go.sum
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    set -eu; go test -mod=readonly ./internal/helper/okta; \
+    versionpkg=github.com/openbao/openbao/v2/internal/version; \
+    go build -mod=readonly -trimpath -tags openbao \
+        -ldflags "-s -w -X $versionpkg.fullVersion=2.7.4-eduops.review.1 -X $versionpkg.GitCommit=d4c90227-eduops-review-4523-4566" -o /out/bao .; \
+    go mod verify; go version -m /out/bao >/tmp/modules; \
+    grep -F 'github.com/hashicorp/cap' /tmp/modules | grep -F 'v0.16.0'; \
+    grep -F 'github.com/go-jose/go-jose/v4' /tmp/modules | grep -F 'v4.1.9'; \
+    if grep -E 'github.com/(go-jose/go-jose/v3|okta/okta-sdk-golang/v2)' /tmp/modules; then exit 1; fi
+
+FROM quay.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+USER root
+RUN apk upgrade --no-cache
+COPY --from=build /out/bao /usr/bin/bao
+USER openbao
+RUN bao version | grep -F 'OpenBao v2.7.4-eduops.review.1 (d4c90227-eduops-review-4523-4566)'

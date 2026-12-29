@@ -17,3 +17,17 @@ RUN set -eu; . /etc/os-release; \
         apt-get -y purge libsqlite3-0; \
         postgres --version; pgbackrest version; gpgv --version; \
     fi
+
+# The removed GnuPG frontend leaves its terminal prompt stack unused.
+# Refuse to remove a manually requested package or any additional dependents.
+RUN set -eu; . /etc/os-release; \
+    if [ "$VERSION_CODENAME" = bookworm ] && dpkg-query -W libncursesw6 >/dev/null 2>&1; then \
+        plan="$(apt-get -s purge libncursesw6)"; \
+        unused="$(apt-get -s autoremove --purge)"; \
+        printf '%s\n' "$plan" | awk '/^Purg / && $2 !~ /^(libncursesw6|pinentry-curses|gpg-agent)$/ {exit 1}'; \
+        for pkg in $(printf '%s\n' "$plan" | awk '/^Purg / {print $2}'); do \
+            printf '%s\n' "$unused" | grep -q "^Purg $pkg "; \
+        done; \
+        apt-get -y purge libncursesw6; \
+        postgres --version; psql --version; pgbackrest version; gpgv --version; \
+    fi
